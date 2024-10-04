@@ -1,0 +1,43 @@
+from django.db import models
+from core.models import BaseModel
+from accounts.models import User
+
+
+# Create your models here.
+class Industry(BaseModel):
+    name = models.CharField(max_length=32)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Website(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    name = models.CharField(max_length=32)
+    industry = models.ForeignKey(Industry, null=True, on_delete=models.SET_NULL)
+    company_name = models.CharField(max_length=64)
+    is_removed = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return self.na
+
+
+class AISearch(BaseModel):
+    website = models.ForeignKey(Website, on_delete=models.DO_NOTHING)
+    page_url = models.URLField()
+    primary_keyword = models.CharField(max_length=32)
+    source = models.CharField(max_length=64)
+
+
+class LinkList(BaseModel):
+    name = models.CharField(max_length=64)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Site(BaseModel):
+    link_list = models.ForeignKey(LinkList, on_delete=models.CASCADE)
+    url = models.URLField()
+    cost = models.DecimalField(decimal_places=2, max_digits=11)
