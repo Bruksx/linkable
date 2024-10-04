@@ -1,0 +1,98 @@
+from django.db import models
+from core.models import BaseModel
+from django.contrib.auth.models import BaseUserManager, AbstractUser
+from django_softdelete.managers import SoftDeleteManager
+from .enums import RoleChoice
+import string
+from django.contrib.auth.hashers import check_password, make_password
+from django.utils import timezone
+import random
+from datetime import timedelta
+from rest_framework_simplejwt.tokens import RefreshToken
+import jwt
+import time
+from config import settings
+
+
+class CustomUserManager(BaseUserManager, SoftDeleteManager):
+    def create_user(self, username, email, password=None, **extra_fields):
+        if not email:
+            raise ValueError('The Email field must be set')
+        email = self.normalize_email(email)
+        user = self.model(username=username.strip(), email=email, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, username, email, password=None, **extra_fields):
+        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_superuser', True)
+
+        if extra_fields.get('is_staff') is not True:
+            raise ValueError('Superuser must have is_staff=True.')
+        if extra_fields.get('is_superuser') is not True:
+            raise ValueError('Superuser must have is_superuser=True.')
+
+        return self.create_user(username, email, password, **extra_fields)
+
+
+# Create your models here.
+class User(AbstractUser, BaseModel):
+    role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER)
+    objects = CustomUserManager()
+    plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True)
+    username = models.CharField(max_length=64, null=True, unique=True)
+
+    def __str__(self) -> str:
+        return self.email
+    
+    def get_token(self):
+        refresh = RefreshToken.for_user(self)
+        return str(refresh.access_token)
+    
+    def get_password_reset_token(self):
+        payload = {"id": self.id, "timestamp": time.time()}
+        return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
+    
+    @classmethod
+    def reset_password_from_token(cls, password_reset_token, new_password):
+        try:
+            data = jwt.decode(password_reset_token, settings.SECRET_KEY, algorithms=["HS256"])
+            print(data)
+            user = User.objects.filter(id=data["id"]).first()
+            user.set_password(new_password)
+            user.save()
+            return user
+        except:
+            return False
+
+
+
+class VerificationCode(BaseModel):
+    def default_code():
+        characters = string.ascii_letters + string.digits
+        return ''.join(random.choice(characters.upper()) for _ in range(4))
+
+    def default_expiration():
+        return timezone.now() + timedelta(minutes=5)
+
+    email = models.EmailField()
+    code = models.CharField(max_length=128, default=default_code)
+    expires_at = models.DateTimeField(default=default_expiration)
+    length = models.IntegerField(default=4)
+
+    def save(self, *args, **kwargs):
+        unhashed_code = self.code
+        if not self.pk: 
+            self.code = make_password(self.code)
+        super().save(*args, **kwargs)
+        return unhashed_code
+
+    def verify_code(self, code_to_check):
+        return check_password(code_to_check, self.code)
+
+    def __str__(self):
+        return f"VerificationCode(email={self.email})"
+    
+    def has_expired(self):
+        return timezone.now() > self.expires_at
