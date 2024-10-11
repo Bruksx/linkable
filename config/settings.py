@@ -35,7 +35,11 @@ SECRET_KEY = os.environ['SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True if os.environ['DEBUG'].lower() == "true" else False
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    'ec2-52-207-41-164.compute-1.amazonaws.com',
+    'api.link-able.com',
+    'staging-api.link-able.com'
+]
 
 
 # Application definition
