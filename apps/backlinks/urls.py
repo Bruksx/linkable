@@ -1,6 +1,9 @@
 from django.urls import path
+from . import views
 
 
 urlpatterns = [
-    #")
+    path("industries", views.IndustryList.as_view()),
+    path("website", views.CreateWebsite.as_view()),
+    path("website/<website_uid>", views.WebsiteDetails.as_view())
 ]

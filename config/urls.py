@@ -21,4 +21,5 @@ urlpatterns = [
     path('admin_linkables_74jcnvmwlpUhs8OOy2nxmls/', admin.site.urls),
     path('api/accounts/', include('accounts.urls')),
     path('api/backlinks/', include('backlinks.urls')),
+    path('api/admin/', include('admin_users.urls')),
 ]

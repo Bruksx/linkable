@@ -38,10 +38,12 @@ class CustomUserManager(BaseUserManager, SoftDeleteManager):
 
 # Create your models here.
 class User(AbstractUser, BaseModel):
-    role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER)
+    role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER.value)
     objects = CustomUserManager()
     plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True)
     username = models.CharField(max_length=64, null=True, unique=True)
+    profile_picture = models.ImageField(null=True, upload_to="profile-picture/")
+    is_suspended = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return self.email
@@ -58,7 +60,6 @@ class User(AbstractUser, BaseModel):
     def reset_password_from_token(cls, password_reset_token, new_password):
         try:
             data = jwt.decode(password_reset_token, settings.SECRET_KEY, algorithms=["HS256"])
-            print(data)
             user = User.objects.filter(id=data["id"]).first()
             user.set_password(new_password)
             user.save()

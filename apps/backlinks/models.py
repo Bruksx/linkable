@@ -17,9 +17,10 @@ class Website(BaseModel):
     industry = models.ForeignKey(Industry, null=True, on_delete=models.SET_NULL)
     company_name = models.CharField(max_length=64)
     is_removed = models.BooleanField(default=False)
+    url = models.URLField(null=True)
 
     def __str__(self) -> str:
-        return self.na
+        return self.name
 
 
 class AISearch(BaseModel):

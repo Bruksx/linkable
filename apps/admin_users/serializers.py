@@ -1,0 +1,29 @@
+from rest_framework import serializers
+from accounts.models import User
+from accounts.enums import RoleChoice
+from .models import Subscription
+
+
+class UserListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["uid", "username", "email", "first_name", "last_name", "role", "is_suspended"]
+
+
+class UserDetailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = [
+            "uid", "username", "email", "first_name", "last_name", "role", "is_suspended", "plan",
+            "profile_picture","last_login"    
+        ]
+
+
+class ChangeRoleSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=RoleChoice.choices())
+
+
+class SubScriptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Subscription
+        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list"]

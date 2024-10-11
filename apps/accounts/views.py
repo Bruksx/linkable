@@ -32,8 +32,15 @@ class SendOTP(generics.GenericAPIView, ValidateSerializerMixin):
         })
 
 
-class CreateAccountView(generics.GenericAPIView, ValidateSerializerMixin):
-    serializer_class = account_serializers.CreateAccountSerializer
+class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
+
+    def get_serializer(self, *args, **kwargs):
+        if self.request.method == "PATCH":
+            self.serializer_class = account_serializers.UpdateAccountSerializer
+            return account_serializers.UpdateAccountSerializer
+        if self.request.method == "POST":
+            self.serializer_class = account_serializers.CreateAccountSerializer
+            return account_serializers.CreateAccountSerializer
 
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
@@ -48,6 +55,7 @@ class CreateAccountView(generics.GenericAPIView, ValidateSerializerMixin):
             if verification_code.verify_code(valid_data["otp"]):
                 valid_data.pop("otp")
                 user = User(**valid_data, username=None)
+                user.set_password(valid_data["password"])
                 user.save()
                 return Response({
                     "message":"Account Created!",
@@ -56,6 +64,24 @@ class CreateAccountView(generics.GenericAPIView, ValidateSerializerMixin):
         return Response({
             "message":"Incorrect Otp"
         }, 400)
+    
+    def patch(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        user: User = request.user
+        password = valid_data.pop("password")
+        new_passwrod = valid_data.pop("new_password")
+        if not user.check_password(password):
+            return Response(400, {
+                "detail": "Incorrect Password"
+            })
+        for attr in dict(**valid_data):
+            setattr(user, attr, dict(**valid_data).get(attr))
+        if new_passwrod:
+            user.set_password(new_passwrod)
+        user.save()
+        return Response({
+            "user": account_serializers.UserDetailSerializer(user).data
+        })
 
 
 class SendPasswordResetLink(generics.GenericAPIView, ValidateSerializerMixin):
@@ -95,3 +121,19 @@ class ResetPassword(generics.GenericAPIView, ValidateSerializerMixin):
             return Response({
             "message": "Invalid URL"
         }, 400)
+
+
+class Login(generics.GenericAPIView, ValidateSerializerMixin):
+    serializer_class = account_serializers.LoginSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        user = User.objects.filter(email=valid_data["email"]).first()
+        if user:
+            if user.check_password(valid_data["password"]):
+                return Response({
+                    "user": account_serializers.AuthUserSerializer(user).data
+                })
+        return Response({
+            "detail": "Invalid Login Credentials!"
+        })
