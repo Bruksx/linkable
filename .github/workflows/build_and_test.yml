@@ -54,8 +54,10 @@ jobs:
           echo "$PRIVATE_KEY" > private_key && chmod 600 private_key
           ssh -o StrictHostKeyChecking=no -i private_key ${USER_NAME}@${HOSTNAME} 
             cd ..
-            source environment/venv/bin/activate
-            cd ubuntu/code/Backend-
+            cd environment
+            source venv/bin/activate
+            cd ..
+            cd code/Backend-
             git pull
             pip install -r requirements.txt
             python manage.py migrate
