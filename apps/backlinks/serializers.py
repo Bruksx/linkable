@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Website
+from .models import Website, LinkList, Site
 from core.serializers import NameUIDSerializer
 
 
@@ -26,3 +26,29 @@ class WebsiteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Website
         fields = ["uid", "url", "name", "industry", "company_name"]
+
+
+class SiteSerializer(serializers.ModelSerializer):
+    url = serializers.URLField(required=True)
+    cost = serializers.DecimalField(required=True, max_digits=11, decimal_places=2)
+    class Meta:
+        model = Site
+        fields = ["uid", "url", "cost"]
+
+
+class CreateLinkedListSerializer(serializers.ModelSerializer):
+    sites = SiteSerializer(many=True)
+    class Meta:
+        model = LinkList
+        fields = ["uid", "name", "sites"]
+
+
+class LinkedListSerializer(serializers.ModelSerializer):
+    sites = serializers.SerializerMethodField()
+    class Meta:
+        model = LinkList
+        fields = ["uid", "name", "sites", "ai_link_finder_status"]
+    
+    def get_sites(self, obj:LinkList):
+        sites = obj.site_set.all()
+        return SiteSerializer(sites, many=True).data

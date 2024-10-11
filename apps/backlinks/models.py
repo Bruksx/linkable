@@ -1,6 +1,7 @@
 from django.db import models
 from core.models import BaseModel
 from accounts.models import User
+from .enums import SearchStatus
 
 
 # Create your models here.
@@ -23,19 +24,20 @@ class Website(BaseModel):
         return self.name
 
 
-class AISearch(BaseModel):
-    website = models.ForeignKey(Website, on_delete=models.DO_NOTHING)
-    page_url = models.URLField()
-    primary_keyword = models.CharField(max_length=32)
-    source = models.CharField(max_length=64)
-
-
 class LinkList(BaseModel):
     name = models.CharField(max_length=64)
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
 
     def __str__(self) -> str:
         return self.name
+    
+
+class AISearch(BaseModel):
+    website = models.ForeignKey(Website, on_delete=models.DO_NOTHING)
+    page_url = models.URLField()
+    primary_keyword = models.CharField(max_length=32)
+    source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
+    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
 
 
 class Site(BaseModel):

@@ -5,5 +5,6 @@ from . import views
 urlpatterns = [
     path("industries", views.IndustryList.as_view()),
     path("website", views.CreateWebsite.as_view()),
-    path("website/<website_uid>", views.WebsiteDetails.as_view())
+    path("website/<website_uid>", views.WebsiteDetails.as_view()),
+    path("linked-list", views.MyLinkedList.as_view()),
 ]

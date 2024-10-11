@@ -1,12 +1,14 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website
+from .models import Industry, Website, LinkList, Site
 from core.serializers import NameUIDSerializer
 from . import serializers
 from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
 from django.shortcuts import get_object_or_404
+from django.db import transaction
+import uuid
 
 
 # Create your views here.
@@ -68,3 +70,56 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
         if self.request.method == "get":
             return serializers.WebsiteSerializer
         return super().get_serializer(*args, **kwargs)
+
+
+class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.CreateLinkedListSerializer
+
+    def get_serializer(self, *args, **kwargs):
+        if self.request.method == "post":
+            return serializers.CreateLinkedListSerializer
+        return super().get_serializer(*args, **kwargs)
+
+    @transaction.atomic
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        link_list = LinkList(
+            name=valid_data["name"],
+            user=request.user
+        )
+        link_list.save()
+        for site in valid_data["sites"]:
+            site = Site(
+                url=site["url"],
+                cost=site["cost"],
+                link_list=link_list
+            )
+            site.save()
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+    
+    def get(self, request, **args):
+        link_lists = LinkList.objects.filter(user=request.user)
+        page = self.paginate_queryset(link_lists)
+        return self.get_paginated_response(serializers.LinkedListSerializer(page, many=True).data)
+
+
+class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, linked_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, user=request.user, uid=linked_list_uid)
+        link_list.delete()
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+    
+    def get(self, request, linked_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, uid=linked_list_uid)
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+    
+    
