@@ -39,7 +39,7 @@ ALLOWED_HOSTS = [
     '127.0.0.1',
     'ec2-52-207-41-164.compute-1.amazonaws.com',
     'api.link-able.com',
-    'http://api-staging.link-able.com'
+    'api-staging.link-able.com',
 ]
 
 
