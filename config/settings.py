@@ -36,9 +36,10 @@ SECRET_KEY = os.environ['SECRET_KEY']
 DEBUG = True if os.environ['DEBUG'].lower() == "true" else False
 
 ALLOWED_HOSTS = [
+    '127.0.0.1',
     'ec2-52-207-41-164.compute-1.amazonaws.com',
     'api.link-able.com',
-    'staging-api.link-able.com'
+    'http://api-staging.link-able.com'
 ]
 
 
