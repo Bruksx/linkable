@@ -20,6 +20,7 @@ env:
   PRIVATE_KEY: ${{secrets.EC2_PRIVATE_KEY}}
   USER_NAME: ubuntu
   HOSTNAME: ${{secrets.EC2_HOST}}
+  USE_SES: false
 
 jobs:
   test:
