@@ -47,7 +47,7 @@ class LinkedListSerializer(serializers.ModelSerializer):
     sites = serializers.SerializerMethodField()
     class Meta:
         model = LinkList
-        fields = ["uid", "name", "sites", "ai_link_finder_status"]
+        fields = ["uid", "name", "sites"]
     
     def get_sites(self, obj:LinkList):
         sites = obj.site_set.all()
