@@ -24,7 +24,7 @@ class SendOTP(generics.GenericAPIView, ValidateSerializerMixin):
         send_mail(
             "OTP",
             f"{raw_otp}",
-            "from@mail.com",
+            "info@link-able.com",
             [email,]
         )
         return Response({
