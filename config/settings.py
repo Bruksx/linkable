@@ -198,10 +198,11 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
 }
 
-if not os.environ.get('USE_SES'):
+if  os.environ.get('USE_SES').lower() != "true":
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-
-
+else:
+    EMAIL_BACKEND = 'django_ses.SESBackend'
+print(EMAIL_BACKEND)
 FRONTEND_BASEURL = os.environ['FRONTEND_BASEURL']
 
 SIMPLE_JWT = {

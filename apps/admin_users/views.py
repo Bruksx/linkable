@@ -104,7 +104,7 @@ class SendPasswordResetEmail(APIView):
         send_mail(
             "OTP",
             f"{url}",
-            "from@mail.com",
+            "info@link-able.com",
             [user.email,]
         )
         return Response({

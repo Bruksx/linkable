@@ -53,13 +53,9 @@ jobs:
       run: |
           echo "$PRIVATE_KEY" > private_key && chmod 600 private_key
           ssh -o StrictHostKeyChecking=no -i private_key ${USER_NAME}@${HOSTNAME} 
-            ls
-            whoami
+            cd /home/ubuntu
             pwd
-            cd ..
-            cd environment
-            source venv/bin/activate
-            cd ..
+            source environment/venv/bin/activate
             cd code/Backend-
             git pull
             pip install -r requirements.txt
