@@ -4,6 +4,7 @@ boto3==1.35.24
 botocore==1.35.24
 dj-database-url==2.2.0
 Django==5.1
+django-cors-headers==4.5.0
 django-extra-fields==3.0.2
 django-ses==4.2.0
 django-soft-delete==1.0.14

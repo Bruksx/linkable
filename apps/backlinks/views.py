@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site
+from .models import Industry, Website, LinkList, Site, AISearch
 from core.serializers import NameUIDSerializer
 from . import serializers
 from rest_framework.generics import GenericAPIView
@@ -108,6 +108,7 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
 
 class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
+    serializer_class = serializers.CreateLinkedListSerializer
 
     def delete(self, request, linked_list_uid: uuid.UUID , **args):
         link_list = get_object_or_404(LinkList, user=request.user, uid=linked_list_uid)
@@ -122,4 +123,44 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
     
+    def put(self, request, linked_list_uid:uuid.UUID, **args):
+        link_list = get_object_or_404(LinkList, uid=linked_list_uid, user=request.user)
+        valid_data = self.validate_serializer(request)
+        sites = valid_data.pop("sites")
+        for attr in dict(**valid_data):
+            setattr(link_list, attr, dict(**valid_data).get(attr))
+        Site.objects.filter(link_list=link_list).delete()
+        for s in sites:
+            site = Site(
+                url=s["url"],
+                cost=s["cost"],
+                link_list=link_list
+            )
+            site.save()
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+
+
+class AISearchViews(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.CreateAISearchSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
+        source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
+        ai_search = AISearch(
+            website=website,
+            source=source,
+            **valid_data,
+        )
+        ai_search.save()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
     
+    def get(self, request, **args):
+        ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
+        page = self.paginate_queryset(ai_searches)
+        return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
