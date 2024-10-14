@@ -1,10 +1,14 @@
 from rest_framework import generics
 from . import serializers as account_serializers
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from core.mixins import ValidateSerializerMixin
 from django.core.mail import send_mail
+from django.shortcuts import get_object_or_404
 from .models import VerificationCode, User
 from config import settings
+from admin_users.serializers import SubScriptionSerializer
+from admin_users.models import Subscription
 
 
 class SendOTP(generics.GenericAPIView, ValidateSerializerMixin):
@@ -137,3 +141,28 @@ class Login(generics.GenericAPIView, ValidateSerializerMixin):
         return Response({
             "detail": "Invalid Login Credentials!"
         })
+
+
+class SubscriptionViews(generics.GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = account_serializers.SubScriptionSerializer
+    
+    def get(self, request, **args):
+        subscriptions = Subscription.objects.order_by("updated_at")
+        page = self.paginate_queryset(subscriptions)
+        context = {"request": request}
+        response = self.get_paginated_response(self.serializer_class(page, many=True, context=context).data)
+        return response
+
+
+class SetPlan(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, **args):
+        plan = get_object_or_404(Subscription, uid=request.data.get("subscription_uid"))
+        user: User = request.user
+        user.plan = plan
+        user.save()
+        return Response({
+                    "user": account_serializers.UserDetailSerializer(user).data
+                })

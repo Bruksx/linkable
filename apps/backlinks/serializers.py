@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Website, LinkList, Site
+from .models import Website, LinkList, Site, AISearch
 from core.serializers import NameUIDSerializer
 
 
@@ -52,3 +52,19 @@ class LinkedListSerializer(serializers.ModelSerializer):
     def get_sites(self, obj:LinkList):
         sites = obj.site_set.all()
         return SiteSerializer(sites, many=True).data
+
+
+class CreateAISearchSerializer(serializers.ModelSerializer):
+    website_uid = serializers.UUIDField()
+    source_uid = serializers.UUIDField()
+    class Meta:
+        model = AISearch
+        fields = ["uid", "website_uid", "source_uid", "primary_keyword", "page_url"]
+
+
+class AISearchSerializer(serializers.ModelSerializer):
+    source = NameUIDSerializer()
+    website = NameUIDSerializer()
+    class Meta:
+        model = AISearch
+        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website"]

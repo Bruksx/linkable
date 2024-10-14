@@ -8,4 +8,6 @@ urlpatterns = [
     path("send-password-reset-link", views.SendPasswordResetLink.as_view()),
     path("reset-password", views.ResetPassword.as_view()),
     path("login", views.Login.as_view()),
+    path("subscription", views.SubscriptionViews.as_view()),
+    path("set-plan", views.SetPlan.as_view())
 ]

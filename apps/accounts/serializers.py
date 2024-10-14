@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import User
+from admin_users.models import Subscription
 from drf_extra_fields.fields import Base64ImageField
 
 
@@ -46,6 +47,18 @@ class UpdateAccountSerializer(serializers.ModelSerializer):
 
 
 class UserDetailSerializer(serializers.ModelSerializer):
+    plan = serializers.CharField()
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "profile_picture"]
+        fields = ["first_name", "last_name", "email", "profile_picture", "plan"]
+
+
+class SubScriptionSerializer(serializers.ModelSerializer):
+    is_active = serializers.SerializerMethodField()
+    class Meta:
+        model = Subscription
+        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active"]
+    
+    def get_is_active(self, obj):
+        user = self.context.get("request").user
+        return user.plan == obj
