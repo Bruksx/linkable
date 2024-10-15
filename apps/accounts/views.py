@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from core.mixins import ValidateSerializerMixin
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404
+from django.db import transaction
 from .models import VerificationCode, User
 from config import settings
 from admin_users.serializers import SubScriptionSerializer
@@ -46,6 +47,7 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
             self.serializer_class = account_serializers.CreateAccountSerializer
             return account_serializers.CreateAccountSerializer
 
+    @transaction.atomic
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         email = valid_data["email"]
@@ -61,6 +63,7 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
                 user = User(**valid_data, username=None)
                 user.set_password(valid_data["password"])
                 user.save()
+                user.create_stripe_customer()
                 return Response({
                     "message":"Account Created!",
                     "user": account_serializers.AuthUserSerializer(user).data
@@ -103,7 +106,7 @@ class SendPasswordResetLink(generics.GenericAPIView, ValidateSerializerMixin):
         send_mail(
             "OTP",
             f"{url}",
-            "from@mail.com",
+            "info@link-able.com",
             [user.email,]
         )
         return Response({
@@ -158,11 +161,15 @@ class SubscriptionViews(generics.GenericAPIView, ValidateSerializerMixin):
 class SetPlan(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request, **args):
         plan = get_object_or_404(Subscription, uid=request.data.get("subscription_uid"))
         user: User = request.user
         user.plan = plan
         user.save()
+        user.create_stripe_subscription()
+        url = user.get_latest_subscription_invoice_url()
         return Response({
+                    "url": url,
                     "user": account_serializers.UserDetailSerializer(user).data
                 })

@@ -12,6 +12,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 import jwt
 import time
 from config import settings
+import stripe
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 class CustomUserManager(BaseUserManager, SoftDeleteManager):
@@ -44,6 +47,8 @@ class User(AbstractUser, BaseModel):
     username = models.CharField(max_length=64, null=True, unique=True)
     profile_picture = models.ImageField(null=True, upload_to="profile-picture/")
     is_suspended = models.BooleanField(default=False)
+    stripe_customer_id = models.CharField(unique=True, null=True)
+    stripe_subscription_id = models.CharField(unique=True, null=True)
 
     def __str__(self) -> str:
         return self.email
@@ -66,6 +71,29 @@ class User(AbstractUser, BaseModel):
             return user
         except:
             return False
+    
+    def create_stripe_customer(self):
+        if not self.stripe_customer_id:
+            response = stripe.Customer.create(
+                name=f"{self.first_name} {self.last_name}",
+                email=self.email,
+            )
+            self.stripe_customer_id = response["id"]
+            self.save()
+    
+    def create_stripe_subscription(self):
+        response = stripe.Subscription.create(
+            customer=self.stripe_customer_id,
+            items=[{"price": self.plan.stripe_price_id}],
+            payment_settings={"payment_method_types": ["card"]},
+        )
+        self.stripe_subscription_id = response["id"]
+        self.save()
+    
+    def get_latest_subscription_invoice_url(self):
+        subcription = stripe.Subscription.retrieve(self.stripe_subscription_id)
+        invoice = stripe.Invoice.retrieve(subcription["latest_invoice"])
+        return invoice["lines"]["url"]
 
 
 
