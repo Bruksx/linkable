@@ -103,7 +103,7 @@ class SendPasswordResetLink(generics.GenericAPIView, ValidateSerializerMixin):
         send_mail(
             "OTP",
             f"{url}",
-            "from@mail.com",
+            "info@link-able.com",
             [user.email,]
         )
         return Response({
