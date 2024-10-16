@@ -102,7 +102,7 @@ class SendPasswordResetLink(generics.GenericAPIView, ValidateSerializerMixin):
                 "message":"an account with this email does not exists"
             }, 400)
         token = user.get_password_reset_token()
-        url = f"{settings.FRONTEND_BASEURL}forgot-password?token={token}"
+        url = f"{settings.FRONTEND_BASEURL}reset-password?token={token}"
         send_mail(
             "OTP",
             f"{url}",
