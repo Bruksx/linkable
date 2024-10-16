@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
@@ -115,6 +116,7 @@ class CreateSubscription(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
     serializer_class = serializers.SubScriptionSerializer
 
+    @transaction.atomic
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         subscription = Subscription(
@@ -122,6 +124,7 @@ class CreateSubscription(GenericAPIView, ValidateSerializerMixin):
             **valid_data
         )
         subscription.save()
+        subscription.create_price()
         return Response({
             "subscription": self.get_serializer(subscription).data
         })
@@ -145,6 +148,7 @@ class SubscriptionDetails(GenericAPIView, ValidateSerializerMixin):
     def put(self, request, subscription_uid, **args):
         valid_data = self.validate_serializer(request)
         subscription = get_object_or_404(Subscription, uid=subscription_uid)
+        subscription.update_price()
         for attr in dict(**valid_data):
             setattr(subscription, attr, dict(**valid_data).get(attr))
         return Response({

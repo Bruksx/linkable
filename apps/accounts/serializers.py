@@ -20,9 +20,10 @@ class CreateAccountSerializer(serializers.ModelSerializer):
 
 class AuthUserSerializer(serializers.ModelSerializer):
     token = serializers.SerializerMethodField()
+    plan = serializers.CharField()
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "role", "token"]
+        fields = ["first_name", "last_name", "email", "role", "plan", "token"]
 
     def get_token(self, obj):
         return obj.get_token()
