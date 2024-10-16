@@ -48,7 +48,7 @@ jobs:
       run: |
           echo "$PRIVATE_KEY" > private_key && chmod 600 private_key
           ssh -o StrictHostKeyChecking=no -i private_key ${USER_NAME}@${HOSTNAME} << 'EOF'
-            cd /home/ubuntu/code
+            cd /home/ubuntu
             source environment/venv/bin/activate
             cd code/Backend-
             git pull
