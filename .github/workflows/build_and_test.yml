@@ -23,6 +23,8 @@ env:
   USER_NAME: ubuntu
   HOSTNAME: ${{secrets.EC2_HOST}}
   USE_SES: false
+  STRIPE_PUBLIC_KEY: ${{secrets.STRIPE_PUBLIC_KEY}}
+  STRIPE_SECRET_KEY: ${{secrets.STRIPE_SECRET_KEY}}
 
 jobs:
   test:
