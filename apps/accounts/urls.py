@@ -1,8 +1,10 @@
 from django.urls import path
 from . import views
+from django.contrib.auth.views import LoginView
 
 
 urlpatterns = [
+    path("login/", LoginView.as_view()),
     path("send-otp", views.SendOTP.as_view()),
     path("", views.AccountViews.as_view()),
     path("send-password-reset-link", views.SendPasswordResetLink.as_view()),
