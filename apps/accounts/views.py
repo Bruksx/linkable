@@ -10,6 +10,31 @@ from .models import VerificationCode, User
 from config import settings
 from admin_users.serializers import SubScriptionSerializer
 from admin_users.models import Subscription
+from .forms import LoginForm
+from django.contrib.auth import authenticate, login
+from django.shortcuts import render, redirect
+from django.urls import reverse
+
+
+def login_view(request):
+    if request.method == 'POST':
+        form = LoginForm(request.POST)
+        if form.is_valid():
+            username = form.cleaned_data.get('username')
+            password = form.cleaned_data.get('password')
+            user = authenticate(request, username=username, password=password)
+            
+            if user is not None:
+                login(request, user)
+                # Redirect to a success page (you can change the 'home' URL name as needed)
+                return redirect(reverse('home'))
+            else:
+                # If the authentication fails
+                form.add_error(None, "Invalid username or password")
+    else:
+        form = LoginForm()
+
+    return render(request, 'accounts/login.html', {'form': form})
 
 
 class SendOTP(generics.GenericAPIView, ValidateSerializerMixin):
