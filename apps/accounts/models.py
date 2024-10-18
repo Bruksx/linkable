@@ -44,7 +44,7 @@ class CustomUserManager(BaseUserManager, SoftDeleteManager):
 class User(AbstractUser, BaseModel):
     role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER.value)
     objects = CustomUserManager()
-    plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True)
+    plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True, blank=True)
     username = models.CharField(max_length=64, null=True, unique=True, blank=True)
     profile_picture = models.ImageField(null=True, upload_to="profile-picture/", blank=True)
     is_suspended = models.BooleanField(default=False, blank=True)
