@@ -23,7 +23,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
     plan = serializers.CharField()
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "role", "plan", "token"]
+        fields = ["first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "token"]
 
     def get_token(self, obj):
         return obj.get_token()
@@ -63,3 +63,7 @@ class SubScriptionSerializer(serializers.ModelSerializer):
     def get_is_active(self, obj):
         user = self.context.get("request").user
         return user.plan == obj
+
+
+class AttachPaymentMethodSerializer(serializers.Serializer):
+    payment_method_id = serializers.CharField(required=True)

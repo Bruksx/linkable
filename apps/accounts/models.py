@@ -1,4 +1,5 @@
 from django.db import models
+import stripe.error
 from core.models import BaseModel
 from django.contrib.auth.models import BaseUserManager, AbstractUser
 from django_softdelete.managers import SoftDeleteManager
@@ -44,11 +45,11 @@ class User(AbstractUser, BaseModel):
     role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER.value)
     objects = CustomUserManager()
     plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True)
-    username = models.CharField(max_length=64, null=True, unique=True)
-    profile_picture = models.ImageField(null=True, upload_to="profile-picture/")
-    is_suspended = models.BooleanField(default=False)
-    stripe_customer_id = models.CharField(unique=True, null=True)
-    stripe_subscription_id = models.CharField(unique=True, null=True)
+    username = models.CharField(max_length=64, null=True, unique=True, blank=True)
+    profile_picture = models.ImageField(null=True, upload_to="profile-picture/", blank=True)
+    is_suspended = models.BooleanField(default=False, blank=True)
+    stripe_customer_id = models.CharField(unique=True, null=True, blank=True)
+    stripe_subscription_id = models.CharField(unique=True, null=True, blank=True)
 
     def __str__(self) -> str:
         return self.email
@@ -81,6 +82,32 @@ class User(AbstractUser, BaseModel):
             self.stripe_customer_id = response["id"]
             self.save()
     
+    def retrieve_stripe_customer(self):
+        if self.stripe_customer_id:
+            return stripe.Customer.retrieve(self.stripe_customer_id)
+        else:
+            return {}
+    
+    def create_stripe_payment_method(self):
+        response = stripe.PaymentMethod.create(
+            type="card",
+            card= {"token": "tok_visa"},
+            billing_details={"name": f"{self.first_name} {self.last_name}"},
+        )
+        return response
+    
+    def attach_payment_method(self, payment_method_id):
+        stripe.PaymentMethod.attach(
+            payment_method_id,
+            customer=self.stripe_customer_id,
+        )
+        return stripe.Customer.modify(
+            self.stripe_customer_id,
+            invoice_settings={
+                "default_payment_method":payment_method_id,
+            }
+        )
+    
     def create_stripe_subscription(self):
         response = stripe.Subscription.create(
             customer=self.stripe_customer_id,
@@ -90,10 +117,16 @@ class User(AbstractUser, BaseModel):
         self.stripe_subscription_id = response["id"]
         self.save()
     
+    def update_stripe_subscription(self):
+        stripe.Subscription.modify(
+            self.stripe_subscription_id,
+            items=[{"price": self.plan.stripe_price_id}],
+        )
+    
     def get_latest_subscription_invoice_url(self):
         subcription = stripe.Subscription.retrieve(self.stripe_subscription_id)
         invoice = stripe.Invoice.retrieve(subcription["latest_invoice"])
-        return invoice["lines"]["url"]
+        return invoice["hosted_invoice_url"]
 
 
 
