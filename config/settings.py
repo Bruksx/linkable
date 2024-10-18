@@ -75,6 +75,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'accounts.middlewares.DisallowSuspendedUsersMiddleware',
+    'accounts.middlewares.PingLastLoginMiddleware',
 ]
 
 CORS_ALLOW_ALL_ORIGINS = True

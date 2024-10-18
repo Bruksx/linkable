@@ -2,6 +2,7 @@ from .models import User
 from .enums import RoleChoice
 from rest_framework.response import Response
 from rest_framework.renderers import JSONRenderer
+from django.utils import timezone
 
 
 class DisallowSuspendedUsersMiddleware:
@@ -25,4 +26,18 @@ class DisallowSuspendedUsersMiddleware:
                     response.accepted_renderer = JSONRenderer()
                     response.render()
                     return response
+        return response
+
+
+class PingLastLoginMiddleware:
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if isinstance(request.user, User):
+            user: User = request.user
+            user.last_login = timezone.now()
+            user.save()
         return response

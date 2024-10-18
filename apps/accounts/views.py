@@ -183,6 +183,38 @@ class SubscriptionViews(generics.GenericAPIView, ValidateSerializerMixin):
         return response
 
 
+class CreatePaymentMethod(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, **args):
+        user: User = request.user
+        payment_method = user.create_stripe_payment_method()
+        return Response({
+            "details": "created",
+            "payment_method": payment_method,
+        })
+    
+
+class AttachPaymentMethod(generics.GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = account_serializers.AttachPaymentMethodSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        user: User = request.user
+        try:
+            payment_method = user.attach_payment_method(valid_data["payment_method_id"])
+            return Response({
+                "details": "attached",
+                "stripe_customer": payment_method
+            })
+        except:
+            return Response({
+                "details": "payment method error",
+                "stripe_customer": {}
+            }, 400)
+
+
 class SetPlan(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
 
@@ -190,11 +222,44 @@ class SetPlan(generics.GenericAPIView):
     def post(self, request, **args):
         plan = get_object_or_404(Subscription, uid=request.data.get("subscription_uid"))
         user: User = request.user
-        user.plan = plan
-        user.save()
-        user.create_stripe_subscription()
-        url = user.get_latest_subscription_invoice_url()
-        return Response({
-                    "url": url,
-                    "user": account_serializers.UserDetailSerializer(user).data
-                })
+        stripe_customer = user.retrieve_stripe_customer()
+        if stripe_customer:
+            if not stripe_customer["invoice_settings"].get("default_payment_method"):
+                return Response({
+                    "details": "User cannot select plan until you attach a Verified Payment Method" 
+                }, 403)
+        if user.plan == plan:
+            return Response({
+                    "details": "You are already on this plan" 
+                }, 400)
+        if not user.plan or not user.stripe_subscription_id:
+            user.plan = plan
+            user.save()
+            user.create_stripe_subscription()
+            url = user.get_latest_subscription_invoice_url()
+            return Response({
+                        "url": url,
+                        "user": account_serializers.UserDetailSerializer(user).data
+                    })
+        else:
+            user.plan = plan
+            user.save()
+            user.update_stripe_subscription()
+            url = user.get_latest_subscription_invoice_url()
+            return Response({
+                        "url": url,
+                        "user": account_serializers.UserDetailSerializer(user).data
+                    })
+
+        
+
+
+class HasStripePaymentMethod(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, **args):
+        user: User = request.user
+        stripe_customer = user.retrieve_stripe_customer()
+        if stripe_customer:
+            if stripe_customer["invoice_settings"].get("default_payment_method"):
+                return Response(True)
