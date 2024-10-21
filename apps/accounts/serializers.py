@@ -23,10 +23,19 @@ class AuthUserSerializer(serializers.ModelSerializer):
     plan = serializers.CharField()
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "token"]
+        fields = ["first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "token"]
 
     def get_token(self, obj):
         return obj.get_token()
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    token = serializers.SerializerMethodField()
+    plan = serializers.CharField()
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture"]
+
 
 
 class ResetPasswordSerializer(serializers.Serializer):

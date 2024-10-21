@@ -114,6 +114,12 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
         return Response({
             "user": account_serializers.UserDetailSerializer(user).data
         })
+    
+    def get(self, request, **args):
+        user: User = request.user
+        return Response({
+            "user": account_serializers.UserProfileSerializer(user).data
+        })
 
 
 class SendPasswordResetLink(generics.GenericAPIView, ValidateSerializerMixin):
