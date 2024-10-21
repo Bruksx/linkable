@@ -30,7 +30,6 @@ class AuthUserSerializer(serializers.ModelSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
-    token = serializers.SerializerMethodField()
     plan = serializers.CharField()
     class Meta:
         model = User
