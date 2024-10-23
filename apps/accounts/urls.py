@@ -14,4 +14,5 @@ urlpatterns = [
     path("set-plan", views.SetPlan.as_view()),
     path("create-payment-method", views.CreatePaymentMethod.as_view()),
     path("attach-payment-method", views.AttachPaymentMethod.as_view()),
+    path("dashboard", views.Dashboard.as_view())
 ]

@@ -39,5 +39,5 @@ class PingLastLoginMiddleware:
         if isinstance(request.user, User):
             user: User = request.user
             user.last_login = timezone.now()
-            user.save()
+            user.save(update_fields=["last_login"])
         return response

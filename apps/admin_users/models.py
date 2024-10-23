@@ -16,26 +16,42 @@ class Subscription(BaseModel):
     searches_per_month = models.IntegerField()
     sites_on_linked_list = models.IntegerField()
     stripe_price_id = models.CharField(unique=True, null=True)
+    stripe_product_id = models.CharField(unique=True, null=True)
 
     def __str__(self) -> str:
         return self.plan
     
-    def create_price(self):
-        if not self.stripe_price_id:
-            response = stripe.Price.create(
-                currency="usd",
-                unit_amount=int(self.price_per_month) * 100,
-                recurring={"interval": "month"},
-                product_data={"name": self.plan},
-            )
-            self.stripe_price_id = response["id"]
-            self.save()
-
-    def update_price(self):
-        stripe.Price.modify(
-            self.stripe_price_id,
-            unit_amount=self.price_per_month
+    def create_product(self):
+        stripe_price = stripe.Price.create(
+            product_data={"name": self.plan},
+            currency="usd",
+            unit_amount=100 * int(self.price_per_month),
+            recurring={"interval": "month"},
         )
+        self.stripe_price_id = stripe_price["id"]
+        self.stripe_product_id = stripe_price["product"]
+        self.save()
+
+    def update_product(self, *, new_amount=None):
+        if new_amount:
+            stripe_price = stripe.Price.create(
+                product=self.stripe_product_id,
+                unit_amount=int(new_amount) * 100,
+                recurring={"interval": "month"},
+                currency="usd",
+            )
+            self.stripe_price_id = stripe_price["id"]
+            stripe.Product.modify(
+                self.stripe_product_id,
+                name=self.plan,
+                default_price=stripe_price["id"],
+            )
+        else:
+            stripe.Product.modify(
+                self.stripe_product_id,
+                name=self.plan,
+            )
+            self.save(update_fields=["stripe_price_id"])
 
 
 class Resource(BaseModel):

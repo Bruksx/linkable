@@ -6,14 +6,17 @@ from core.mixins import ValidateSerializerMixin
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404
 from django.db import transaction
-from .models import VerificationCode, User
+from .models import VerificationCode, User, UserPlan
 from config import settings
 from admin_users.serializers import SubScriptionSerializer
 from admin_users.models import Subscription
 from .forms import LoginForm
+from .enums import PlanStatus
 from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
+from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch
+from backlinks.serializers import AISearchDashboardSerializer
 
 
 def login_view(request):
@@ -182,7 +185,7 @@ class SubscriptionViews(generics.GenericAPIView, ValidateSerializerMixin):
     serializer_class = account_serializers.SubScriptionSerializer
     
     def get(self, request, **args):
-        subscriptions = Subscription.objects.order_by("updated_at")
+        subscriptions = Subscription.objects.order_by("price_per_month")
         page = self.paginate_queryset(subscriptions)
         context = {"request": request}
         response = self.get_paginated_response(self.serializer_class(page, many=True, context=context).data)
@@ -229,29 +232,70 @@ class SetPlan(generics.GenericAPIView):
         plan = get_object_or_404(Subscription, uid=request.data.get("subscription_uid"))
         user: User = request.user
         stripe_customer = user.retrieve_stripe_customer()
+        if user.plan == plan:
+            return Response({
+                    "details": "You are already on this plan" 
+                }, 400)
         if stripe_customer:
             if not stripe_customer["invoice_settings"].get("default_payment_method"):
                 return Response({
                     "details": "User cannot select plan until you attach a Verified Payment Method" 
                 }, 403)
-        if user.plan == plan:
-            return Response({
-                    "details": "You are already on this plan" 
-                }, 400)
+            
         if not user.plan or not user.stripe_subscription_id:
             user.plan = plan
+            user.plan_status = PlanStatus.ACTIVE.value
             user.save()
+            
+            for _ in range(plan.searches_per_month):
+                user_search = UserSearch(
+                    user=user
+                )
+                user_search.save()
+            for _ in range(plan.sites_on_linked_list):
+                user_search = UserBacklink(
+                    user=user
+                )
+                user_search.save()
             user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
+            user_plan = UserPlan(
+                user=user,
+                plan=plan
+            )
+            user_plan.save()
             return Response({
-                        "url": url,
+                        "url":url,
                         "user": account_serializers.UserDetailSerializer(user).data
                     })
         else:
+            old_plan = user.plan
             user.plan = plan
+            user.plan_status = PlanStatus.ACTIVE.value
             user.save()
-            user.update_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
+            increased_search = plan.searches_per_month > old_plan.searches_per_month
+            print(f"{increased_search=}")
+            if increased_search > 0:
+                for _ in range(increased_search):
+                    user_search = UserSearch(
+                    user=user
+                )
+                user_search.save()
+            increased_linked_list = plan.sites_on_linked_list - old_plan.sites_on_linked_list
+            print(f"{increased_linked_list=}")
+            if increased_linked_list > 0:
+                for _ in range(increased_linked_list):
+                    user_search = UserBacklink(
+                        user=user
+                    )
+                    user_search.save()
+            user_plan = UserPlan(
+                user=user,
+                plan=plan
+            )
+            user_plan.save()
+            user.update_stripe_subscription(plan)
             return Response({
                         "url": url,
                         "user": account_serializers.UserDetailSerializer(user).data
@@ -260,7 +304,7 @@ class SetPlan(generics.GenericAPIView):
         
 
 
-class HasStripePaymentMethod(generics.GenericAPIView):
+"""class HasStripePaymentMethod(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
@@ -268,4 +312,32 @@ class HasStripePaymentMethod(generics.GenericAPIView):
         stripe_customer = user.retrieve_stripe_customer()
         if stripe_customer:
             if stripe_customer["invoice_settings"].get("default_payment_method"):
-                return Response(True)
+                return Response(True)"""
+
+
+class Dashboard(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, format=None):
+        user: User = request.user
+        my_websites = Website.objects.filter(user=user).count()
+        my_backlinks = 0
+        backlink_opportunities = 0
+        average_cost_per_link = 0
+        has_website = True if my_websites else False
+        has_linked_list = LinkList.objects.filter(user=user).exists()
+        has_ai_search = AISearch.objects.filter(website__user=user).exists()
+        recent_searches = AISearch.objects.filter(website__user=user).order_by("created_at")[:10]
+        recent_searches_json = AISearchDashboardSerializer(recent_searches, many=True).data
+        return Response(
+            {
+                "my_websites": my_websites,
+                "my_backlinks": my_backlinks,
+                "backlink_opportunities": backlink_opportunities,
+                "average_cost_per_link": average_cost_per_link,
+                "has_website": has_website,
+                "has_linked_list": has_linked_list,
+                "has_ai_search": has_ai_search,
+                "recent_searches": recent_searches_json,
+            }
+        )
