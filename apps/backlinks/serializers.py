@@ -68,3 +68,14 @@ class AISearchSerializer(serializers.ModelSerializer):
     class Meta:
         model = AISearch
         fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website"]
+
+
+
+class AISearchDashboardSerializer(serializers.ModelSerializer):
+    backlink_opportunities = serializers.SerializerMethodField()
+    class Meta:
+        model = AISearch
+        fields = ["uid", "primary_keyword", "backlink_opportunities"]
+    
+    def get_backlink_opportunities(self, obj):
+        return 0

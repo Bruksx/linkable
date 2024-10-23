@@ -44,3 +44,19 @@ class Site(BaseModel):
     link_list = models.ForeignKey(LinkList, on_delete=models.CASCADE)
     url = models.URLField()
     cost = models.DecimalField(decimal_places=2, max_digits=11)
+
+
+class Backlink(BaseModel):
+    ai_search = models.ForeignKey(AISearch, on_delete=models.PROTECT)
+
+
+class UserSearch(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=False)
+    ai_search = models.ForeignKey(AISearch, on_delete=models.DO_NOTHING, null=True)
+
+
+class UserBacklink(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=False)
+    backlink = models.ForeignKey(Backlink, on_delete=models.DO_NOTHING, null=True)

@@ -124,7 +124,7 @@ class CreateSubscription(GenericAPIView, ValidateSerializerMixin):
             **valid_data
         )
         subscription.save()
-        subscription.create_price()
+        subscription.create_product()
         return Response({
             "subscription": self.get_serializer(subscription).data
         })
@@ -148,9 +148,10 @@ class SubscriptionDetails(GenericAPIView, ValidateSerializerMixin):
     def put(self, request, subscription_uid, **args):
         valid_data = self.validate_serializer(request)
         subscription = get_object_or_404(Subscription, uid=subscription_uid)
-        subscription.update_price()
+        subscription.update_product(new_amount=valid_data["price_per_month"])
         for attr in dict(**valid_data):
             setattr(subscription, attr, dict(**valid_data).get(attr))
+        subscription.save()
         return Response({
             "subscription": self.get_serializer(subscription).data
         })

@@ -3,7 +3,7 @@ import stripe.error
 from core.models import BaseModel
 from django.contrib.auth.models import BaseUserManager, AbstractUser
 from django_softdelete.managers import SoftDeleteManager
-from .enums import RoleChoice
+from .enums import RoleChoice, PlanStatus
 import string
 from django.contrib.auth.hashers import check_password, make_password
 from django.utils import timezone
@@ -44,7 +44,11 @@ class CustomUserManager(BaseUserManager, SoftDeleteManager):
 class User(AbstractUser, BaseModel):
     role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER.value)
     objects = CustomUserManager()
+
     plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True, blank=True)
+    plan_status = models.CharField(null=True, choices=PlanStatus.choices(), blank=True)
+    plan_set_at = models.DateTimeField(null=True, blank=True)
+
     username = models.CharField(max_length=64, null=True, unique=True, blank=True)
     profile_picture = models.ImageField(null=True, upload_to="profile-picture/", blank=True)
     is_suspended = models.BooleanField(default=False, blank=True)
@@ -117,11 +121,14 @@ class User(AbstractUser, BaseModel):
         self.stripe_subscription_id = response["id"]
         self.save()
     
-    def update_stripe_subscription(self):
+    def update_stripe_subscription(self, plan):
+        stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
+        old_item_ids = [item["id"] for item in dict(stripe_subscription)["items"]["data"]]
         stripe.Subscription.modify(
-            self.stripe_subscription_id,
-            items=[{"price": self.plan.stripe_price_id}],
+            id=stripe_subscription.id, 
+            items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}]
         )
+
     
     def get_latest_subscription_invoice_url(self):
         subcription = stripe.Subscription.retrieve(self.stripe_subscription_id)
@@ -158,3 +165,11 @@ class VerificationCode(BaseModel):
     
     def has_expired(self):
         return timezone.now() > self.expires_at
+
+
+class UserPlan(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING)
+
+    def __str__(self) -> str:
+        return f"{self.user.email}: {self.plan.plan}"
