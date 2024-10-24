@@ -266,7 +266,7 @@ class SetPlan(generics.GenericAPIView):
             user_plan.save()
             return Response({
                         "url":url,
-                        "user": account_serializers.UserDetailSerializer(user).data
+                        "user": account_serializers.UserProfileSerializer(user).data
                     })
         else:
             old_plan = user.plan
@@ -274,22 +274,22 @@ class SetPlan(generics.GenericAPIView):
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
             url = user.get_latest_subscription_invoice_url()
-            increased_search = plan.searches_per_month > old_plan.searches_per_month
+            increased_search = plan.searches_per_month - old_plan.searches_per_month
             print(f"{increased_search=}")
             if increased_search > 0:
                 for _ in range(increased_search):
                     user_search = UserSearch(
-                    user=user
-                )
-                user_search.save()
+                        user=user
+                    )
+                    user_search.save()
             increased_linked_list = plan.sites_on_linked_list - old_plan.sites_on_linked_list
             print(f"{increased_linked_list=}")
             if increased_linked_list > 0:
                 for _ in range(increased_linked_list):
-                    user_search = UserBacklink(
+                    user_backlink = UserBacklink(
                         user=user
                     )
-                    user_search.save()
+                    user_backlink.save()
             user_plan = UserPlan(
                 user=user,
                 plan=plan
@@ -298,7 +298,7 @@ class SetPlan(generics.GenericAPIView):
             user.update_stripe_subscription(plan)
             return Response({
                         "url": url,
-                        "user": account_serializers.UserDetailSerializer(user).data
+                        "user": account_serializers.UserProfileSerializer(user).data
                     })
 
         
