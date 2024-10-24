@@ -13,7 +13,7 @@ on:
 env:
   SECRET_KEY: ${{secrets.SECRET_KEY}}
   DEBUG: ${{secrets.DEBUG}}
-  DB_URL: postgres://bruks:Bruks888,@localhost:5432/linkables
+  DB_URL: postgres://postgres:postgres@localhost:5432/test_db
   AWS_ACCESS_KEY_ID: ${{secrets.AWS_ACCESS_KEY_ID}}
   AWS_SECRET_ACCESS_KEY: ${{secrets.AWS_SECRET_ACCESS_KEY}}
   AWS_STORAGE_BUCKET_NAME: ${{secrets.AWS_STORAGE_BUCKET_NAME}}
