@@ -1,8 +1,9 @@
 from django.db import models
+import stripe.error
 from core.models import BaseModel
 from django.contrib.auth.models import BaseUserManager, AbstractUser
 from django_softdelete.managers import SoftDeleteManager
-from .enums import RoleChoice
+from .enums import RoleChoice, PlanStatus
 import string
 from django.contrib.auth.hashers import check_password, make_password
 from django.utils import timezone
@@ -12,6 +13,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 import jwt
 import time
 from config import settings
+import stripe
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 class CustomUserManager(BaseUserManager, SoftDeleteManager):
@@ -38,10 +42,18 @@ class CustomUserManager(BaseUserManager, SoftDeleteManager):
 
 # Create your models here.
 class User(AbstractUser, BaseModel):
-    role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER)
+    role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER.value)
     objects = CustomUserManager()
-    plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True)
-    username = models.CharField(max_length=64, null=True, unique=True)
+
+    plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True, blank=True)
+    plan_status = models.CharField(null=True, choices=PlanStatus.choices(), blank=True)
+    plan_set_at = models.DateTimeField(null=True, blank=True)
+
+    username = models.CharField(max_length=64, null=True, unique=True, blank=True)
+    profile_picture = models.ImageField(null=True, upload_to="profile-picture/", blank=True)
+    is_suspended = models.BooleanField(default=False, blank=True)
+    stripe_customer_id = models.CharField(unique=True, null=True, blank=True)
+    stripe_subscription_id = models.CharField(unique=True, null=True, blank=True)
 
     def __str__(self) -> str:
         return self.email
@@ -58,13 +70,70 @@ class User(AbstractUser, BaseModel):
     def reset_password_from_token(cls, password_reset_token, new_password):
         try:
             data = jwt.decode(password_reset_token, settings.SECRET_KEY, algorithms=["HS256"])
-            print(data)
             user = User.objects.filter(id=data["id"]).first()
             user.set_password(new_password)
             user.save()
             return user
         except:
             return False
+    
+    def create_stripe_customer(self):
+        if not self.stripe_customer_id:
+            response = stripe.Customer.create(
+                name=f"{self.first_name} {self.last_name}",
+                email=self.email,
+            )
+            self.stripe_customer_id = response["id"]
+            self.save()
+    
+    def retrieve_stripe_customer(self):
+        if self.stripe_customer_id:
+            return stripe.Customer.retrieve(self.stripe_customer_id)
+        else:
+            return {}
+    
+    def create_stripe_payment_method(self):
+        response = stripe.PaymentMethod.create(
+            type="card",
+            card= {"token": "tok_visa"},
+            billing_details={"name": f"{self.first_name} {self.last_name}"},
+        )
+        return response
+    
+    def attach_payment_method(self, payment_method_id):
+        stripe.PaymentMethod.attach(
+            payment_method_id,
+            customer=self.stripe_customer_id,
+        )
+        return stripe.Customer.modify(
+            self.stripe_customer_id,
+            invoice_settings={
+                "default_payment_method":payment_method_id,
+            }
+        )
+    
+    def create_stripe_subscription(self):
+        response = stripe.Subscription.create(
+            customer=self.stripe_customer_id,
+            items=[{"price": self.plan.stripe_price_id}],
+            payment_settings={"payment_method_types": ["card"]},
+        )
+        self.stripe_subscription_id = response["id"]
+        self.save()
+    
+    def update_stripe_subscription(self, plan):
+        stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
+        old_item_ids = [item["id"] for item in dict(stripe_subscription)["items"]["data"]]
+        stripe.Subscription.modify(
+            id=stripe_subscription.id, 
+            items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}]
+        )
+
+    
+    def get_latest_subscription_invoice_url(self):
+        subcription = stripe.Subscription.retrieve(self.stripe_subscription_id)
+        invoice = stripe.Invoice.retrieve(subcription["latest_invoice"])
+        return invoice["hosted_invoice_url"]
 
 
 
@@ -96,3 +165,11 @@ class VerificationCode(BaseModel):
     
     def has_expired(self):
         return timezone.now() > self.expires_at
+
+
+class UserPlan(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING)
+
+    def __str__(self) -> str:
+        return f"{self.user.email}: {self.plan.plan}"

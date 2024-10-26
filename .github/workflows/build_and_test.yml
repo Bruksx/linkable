@@ -1,0 +1,76 @@
+name: Build and Test
+
+on:
+  push:
+    branches:
+      - master
+      - staging
+  pull_request:
+    branches: 
+      - master
+      - staging
+
+env:
+  SECRET_KEY: ${{secrets.SECRET_KEY}}
+  DEBUG: ${{secrets.DEBUG}}
+  DB_URL: postgres://postgres:postgres@localhost:5432/test_db
+  AWS_ACCESS_KEY_ID: ${{secrets.AWS_ACCESS_KEY_ID}}
+  AWS_SECRET_ACCESS_KEY: ${{secrets.AWS_SECRET_ACCESS_KEY}}
+  AWS_STORAGE_BUCKET_NAME: ${{secrets.AWS_STORAGE_BUCKET_NAME}}
+  AWS_S3_REGION_NAME: us-east-1
+  FRONTEND_BASEURL: https://test.com
+  PRIVATE_KEY: ${{secrets.EC2_PRIVATE_KEY}}
+  USER_NAME: ubuntu
+  HOSTNAME: ${{secrets.EC2_HOST}}
+  USE_SES: false
+  STRIPE_PUBLIC_KEY: ${{secrets.STRIPE_PUBLIC_KEY}}
+  STRIPE_SECRET_KEY: ${{secrets.STRIPE_SECRET_KEY}}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:latest
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v2
+    - name: Set up Python Environment
+      uses: actions/setup-python@v2
+      with:
+        python-version: '3.10'
+    - name: Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Run Tests
+      run: |
+        python manage.py test accounts
+
+    - name: Deploy to AWS EC2
+      run: |
+          echo "$PRIVATE_KEY" > private_key && chmod 600 private_key
+          ssh -o StrictHostKeyChecking=no -i private_key ${USER_NAME}@${HOSTNAME} << 'EOF'
+            cd /home
+            source environment/venv/bin/activate
+            cd code/Backend-
+            git pull
+            pip install -r requirements.txt
+            python manage.py migrate
+            sudo systemctl restart gunicorn
+            sudo systemctl restart nginx
+          EOF

@@ -1,3 +1,167 @@
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404
+from django.db import transaction
+from rest_framework.views import APIView
+from rest_framework.generics import GenericAPIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from .permissions import IsLinkableAdmin
+from accounts.models import User
+from accounts.enums import RoleChoice
+from accounts.serializers import AuthUserSerializer
+from . import serializers
+from core.mixins import ValidateSerializerMixin
+from django.core.mail import send_mail
+from config import settings
+from .models import Subscription
 
-# Create your views here.
+
+class UserCounts(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, **args):
+        all = User.objects.all().count()
+        admins = User.objects.filter(role=RoleChoice.ADMIN.value).count()
+        authors = User.objects.filter(role=RoleChoice.AUTHOR.value).count()
+        users = User.objects.filter(role=RoleChoice.USER.value).count()
+        return  Response({
+            "all": all,
+            "admins": admins,
+            "authors": authors,
+            "users": users,
+        })
+
+
+class UserList(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, **args):
+        users = User.objects.order_by("updated_at")
+        page = self.paginate_queryset(users)
+        response = self.get_paginated_response(serializers.UserListSerializer(page, many=True).data)
+        return response
+    
+
+class UserDetails(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, user_uid, **args):
+        user = get_object_or_404(User, uid=user_uid)
+        return Response({
+            "user": serializers.UserDetailSerializer(user).data
+        })
+    
+    def delete(self, request, user_uid, **args):
+        user = get_object_or_404(User, uid=user_uid)
+        user.delete()
+        return Response({
+            "user": serializers.UserDetailSerializer(user).data
+        })
+
+
+class ChangeRole(GenericAPIView, ValidateSerializerMixin):
+    serializer_class = serializers.ChangeRoleSerializer
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def patch(self, request, user_uid, **args):
+        user = get_object_or_404(User, uid=user_uid)
+        valid_data = self.validate_serializer(request)
+        user.role = valid_data["role"]
+        user.save()
+        return Response({
+            "user": serializers.UserDetailSerializer(user).data
+        })
+
+
+class SuspendUserToggle(APIView):
+    serializer_class = serializers.ChangeRoleSerializer
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def patch(self, request, user_uid, **args):
+        user = get_object_or_404(User, uid=user_uid)
+        user.is_suspended = not user.is_suspended
+        user.save()
+        return Response({
+            "user": serializers.UserDetailSerializer(user).data
+        })
+
+
+class LoginAsUser(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, user_uid, **args):
+        user = get_object_or_404(User, uid=user_uid)
+        return Response({
+            "user": AuthUserSerializer(user).data
+        })
+
+
+class SendPasswordResetEmail(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, user_uid, **args):
+        user = get_object_or_404(User, uid=user_uid)
+        token = user.get_password_reset_token()
+        url = f"{settings.FRONTEND_BASEURL}setpassword?token={token}"
+        send_mail(
+            "OTP",
+            f"{url}",
+            "info@link-able.com",
+            [user.email,]
+        )
+        return Response({
+        })
+    
+
+class CreateSubscription(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.SubScriptionSerializer
+
+    @transaction.atomic
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        subscription = Subscription(
+            created_by = request.user,
+            **valid_data
+        )
+        subscription.save()
+        subscription.create_product()
+        return Response({
+            "subscription": self.get_serializer(subscription).data
+        })
+    
+    def get(self, request, **args):
+        subscriptions = Subscription.objects.order_by("updated_at")
+        page = self.paginate_queryset(subscriptions)
+        response = self.get_paginated_response(self.serializer_class(page, many=True).data)
+        return response
+
+class SubscriptionDetails(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.SubScriptionSerializer
+
+    def get(self, request, subscription_uid, **args):
+        subscription = get_object_or_404(Subscription, uid=subscription_uid)
+        return Response({
+            "subscription": self.get_serializer(subscription).data
+        })
+    
+    def put(self, request, subscription_uid, **args):
+        valid_data = self.validate_serializer(request)
+        subscription = get_object_or_404(Subscription, uid=subscription_uid)
+        subscription.update_product(new_amount=valid_data["price_per_month"])
+        for attr in dict(**valid_data):
+            setattr(subscription, attr, dict(**valid_data).get(attr))
+        subscription.save()
+        return Response({
+            "subscription": self.get_serializer(subscription).data
+        })
+    
+    def delete(self, request, subscription_uid, **args):
+        subscription = get_object_or_404(Subscription, uid=subscription_uid)
+        subscription.delete()
+        return Response({
+            "subscription": self.get_serializer(subscription).data
+        })
+
+
+"""class AddAndListResources()"""

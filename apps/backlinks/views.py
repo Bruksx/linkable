@@ -1,3 +1,166 @@
-from django.shortcuts import render
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from .models import Industry, Website, LinkList, Site, AISearch
+from core.serializers import NameUIDSerializer
+from . import serializers
+from rest_framework.generics import GenericAPIView
+from core.mixins import ValidateSerializerMixin
+from django.shortcuts import get_object_or_404
+from django.db import transaction
+import uuid
+
 
 # Create your views here.
+class IndustryList(APIView):
+    def get(self, request, format=None):
+        industries = Industry.objects.order_by("name")
+        industry_jsons = NameUIDSerializer(industries, many=True).data
+        return Response({
+            "industries": industry_jsons
+        })
+
+
+class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
+    serializer_class = serializers.CreateWebsiteSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, **args):
+        websites = Website.objects.filter(user=request.user)
+        page = self.paginate_queryset(websites)
+        return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
+        website = Website(
+            user=request.user,
+            **valid_data,
+            industry=industry,
+        )
+        website.save()
+        return Response({
+            "website": serializers.WebsiteSerializer(website).data
+        })
+    
+    
+class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
+    serializer_class = serializers.UpdateWebsiteSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, website_uid, **args):
+        website = Website.objects.filter(uid=website_uid).first()
+        return Response({
+            "website":serializers.WebsiteSerializer(website).data
+        })
+
+    def put(self, request, website_uid ,**args):
+        valid_data = self.validate_serializer(request)
+        industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
+        website = Website.objects.filter(user=request.user, uid=website_uid).first()
+        website.industry = industry
+        for attr in dict(**valid_data):
+            setattr(website, attr, dict(**valid_data).get(attr))
+        website.save()
+        return Response({
+            "website": serializers.WebsiteSerializer(website).data
+        })
+    
+    def get_serializer(self, *args, **kwargs):
+        if self.request.method == "get":
+            return serializers.WebsiteSerializer
+        return super().get_serializer(*args, **kwargs)
+
+
+class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.CreateLinkedListSerializer
+
+    def get_serializer(self, *args, **kwargs):
+        if self.request.method == "post":
+            return serializers.CreateLinkedListSerializer
+        return super().get_serializer(*args, **kwargs)
+
+    @transaction.atomic
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        link_list = LinkList(
+            name=valid_data["name"],
+            user=request.user
+        )
+        link_list.save()
+        for site in valid_data["sites"]:
+            site = Site(
+                url=site["url"],
+                cost=site["cost"],
+                link_list=link_list
+            )
+            site.save()
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+    
+    def get(self, request, **args):
+        link_lists = LinkList.objects.filter(user=request.user)
+        page = self.paginate_queryset(link_lists)
+        return self.get_paginated_response(serializers.LinkedListSerializer(page, many=True).data)
+
+
+class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.CreateLinkedListSerializer
+
+    def delete(self, request, linked_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, user=request.user, uid=linked_list_uid)
+        link_list.delete()
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+    
+    def get(self, request, linked_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, uid=linked_list_uid)
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+    
+    def put(self, request, linked_list_uid:uuid.UUID, **args):
+        link_list = get_object_or_404(LinkList, uid=linked_list_uid, user=request.user)
+        valid_data = self.validate_serializer(request)
+        sites = valid_data.pop("sites")
+        for attr in dict(**valid_data):
+            setattr(link_list, attr, dict(**valid_data).get(attr))
+        Site.objects.filter(link_list=link_list).delete()
+        for s in sites:
+            site = Site(
+                url=s["url"],
+                cost=s["cost"],
+                link_list=link_list
+            )
+            site.save()
+        return Response({
+            "linked_list": serializers.LinkedListSerializer(link_list).data,
+        })
+
+
+class AISearchViews(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.CreateAISearchSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
+        source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
+        ai_search = AISearch(
+            website=website,
+            source=source,
+            **valid_data,
+        )
+        ai_search.save()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
+    
+    def get(self, request, **args):
+        ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
+        page = self.paginate_queryset(ai_searches)
+        return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)

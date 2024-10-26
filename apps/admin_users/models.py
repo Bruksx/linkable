@@ -1,6 +1,11 @@
 from django.db import models
 from core.models import BaseModel
 from accounts.models import User
+import stripe
+from config import settings
+
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 # Create your models here.
@@ -10,9 +15,43 @@ class Subscription(BaseModel):
     price_per_month = models.DecimalField(max_digits=11, decimal_places=2)
     searches_per_month = models.IntegerField()
     sites_on_linked_list = models.IntegerField()
+    stripe_price_id = models.CharField(unique=True, null=True)
+    stripe_product_id = models.CharField(unique=True, null=True)
 
     def __str__(self) -> str:
         return self.plan
+    
+    def create_product(self):
+        stripe_price = stripe.Price.create(
+            product_data={"name": self.plan},
+            currency="usd",
+            unit_amount=100 * int(self.price_per_month),
+            recurring={"interval": "month"},
+        )
+        self.stripe_price_id = stripe_price["id"]
+        self.stripe_product_id = stripe_price["product"]
+        self.save()
+
+    def update_product(self, *, new_amount=None):
+        if new_amount:
+            stripe_price = stripe.Price.create(
+                product=self.stripe_product_id,
+                unit_amount=int(new_amount) * 100,
+                recurring={"interval": "month"},
+                currency="usd",
+            )
+            self.stripe_price_id = stripe_price["id"]
+            stripe.Product.modify(
+                self.stripe_product_id,
+                name=self.plan,
+                default_price=stripe_price["id"],
+            )
+        else:
+            stripe.Product.modify(
+                self.stripe_product_id,
+                name=self.plan,
+            )
+            self.save(update_fields=["stripe_price_id"])
 
 
 class Resource(BaseModel):
