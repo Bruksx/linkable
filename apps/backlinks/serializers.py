@@ -25,7 +25,7 @@ class WebsiteSerializer(serializers.ModelSerializer):
     industry = NameUIDSerializer()
     class Meta:
         model = Website
-        fields = ["uid", "url", "name", "industry", "company_name"]
+        fields = ["uid", "url", "name", "industry", "company_name", "is_removed"]
 
 
 class SiteSerializer(serializers.ModelSerializer):
@@ -37,7 +37,7 @@ class SiteSerializer(serializers.ModelSerializer):
 
 
 class CreateLinkedListSerializer(serializers.ModelSerializer):
-    sites = SiteSerializer(many=True)
+    sites = SiteSerializer(many=True, required=False)
     class Meta:
         model = LinkList
         fields = ["uid", "name", "sites"]
@@ -45,13 +45,17 @@ class CreateLinkedListSerializer(serializers.ModelSerializer):
 
 class LinkedListSerializer(serializers.ModelSerializer):
     sites = serializers.SerializerMethodField()
+    site_count = serializers.SerializerMethodField()
     class Meta:
         model = LinkList
-        fields = ["uid", "name", "sites"]
+        fields = ["uid", "name", "site_count", "sites"]
     
     def get_sites(self, obj:LinkList):
         sites = obj.site_set.all()
         return SiteSerializer(sites, many=True).data
+    
+    def get_site_count(self, obj:LinkList):
+        return obj.site_set.count()
 
 
 class CreateAISearchSerializer(serializers.ModelSerializer):

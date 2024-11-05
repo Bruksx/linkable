@@ -40,10 +40,21 @@ class CustomUserManager(BaseUserManager, SoftDeleteManager):
         return self.create_user(username, email, password, **extra_fields)
 
 
+
+class Role(BaseModel):
+    name = models.CharField(max_length=64)
+
+    def __str__(self) -> str:
+        return self.name
+
+
 # Create your models here.
 class User(AbstractUser, BaseModel):
-    role = models.CharField(max_length=16, choices=RoleChoice.choices(), default=RoleChoice.USER.value)
+    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
     objects = CustomUserManager()
+
+    discovery = models.ForeignKey("Discovery", on_delete=models.SET_NULL, null=True)
+
 
     plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True, blank=True)
     plan_status = models.CharField(null=True, choices=PlanStatus.choices(), blank=True)
@@ -121,11 +132,12 @@ class User(AbstractUser, BaseModel):
         self.stripe_subscription_id = response["id"]
         self.save()
     
-    def update_stripe_subscription(self, plan):
+    def update_stripe_subscription(self, plan, invoice_immediately=False):
         stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
         old_item_ids = [item["id"] for item in dict(stripe_subscription)["items"]["data"]]
         stripe.Subscription.modify(
             id=stripe_subscription.id, 
+            proration_behavior="always_invoice" if invoice_immediately else "none",
             items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}]
         )
 
@@ -173,3 +185,25 @@ class UserPlan(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.user.email}: {self.plan.plan}"
+
+
+class Interest(BaseModel):
+    name = models.CharField(max_length=64)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class UserInterest(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    interest = models.ForeignKey(Interest, on_delete=models.CASCADE)
+
+    def __str__(self) -> str:
+        return f"{self.user} {self.interest}"
+
+
+class Discovery(BaseModel):
+    name = models.CharField(max_length=64)
+
+    def __str__(self) -> str:
+        return self.name
