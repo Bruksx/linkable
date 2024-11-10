@@ -3,7 +3,7 @@ import stripe.error
 from core.models import BaseModel
 from django.contrib.auth.models import BaseUserManager, AbstractUser
 from django_softdelete.managers import SoftDeleteManager
-from .enums import RoleChoice, PlanStatus
+from .enums import TypeChoice, PlanStatus
 import string
 from django.contrib.auth.hashers import check_password, make_password
 from django.utils import timezone
@@ -50,6 +50,7 @@ class Role(BaseModel):
 
 # Create your models here.
 class User(AbstractUser, BaseModel):
+    type = models.CharField(max_length=16, default=TypeChoice.USER.value, choices=TypeChoice.choices())
     role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
     objects = CustomUserManager()
 

@@ -42,6 +42,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='user',
             name='role',
-            field=models.CharField(choices=[('admin', 'ADMIN'), ('author', 'AUTHOR'), ('user', 'USER')], default=accounts.enums.RoleChoice['USER'], max_length=16),
+            field=models.CharField(choices=[('admin', 'ADMIN'), ('author', 'AUTHOR'), ('user', 'USER')], default=accounts.enums.TypeChoice['USER'], max_length=16),
         ),
     ]
