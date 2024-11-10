@@ -1,6 +1,6 @@
 from core.enums import BaseEnum
 
-class RoleChoice(BaseEnum):
+class TypeChoice(BaseEnum):
     ADMIN = "admin"
     AUTHOR = "author"
     USER = "user"

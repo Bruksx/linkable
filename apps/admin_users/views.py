@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .permissions import IsLinkableAdmin
 from accounts.models import User
-from accounts.enums import RoleChoice
+from accounts.enums import TypeChoice
 from accounts.serializers import AuthUserSerializer
 from . import serializers
 from core.mixins import ValidateSerializerMixin
@@ -20,9 +20,9 @@ class UserCounts(APIView):
 
     def get(self, request, **args):
         all = User.objects.all().count()
-        admins = User.objects.filter(role=RoleChoice.ADMIN.value).count()
-        authors = User.objects.filter(role=RoleChoice.AUTHOR.value).count()
-        users = User.objects.filter(role=RoleChoice.USER.value).count()
+        admins = User.objects.filter(role=TypeChoice.ADMIN.value).count()
+        authors = User.objects.filter(role=TypeChoice.AUTHOR.value).count()
+        users = User.objects.filter(role=TypeChoice.USER.value).count()
         return  Response({
             "all": all,
             "admins": admins,
