@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import Industry, Website, LinkList, Site, AISearch
 from core.serializers import NameUIDSerializer
+from core.services.tasks.ai import send_ai_search
 from . import serializers
 from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
@@ -10,6 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.db.models import Q
 import uuid
+from django_q.tasks import async_task
 
 
 # Create your views here.
@@ -185,6 +187,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             **valid_data,
         )
         ai_search.save()
+        async_task(send_ai_search, search_uid=str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })

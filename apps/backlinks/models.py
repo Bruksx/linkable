@@ -44,6 +44,7 @@ class Site(BaseModel):
     link_list = models.ForeignKey(LinkList, on_delete=models.CASCADE)
     url = models.URLField()
     cost = models.DecimalField(decimal_places=2, max_digits=11)
+    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
 
 
 class Backlink(BaseModel):
@@ -60,3 +61,18 @@ class UserBacklink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
     backlink = models.ForeignKey(Backlink, on_delete=models.DO_NOTHING, null=True)
+
+
+class Result(BaseModel):
+    url = models.URLField()
+
+
+class ResultSentence(BaseModel):
+    result = models.ForeignKey(Result, on_delete=models.CASCADE)
+    complete_sentence = models.TextField()
+    highlight_url = models.URLField()
+
+
+class SiteResult(BaseModel):
+    site = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
+    result = models.ForeignKey(Result, on_delete=models.PROTECT)
