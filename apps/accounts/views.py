@@ -306,14 +306,16 @@ class SetPlan(generics.GenericAPIView):
                     user=user
                 )
                 user_search.save()
-            user.create_stripe_subscription()
+            sub = user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
+            client_secrete = sub.latest_invoice.payment_intent.client_secret
             user_plan = UserPlan(
                 user=user,
                 plan=plan
             )
             user_plan.save()
             return Response({
+                        "client_secret": client_secrete,
                         "url":url,
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
