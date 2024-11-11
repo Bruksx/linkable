@@ -125,13 +125,16 @@ class User(AbstractUser, BaseModel):
         )
     
     def create_stripe_subscription(self):
-        response = stripe.Subscription.create(
+        subscription = stripe.Subscription.create(
             customer=self.stripe_customer_id,
             items=[{"price": self.plan.stripe_price_id}],
             payment_settings={"payment_method_types": ["card"]},
+            expand=['latest_invoice.payment_intent']
         )
-        self.stripe_subscription_id = response["id"]
+        self.stripe_subscription_id = subscription["id"]
         self.save()
+        return subscription
+
     
     def update_stripe_subscription(self, plan, invoice_immediately=False):
         stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
