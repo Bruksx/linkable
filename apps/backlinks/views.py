@@ -1,9 +1,9 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch
+from .models import Industry, Website, LinkList, Site, AISearch, Domain
 from core.serializers import NameUIDSerializer
-from core.services.tasks.ai import send_ai_search
+from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
 from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import Q
 import uuid
 from django_q.tasks import async_task
+from core.utils.domain import get_domain
 
 
 # Create your views here.
@@ -122,8 +123,9 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         )
         link_list.save()
         for site in valid_data.get("sites", []):
+            url, _ = URL.objects.get_or_create(address=site["url"])
             site = Site(
-                url=site["url"],
+                url=url,
                 cost=site["cost"],
                 link_list=link_list
             )
@@ -133,7 +135,7 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         })
     
     def get(self, request, **args):
-        link_lists = LinkList.objects.filter(user=request.user)
+        link_lists = LinkList.objects.filter(user=request.user).order_by("-created_at")
         page = self.paginate_queryset(link_lists)
         return self.get_paginated_response(serializers.LinkedListSerializer(page, many=True).data)
 
@@ -155,19 +157,19 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
     
-    def put(self, request, linked_list_uid:uuid.UUID, **args):
-        link_list = get_object_or_404(LinkList, uid=linked_list_uid, user=request.user)
+    def put(self, request, link_list_uid:uuid.UUID, **args):
+        link_list = get_object_or_404(LinkList, uid=link_list_uid, user=request.user)
         valid_data = self.validate_serializer(request)
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
-        #Site.objects.filter(link_list=link_list).delete()
         for s in valid_data.get("sites", []):
-            site = Site(
-                url=s["url"],
-                cost=s["cost"],
-                link_list=link_list
-            )
+            domain = get_domain(s["url"])
+            domain_instance, _ = Domain.objects.get_or_create(address=domain)
+            site, _ = Site.objects.get_or_create(link_list=link_list, url=s["url"], domain=domain_instance)
+            #site.cost= s.get("cost"),
+            site.link_list = link_list
             site.save()
+        async_task(scrape_urls, link_list_uid=str(link_list.uid))
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
@@ -187,7 +189,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             **valid_data,
         )
         ai_search.save()
-        async_task(send_ai_search, search_uid=str(ai_search.uid))
+        async_task(fetch_search_results, search_uid=str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })

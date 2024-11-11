@@ -12,5 +12,11 @@ class AICRAWLER():
         return crawl_client.post(endpoint, data=data)
 
 class AIResultsFetcher():
-    def get_results():
-        pass
+    def get_results(landing_page, topic, domain_list_input):
+        endpoint = "search_results"
+        data = {
+            "landing_page": landing_page,
+            "topic": topic,
+            "domain_list_input": domain_list_input,
+        }
+        return results_client.post(endpoint, data=data)

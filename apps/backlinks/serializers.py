@@ -51,7 +51,9 @@ class LinkedListSerializer(serializers.ModelSerializer):
         fields = ["uid", "name", "site_count", "sites"]
     
     def get_sites(self, obj:LinkList):
-        sites = obj.site_set.all()
+        print("here")
+        sites = Site.objects.filter(link_list=obj)
+        print(sites)
         return SiteSerializer(sites, many=True).data
     
     def get_site_count(self, obj:LinkList):
