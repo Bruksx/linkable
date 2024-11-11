@@ -25,6 +25,10 @@ env:
   USE_SES: false
   STRIPE_PUBLIC_KEY: ${{secrets.STRIPE_PUBLIC_KEY}}
   STRIPE_SECRET_KEY: ${{secrets.STRIPE_SECRET_KEY}}
+  CRAWLER_BASE_URL: ${{secrets.CRAWLER_BASE_URL}}
+  CRAWLER_API_KEY: ${{secrets.CRAWLER_API_KEY}}
+  SEARCH_BASE_URL: ${{secrets.SEARCH_BASE_URL}}
+  SEARCH_API_KEY: ${{secrets.SEARCH_API_KEY}}
 
 jobs:
   test:
