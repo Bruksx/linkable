@@ -309,7 +309,10 @@ class SetPlan(generics.GenericAPIView):
                 user_search.save()
             sub = user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
-            client_secrete = sub.latest_invoice.payment_intent.client_secret
+            if plan.price_per_month:
+                client_secrete = sub.latest_invoice.payment_intent.client_secret
+            else:
+                client_secrete = ""
             user_plan = UserPlan(
                 user=user,
                 plan=plan
