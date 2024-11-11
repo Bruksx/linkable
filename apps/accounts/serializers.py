@@ -1,8 +1,9 @@
 from rest_framework import serializers
-from .models import User
+from .models import User, UserInterest
 from admin_users.models import Subscription
 from drf_extra_fields.fields import Base64ImageField
 from backlinks.models import UserSearch, UserBacklink
+from core.serializers import NameUIDSerializer
 
 
 class EmailInputSerializer(serializers.Serializer):
@@ -20,15 +21,17 @@ class CreateAccountSerializer(serializers.ModelSerializer):
     
 
 class AuthUserSerializer(serializers.ModelSerializer):
+    role = NameUIDSerializer()
     token = serializers.SerializerMethodField()
     plan = serializers.CharField()
     available_searches = serializers.SerializerMethodField()
     available_backlinks = serializers.SerializerMethodField()
+    is_onboarded = serializers.SerializerMethodField()
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "token",
+            "available_backlinks", "token", "is_onboarded"
         ]
 
     def get_token(self, obj):
@@ -39,17 +42,23 @@ class AuthUserSerializer(serializers.ModelSerializer):
     
     def get_available_backlinks(self, obj: User):
         return UserBacklink.objects.filter(user=obj, is_used=False).count()
+    
+    def get_is_onboarded(self, obj: User):
+        interests = UserInterest.objects.filter(user=obj).exists()
+        return bool(interests and obj.role and obj.discovery)
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    role = NameUIDSerializer()
     plan = serializers.CharField()
     available_searches = serializers.SerializerMethodField()
     available_backlinks = serializers.SerializerMethodField()
+    is_onboarded = serializers.SerializerMethodField()
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks",
+            "available_backlinks", "is_onboarded"
         ]
     
     def get_available_searches(self, obj: User):
@@ -57,6 +66,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
     
     def get_available_backlinks(self, obj: User):
         return UserBacklink.objects.filter(user=obj, is_used=False).count()
+    
+    def get_is_onboarded(self, obj: User):
+        interests = UserInterest.objects.filter(user=obj).exists()
+        return bool(interests and obj.role and obj.discovery)
 
 
 
@@ -71,6 +84,7 @@ class LoginSerializer(serializers.Serializer):
 
 
 class UpdateAccountSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(required=False)
     new_password = serializers.CharField(required=False)
     profile_picture = Base64ImageField()
     class Meta:
@@ -98,3 +112,9 @@ class SubScriptionSerializer(serializers.ModelSerializer):
 
 class AttachPaymentMethodSerializer(serializers.Serializer):
     payment_method_id = serializers.CharField(required=True)
+
+
+class OnboardingSerializer(serializers.Serializer):
+    role_uid = serializers.UUIDField()
+    discovery_uid = serializers.UUIDField()
+    interests = serializers.ListField()

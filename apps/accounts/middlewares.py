@@ -1,5 +1,5 @@
 from .models import User
-from .enums import RoleChoice
+from .enums import TypeChoice
 from rest_framework.response import Response
 from rest_framework.renderers import JSONRenderer
 from django.utils import timezone
@@ -14,7 +14,7 @@ class DisallowSuspendedUsersMiddleware:
         response = self.get_response(request)
         if isinstance(request.user, User):
             user: User = request.user
-            if user.role in [RoleChoice.ADMIN.value, RoleChoice.USER.value, RoleChoice.AUTHOR.value]:
+            if user.type in [TypeChoice.ADMIN.value, TypeChoice.USER.value, TypeChoice.AUTHOR.value]:
                 if user.is_suspended:
                     response = Response({
                         "code": 403,

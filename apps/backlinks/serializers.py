@@ -1,6 +1,7 @@
 from rest_framework import serializers
-from .models import Website, LinkList, Site, AISearch
+from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSentence
 from core.serializers import NameUIDSerializer
+from .enums import SearchType, CartTypes
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
@@ -25,7 +26,7 @@ class WebsiteSerializer(serializers.ModelSerializer):
     industry = NameUIDSerializer()
     class Meta:
         model = Website
-        fields = ["uid", "url", "name", "industry", "company_name"]
+        fields = ["uid", "url", "name", "industry", "company_name", "is_removed"]
 
 
 class SiteSerializer(serializers.ModelSerializer):
@@ -37,21 +38,25 @@ class SiteSerializer(serializers.ModelSerializer):
 
 
 class CreateLinkedListSerializer(serializers.ModelSerializer):
-    sites = SiteSerializer(many=True)
+    sites = SiteSerializer(many=True, required=False)
     class Meta:
         model = LinkList
-        fields = ["uid", "name", "sites"]
+        fields = ["uid", "name", "sites", "no_restrictions", "home_page_only", "blog_post_only", "link_type",]
 
 
 class LinkedListSerializer(serializers.ModelSerializer):
     sites = serializers.SerializerMethodField()
+    site_count = serializers.SerializerMethodField()
     class Meta:
         model = LinkList
-        fields = ["uid", "name", "sites"]
+        fields = ["uid", "name", "site_count", "no_restrictions", "home_page_only", "blog_post_only", "link_type", "sites"]
     
     def get_sites(self, obj:LinkList):
-        sites = obj.site_set.all()
+        sites = Site.objects.filter(link_list=obj)
         return SiteSerializer(sites, many=True).data
+    
+    def get_site_count(self, obj:LinkList):
+        return obj.site_set.count()
 
 
 class CreateAISearchSerializer(serializers.ModelSerializer):
@@ -62,12 +67,43 @@ class CreateAISearchSerializer(serializers.ModelSerializer):
         fields = ["uid", "website_uid", "source_uid", "primary_keyword", "page_url"]
 
 
+class SentenceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ResultSentence
+        fields = ["uid", "highlight_link", "complete_sentence"]
+
+
+class ResultSerializer(serializers.ModelSerializer):
+    sentences = serializers.SerializerMethodField()
+    class Meta:
+        model = SearchResult
+        fields = ["uid", "url", "sentences"]
+    
+    def get_sentences(self, obj):
+        sentences = ResultSentence.objects.filter(search_result=obj)
+        return SentenceSerializer(sentences, many=True).data
+
+
 class AISearchSerializer(serializers.ModelSerializer):
     source = NameUIDSerializer()
     website = NameUIDSerializer()
     class Meta:
         model = AISearch
-        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website"]
+        fields = [
+            "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", 
+        ]
+    
+
+class AISearchResultsSerializer(AISearchSerializer):
+    results = serializers.SerializerMethodField()
+    class Meta:
+        model = AISearch
+        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "results"]
+    
+    def get_results(self, obj:AISearch):
+        results = SearchResult.objects.filter(ai_search=obj)
+        return ResultSerializer(results, many=True).data
+        
 
 
 
@@ -79,3 +115,9 @@ class AISearchDashboardSerializer(serializers.ModelSerializer):
     
     def get_backlink_opportunities(self, obj):
         return 0
+
+
+class AISearchFilterSerializer(serializers.Serializer):
+    #existing_backlink = serializers.ChoiceField()
+    shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
+    type = serializers.ChoiceField(choices=SearchType.choices())

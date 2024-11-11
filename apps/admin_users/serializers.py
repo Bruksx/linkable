@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from accounts.models import User
-from accounts.enums import RoleChoice
+from accounts.enums import TypeChoice
 from .models import Subscription
 
 
@@ -20,7 +20,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
 
 
 class ChangeRoleSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=RoleChoice.choices())
+    role = serializers.ChoiceField(choices=TypeChoice.choices())
 
 
 class SubScriptionSerializer(serializers.ModelSerializer):

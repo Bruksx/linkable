@@ -1,14 +1,19 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch
+from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult
 from core.serializers import NameUIDSerializer
+from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
 from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
 from django.shortcuts import get_object_or_404
 from django.db import transaction
+from django.db.models import Q
 import uuid
+from django_q.tasks import async_task
+from core.utils.domain import get_domain
+from . import enums as backlink_enums
 
 
 # Create your views here.
@@ -21,12 +26,33 @@ class IndustryList(APIView):
         })
 
 
+class WebsiteStats(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, format=None):
+        active = Website.objects.filter(user=request.user, is_removed=False).count()
+        removed = Website.objects.filter(user=request.user, is_removed=True).count()
+        return Response({
+            "active": active,
+            "removed": removed,
+        })
+
 class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
     serializer_class = serializers.CreateWebsiteSerializer
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        websites = Website.objects.filter(user=request.user)
+        search = request.GET.get("search")
+        type = request.GET.get("type", "active")
+        if type == "active":
+            websites = Website.objects.filter(user=request.user, is_removed=False)
+        else:
+            websites = Website.objects.filter(user=request.user, is_removed=True)
+        if search:
+            websites = websites.filter(
+                Q(name__icontains=search) |Q(industry__name__icontains=search) | Q(company_name__icontains=search) | Q(url__icontains=search)
+            )
+
         page = self.paginate_queryset(websites)
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
@@ -66,6 +92,14 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
             "website": serializers.WebsiteSerializer(website).data
         })
     
+    def delete(self, request, website_uid, *args):
+        website = get_object_or_404(Website, uid=website_uid, user=request.user)
+        website.is_removed = True
+        website.save()
+        return Response({
+            "website": serializers.WebsiteSerializer(website).data
+        })
+    
     def get_serializer(self, *args, **kwargs):
         if self.request.method == "get":
             return serializers.WebsiteSerializer
@@ -89,9 +123,10 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
             user=request.user
         )
         link_list.save()
-        for site in valid_data["sites"]:
+        for site in valid_data.get("sites", []):
+            url, _ = URL.objects.get_or_create(address=site["url"])
             site = Site(
-                url=site["url"],
+                url=url,
                 cost=site["cost"],
                 link_list=link_list
             )
@@ -101,7 +136,7 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         })
     
     def get(self, request, **args):
-        link_lists = LinkList.objects.filter(user=request.user)
+        link_lists = LinkList.objects.filter(user=request.user).order_by("-created_at")
         page = self.paginate_queryset(link_lists)
         return self.get_paginated_response(serializers.LinkedListSerializer(page, many=True).data)
 
@@ -123,20 +158,19 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
     
-    def put(self, request, linked_list_uid:uuid.UUID, **args):
-        link_list = get_object_or_404(LinkList, uid=linked_list_uid, user=request.user)
+    def put(self, request, link_list_uid:uuid.UUID, **args):
+        link_list = get_object_or_404(LinkList, uid=link_list_uid, user=request.user)
         valid_data = self.validate_serializer(request)
-        sites = valid_data.pop("sites")
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
-        Site.objects.filter(link_list=link_list).delete()
-        for s in sites:
-            site = Site(
-                url=s["url"],
-                cost=s["cost"],
-                link_list=link_list
-            )
+        for s in valid_data.get("sites", []):
+            domain = get_domain(s["url"])
+            domain_instance, _ = Domain.objects.get_or_create(address=domain)
+            site, _ = Site.objects.get_or_create(link_list=link_list, url=s["url"], domain=domain_instance)
+            #site.cost= s.get("cost"),
+            site.link_list = link_list
             site.save()
+        async_task(scrape_urls, link_list_uid=str(link_list.uid))
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
@@ -156,6 +190,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             **valid_data,
         )
         ai_search.save()
+        async_task(fetch_search_results, search_uid=str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
@@ -164,3 +199,37 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
         page = self.paginate_queryset(ai_searches)
         return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
+
+
+class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AISearchFilterSerializer
+
+    def get(self, request, ai_search_uid ,**args):
+        valid_data = self.validate_serializer(request, attribute="GET")
+        ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
+        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+        type_ = valid_data.get("type")
+        if type_ == backlink_enums.SearchType.INTERESTED.value:
+            results = results.filter(is_interested=True)
+        elif type_ == backlink_enums.SearchType.NOT_INTERESTED.value:
+            results = results.filter(is_interested=False)
+
+        page = self.paginate_queryset(results)
+        return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
+
+
+class AISearchResultsStats(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, ai_search_uid ,**args):
+        ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
+        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+        intersted = results.filter(is_interested=True).count()
+        not_interested = results.filter(is_interested=False).count()
+        opportunities = results.count()
+        return  Response({
+            "opportunities": opportunities,
+            "interested": intersted,
+            "not_interested": not_interested,
+        })

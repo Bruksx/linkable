@@ -5,3 +5,32 @@ class SearchStatus(BaseEnum):
     IN_PROGRESS = "In Progress"
     BUILT = "Built"
     CANCELLED = "Cancelled"
+
+
+class LinkFinderStatus(BaseEnum):
+    READY = "ready"
+    PENDING = "pending"
+
+
+class BacklinkStatus(BaseEnum):
+    IN_PROGRESS = "In Progress"
+    BUILT = "Built"
+    CANCELLED = "Cancelled"
+
+
+class LinkType(BaseEnum):
+    LINK_INSERT = "Link inserts only"
+    GUEST_POST = "Guest posts only"
+    BOTH_TYPES = "Both types"
+
+
+class SearchType(BaseEnum):
+    INTERESTED = "interested"
+    NOT_INTERESTED = "not interested"
+    OPPORTUNITIES = "opportunities"
+
+
+class CartTypes(BaseEnum):
+    ALL_RESULTS = "all results"
+    IN_CART = "in cart"
+    HIDE_IN_CART = "hide in cart"

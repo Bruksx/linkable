@@ -3,10 +3,11 @@ from . import serializers as account_serializers
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from core.mixins import ValidateSerializerMixin
+from core.serializers import NameUIDSerializer
 from django.core.mail import send_mail
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, get_list_or_404
 from django.db import transaction
-from .models import VerificationCode, User, UserPlan
+from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery
 from config import settings
 from admin_users.serializers import SubScriptionSerializer
 from admin_users.models import Subscription
@@ -65,6 +66,54 @@ class SendOTP(generics.GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class RoleList(generics.GenericAPIView):
+    def get(self, request, *args):
+        roles = Role.objects.all()
+        return Response({
+            "roles": NameUIDSerializer(roles, many=True).data
+        })
+
+
+class DiscoveryList(generics.GenericAPIView):
+    def get(self, request, *args):
+        discoveries = Discovery.objects.all()
+        return Response({
+            "discoveries": NameUIDSerializer(discoveries, many=True).data
+        })
+
+
+class InterestList(generics.GenericAPIView):
+    def get(self, request, *args):
+        interests = Interest.objects.all()
+        return Response({
+            "interests": NameUIDSerializer(interests, many=True).data
+        })
+
+
+class Onboard(generics.GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = account_serializers.OnboardingSerializer
+
+    @transaction.atomic
+    def post(self, request, *args):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        role = get_object_or_404(Role, uid=valid_data["role_uid"])
+        discovery = get_object_or_404(Discovery, uid=valid_data["discovery_uid"])
+        interests = get_list_or_404(Interest, uid__in=valid_data["interests"])
+        user.role = role
+        user.discovery = discovery
+        user.save()
+        UserInterest.objects.filter(user=user).delete()
+        for interest in interests:
+            user_interest = UserInterest(user=user, interest=interest)
+            user_interest.save()
+        return Response({
+            "user": account_serializers.UserProfileSerializer(user).data
+        })
+        
+
+
 class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
 
     def get_serializer(self, *args, **kwargs):
@@ -104,15 +153,16 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         user: User = request.user
         password = valid_data.pop("password")
-        new_passwrod = valid_data.pop("new_password")
-        if not user.check_password(password):
-            return Response(400, {
-                "detail": "Incorrect Password"
-            })
+        new_password = valid_data.pop("new_password")
+        if password:
+            if not user.check_password(password):
+                return Response(400, {
+                    "detail": "Incorrect Password"
+                })
+            if new_password:
+                user.set_password(new_password)
         for attr in dict(**valid_data):
             setattr(user, attr, dict(**valid_data).get(attr))
-        if new_passwrod:
-            user.set_password(new_passwrod)
         user.save()
         return Response({
             "user": account_serializers.UserDetailSerializer(user).data
@@ -257,25 +307,30 @@ class SetPlan(generics.GenericAPIView):
                     user=user
                 )
                 user_search.save()
-            user.create_stripe_subscription()
+            sub = user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
+            if plan.price_per_month:
+                client_secrete = sub.latest_invoice.payment_intent.client_secret
+            else:
+                client_secrete = ""
             user_plan = UserPlan(
                 user=user,
                 plan=plan
             )
             user_plan.save()
             return Response({
+                        "client_secret": client_secrete,
                         "url":url,
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
         else:
+            invoice_immediately = False
             old_plan = user.plan
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
             url = user.get_latest_subscription_invoice_url()
             increased_search = plan.searches_per_month - old_plan.searches_per_month
-            print(f"{increased_search=}")
             if increased_search > 0:
                 for _ in range(increased_search):
                     user_search = UserSearch(
@@ -283,7 +338,6 @@ class SetPlan(generics.GenericAPIView):
                     )
                     user_search.save()
             increased_linked_list = plan.sites_on_linked_list - old_plan.sites_on_linked_list
-            print(f"{increased_linked_list=}")
             if increased_linked_list > 0:
                 for _ in range(increased_linked_list):
                     user_backlink = UserBacklink(
@@ -295,7 +349,9 @@ class SetPlan(generics.GenericAPIView):
                 plan=plan
             )
             user_plan.save()
-            user.update_stripe_subscription(plan)
+            if plan.price_per_month > old_plan.price_per_month:
+                invoice_immediately = True
+            user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
             return Response({
                         "url": url,
                         "user": account_serializers.UserProfileSerializer(user).data

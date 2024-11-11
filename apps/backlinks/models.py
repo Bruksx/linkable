@@ -1,7 +1,7 @@
 from django.db import models
 from core.models import BaseModel
 from accounts.models import User
-from .enums import SearchStatus
+from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType
 
 
 # Create your models here.
@@ -27,6 +27,11 @@ class Website(BaseModel):
 class LinkList(BaseModel):
     name = models.CharField(max_length=64)
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    status = models.CharField(max_length=32, choices=LinkFinderStatus.choices(), default=LinkFinderStatus.PENDING.value)
+    no_restrictions = models.BooleanField(default=True)
+    home_page_only = models.BooleanField(default=False)
+    blog_post_only = models.BooleanField(default=False)
+    link_type = models.CharField(default=LinkType.BOTH_TYPES.value, choices=LinkType.choices())
 
     def __str__(self) -> str:
         return self.name
@@ -38,16 +43,26 @@ class AISearch(BaseModel):
     primary_keyword = models.CharField(max_length=32)
     source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
+    results = models.JSONField(null=True)
+
+
+class Domain(BaseModel):
+    address = models.CharField(max_length=128)
+    is_scraped = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return self.address
 
 
 class Site(BaseModel):
     link_list = models.ForeignKey(LinkList, on_delete=models.CASCADE)
-    url = models.URLField()
-    cost = models.DecimalField(decimal_places=2, max_digits=11)
+    domain = models.ForeignKey(Domain, on_delete=models.DO_NOTHING, null=True)
+    url = models.URLField(null=True)
+    cost = models.DecimalField(decimal_places=2, max_digits=11, null=True)
+    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
 
-
-class Backlink(BaseModel):
-    ai_search = models.ForeignKey(AISearch, on_delete=models.PROTECT)
+    def __str__(self) -> str:
+        return str(self.url)
 
 
 class UserSearch(BaseModel):
@@ -59,4 +74,22 @@ class UserSearch(BaseModel):
 class UserBacklink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
-    backlink = models.ForeignKey(Backlink, on_delete=models.DO_NOTHING, null=True)
+    backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True)
+
+
+class SearchResult(BaseModel):
+    ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
+    url = models.URLField(max_length=512)
+    is_interested = models.BooleanField(null=True)
+
+
+class ResultSentence(BaseModel):
+    search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
+    complete_sentence = models.TextField()
+    highlight_link = models.URLField(max_length=512)
+
+
+class Backlink(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
+    status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
