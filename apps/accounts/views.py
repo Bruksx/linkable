@@ -153,15 +153,16 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         user: User = request.user
         password = valid_data.pop("password")
-        new_passwrod = valid_data.pop("new_password")
-        if not user.check_password(password):
-            return Response(400, {
-                "detail": "Incorrect Password"
-            })
+        new_password = valid_data.pop("new_password")
+        if password:
+            if not user.check_password(password):
+                return Response(400, {
+                    "detail": "Incorrect Password"
+                })
+            if new_password:
+                user.set_password(new_password)
         for attr in dict(**valid_data):
             setattr(user, attr, dict(**valid_data).get(attr))
-        if new_passwrod:
-            user.set_password(new_passwrod)
         user.save()
         return Response({
             "user": account_serializers.UserDetailSerializer(user).data
