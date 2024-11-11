@@ -84,6 +84,7 @@ class LoginSerializer(serializers.Serializer):
 
 
 class UpdateAccountSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(required=False)
     new_password = serializers.CharField(required=False)
     profile_picture = Base64ImageField()
     class Meta:
