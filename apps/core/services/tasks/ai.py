@@ -1,6 +1,7 @@
 from core.services.ai.ai import AICRAWLER, AIResultsFetcher
-from backlinks.models import AISearch, Site, Result, LinkList, Domain
+from backlinks.models import AISearch, Site, SearchResult, LinkList, Domain, ResultSentence
 from backlinks.enums import SearchStatus
+from django.db import transaction
 
 
 ai_crawler = AICRAWLER
@@ -25,7 +26,6 @@ def scrape_urls(link_list_uid):
                 domain_instance.is_scraped = True
                 domain_instance.save()
         return r.json()
-    return True
 
 
 def fetch_search_results(search_uid):
@@ -34,6 +34,22 @@ def fetch_search_results(search_uid):
         landing_page = ai_search.website.url
         topic = ai_search.primary_keyword
         sites = Site.objects.filter(link_list=ai_search.source)
-        urls = [site.url for site in sites]
+        urls = ",".join([site.url for site in sites])
         r = ai_results_fetcher.get_results(landing_page, topic, urls)
-        print(r.json())
+        if r.status_code == 200:
+            with transaction.atomic():
+                ai_search.results = r.json()
+                ai_search.status = SearchStatus.BUILT.value
+                ai_search.save()
+                for result_dict in r.json()["result"]:
+                    result = SearchResult(ai_search= ai_search, url = result_dict.get("url"))
+                    result.save()
+                    for sentence_dict in result_dict.get("sentences"):
+                        sentence = ResultSentence(
+                            search_result = result,
+                            highlight_link = sentence_dict.get("highlight_link"),
+                            complete_sentence = sentence_dict.get("complete_sentence")
+                        )
+                        sentence.save()
+            return r.json()
+        

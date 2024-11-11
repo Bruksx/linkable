@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch, Domain
+from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -13,6 +13,7 @@ from django.db.models import Q
 import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain
+from . import enums as backlink_enums
 
 
 # Create your views here.
@@ -198,3 +199,37 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
         page = self.paginate_queryset(ai_searches)
         return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
+
+
+class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AISearchFilterSerializer
+
+    def get(self, request, ai_search_uid ,**args):
+        valid_data = self.validate_serializer(request, attribute="GET")
+        ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
+        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+        type_ = valid_data.get("type")
+        if type_ == backlink_enums.SearchType.INTERESTED.value:
+            results = results.filter(is_interested=True)
+        elif type_ == backlink_enums.SearchType.NOT_INTERESTED.value:
+            results = results.filter(is_interested=False)
+
+        page = self.paginate_queryset(results)
+        return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
+
+
+class AISearchResultsStats(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, ai_search_uid ,**args):
+        ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
+        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+        intersted = results.filter(is_interested=True).count()
+        not_interested = results.filter(is_interested=False).count()
+        opportunities = results.count()
+        return  Response({
+            "opportunities": opportunities,
+            "interested": intersted,
+            "not_interested": not_interested,
+        })
