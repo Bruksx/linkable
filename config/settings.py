@@ -61,8 +61,9 @@ INSTALLED_APPS = [
     #3rd party
     'storages',
     'rest_framework',
-    "corsheaders",
+    'corsheaders',
     'drf_spectacular',
+    'django_q',
 ]
 
 MIDDLEWARE = [
@@ -220,3 +221,29 @@ SIMPLE_JWT = {
 
 STRIPE_PUBLIC_KEY = os.environ['STRIPE_PUBLIC_KEY']
 STRIPE_SECRET_KEY = os.environ['STRIPE_SECRET_KEY']
+
+#AI
+CRAWLER_BASE_URL = os.environ['CRAWLER_BASE_URL']
+CRAWLER_API_KEY = os.environ['CRAWLER_API_KEY']
+SEARCH_BASE_URL = os.environ['SEARCH_BASE_URL']
+SEARCH_API_KEY = os.environ['SEARCH_API_KEY']
+
+Q_CLUSTER = {
+    'name': 'main',
+    'workers': 1,
+    'recycle': 500,
+    'timeout': 60,
+    'compress': True,
+    'save_limit': 250,
+    'queue_limit': 1000,
+    'cpu_affinity': 1,
+    'label': 'Django Q2',
+    'orm': 'default',
+    'ALT_CLUSTERS': {
+        'ai': {
+            'timeout': 1000,
+            'retry': 3600,
+            'max_attempts': 10,
+        },
+    }
+}
