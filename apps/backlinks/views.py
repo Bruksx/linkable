@@ -106,6 +106,17 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
         return super().get_serializer(*args, **kwargs)
 
 
+class ContactSales(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, website_uid ,**args):
+        website = get_object_or_404(Website, user=request.user, uid=website_uid)
+        website.state = backlink_enums.WebsiteState.PENDING
+        website.save()
+        return Response({
+            "website": serializers.WebsiteSerializer(website).data
+        })
+
 class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateLinkedListSerializer
@@ -232,4 +243,31 @@ class AISearchResultsStats(GenericAPIView):
             "opportunities": opportunities,
             "interested": intersted,
             "not_interested": not_interested,
+        })
+
+
+class MySites(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, **args):
+        sites = Site.objects.filter(link_list__user=request.user).select_related("link_list")
+        search = request.GET.get("search")
+        link_list_uid = request.GET.get("link_list_uid")
+        if search:
+            sites = sites.filter(Q(url__icontains=search) | Q(link_list__name__icontains=search))
+        if link_list_uid:
+            link_list = get_object_or_404(LinkList, uid=link_list_uid)
+            if link_list:
+                sites = sites.filter(link_list=link_list)
+        page = self.paginate_queryset(sites)
+        return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
+
+
+class MySiteDetails(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, site_uid, **args):
+        site = get_object_or_404(Site, link_list__user=request.user, uid=site_uid)
+        site.delete()
+        return Response({
         })
