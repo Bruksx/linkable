@@ -250,7 +250,7 @@ class MySites(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        sites = Site.objects.filter(link_list__user=request.user).select_related("link_list")
+        sites = Site.objects.filter(link_list__user=request.user).order_by("-created_at").select_related("link_list")
         search = request.GET.get("search")
         link_list_uid = request.GET.get("link_list_uid")
         if search:
