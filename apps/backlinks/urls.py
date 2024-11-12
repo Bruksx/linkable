@@ -7,9 +7,12 @@ urlpatterns = [
     path("website", views.CreateWebsite.as_view()),
     path("website/stats", views.WebsiteStats.as_view()),
     path("website/<website_uid>", views.WebsiteDetails.as_view()),
+    path("website/<website_uid>/contact-sales", views.ContactSales.as_view()),
     path("linked-list", views.MyLinkedList.as_view()),
     path("linked-list/<link_list_uid>", views.MyLinkedListActions.as_view()),
     path("ai-search", views.AISearchViews.as_view()),
     path("ai-search/<ai_search_uid>/", views.AISearchDetails.as_view()),
-    path("ai-search/<ai_search_uid>/stats", views.AISearchResultsStats.as_view())
+    path("ai-search/<ai_search_uid>/stats", views.AISearchResultsStats.as_view()),
+    path("site", views.MySites.as_view()),
+    path("site/<site_uid>/", views.MySiteDetails.as_view()),
 ]

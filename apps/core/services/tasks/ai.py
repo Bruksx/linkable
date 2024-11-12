@@ -20,9 +20,11 @@ def scrape_urls(link_list_uid):
             for address in json.get("domains_already_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
                 domain_instance.is_scraped = True
+                domain_instance.status = SearchStatus.BUILT
                 domain_instance.save()
             for address in json.get("domains_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
+                domain_instance.status = SearchStatus.BUILT
                 domain_instance.is_scraped = True
                 domain_instance.save()
         return r.json()

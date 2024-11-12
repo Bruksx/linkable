@@ -1,7 +1,7 @@
 from django.db import models
 from core.models import BaseModel
 from accounts.models import User
-from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType
+from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState
 
 
 # Create your models here.
@@ -19,6 +19,8 @@ class Website(BaseModel):
     company_name = models.CharField(max_length=64)
     is_removed = models.BooleanField(default=False)
     url = models.URLField(null=True)
+    state = models.CharField(default=WebsiteState.CONTACT_SALES.value, choices=WebsiteState.choices())
+    icon = models.ImageField(null=True, upload_to="media/website-icon")
 
     def __str__(self) -> str:
         return self.name
@@ -49,6 +51,7 @@ class AISearch(BaseModel):
 class Domain(BaseModel):
     address = models.CharField(max_length=128)
     is_scraped = models.BooleanField(default=False)
+    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
 
     def __str__(self) -> str:
         return self.address

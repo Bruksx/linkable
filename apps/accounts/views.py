@@ -383,7 +383,7 @@ class Dashboard(generics.GenericAPIView):
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()
         has_ai_search = AISearch.objects.filter(website__user=user).exists()
-        recent_searches = AISearch.objects.filter(website__user=user).order_by("created_at")[:10]
+        recent_searches = AISearch.objects.filter(website__user=user).order_by("-created_at")[:10]
         recent_searches_json = AISearchDashboardSerializer(recent_searches, many=True).data
         return Response(
             {
