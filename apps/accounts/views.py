@@ -397,3 +397,15 @@ class Dashboard(generics.GenericAPIView):
                 "recent_searches": recent_searches_json,
             }
         )
+
+
+class ContactSales(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, **args):
+        user: User = request.user
+        user.has_contacted_sales = True
+        user.save(update_fields=["has_contacted_sales"])
+        return Response({
+            "user": account_serializers.UserProfileSerializer(user).data
+        })

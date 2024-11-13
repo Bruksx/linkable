@@ -271,3 +271,8 @@ class MySiteDetails(GenericAPIView):
         site.delete()
         return Response({
         })
+
+
+
+class CreateSupport(GenericAPIView):
+    pass

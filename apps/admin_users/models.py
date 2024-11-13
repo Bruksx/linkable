@@ -76,4 +76,4 @@ class Support(BaseModel):
 
 class SupportAttatchment(BaseModel):
     support = models.ForeignKey(Support, on_delete=models.CASCADE)
-    file = models.FileField(upload_to="support-attachment")
+    file = models.ImageField(upload_to="media/support-attachment")
