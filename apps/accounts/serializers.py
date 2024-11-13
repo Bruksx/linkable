@@ -31,7 +31,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "token", "is_onboarded"
+            "available_backlinks", "token", "is_onboarded", "has_contacted_sales", "backlink_price"
         ]
 
     def get_token(self, obj):
@@ -58,7 +58,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "is_onboarded"
+            "available_backlinks", "is_onboarded", "has_contacted_sales", "backlink_price"
         ]
     
     def get_available_searches(self, obj: User):

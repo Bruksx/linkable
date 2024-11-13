@@ -67,6 +67,9 @@ class User(AbstractUser, BaseModel):
     stripe_customer_id = models.CharField(unique=True, null=True, blank=True)
     stripe_subscription_id = models.CharField(unique=True, null=True, blank=True)
 
+    has_contacted_sales = models.BooleanField(default=False)
+    backlink_price = models.DecimalField(null=True, blank=True, decimal_places=2, max_digits=11)
+
     def __str__(self) -> str:
         return self.email
     
@@ -216,3 +219,6 @@ class Discovery(BaseModel):
 class CartItem(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.CASCADE)
+
+    def __str__(self) -> str:
+        return self.user
