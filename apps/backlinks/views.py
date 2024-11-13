@@ -111,7 +111,7 @@ class ContactSales(GenericAPIView, ValidateSerializerMixin):
 
     def post(self, request, website_uid ,**args):
         website = get_object_or_404(Website, user=request.user, uid=website_uid)
-        website.state = backlink_enums.WebsiteState.PENDING
+        website.state = backlink_enums.WebsiteState.PENDING.value
         website.save()
         return Response({
             "website": serializers.WebsiteSerializer(website).data
