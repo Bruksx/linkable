@@ -41,3 +41,8 @@ class WebsiteState(BaseEnum):
     ACTIVATED = "Activated"
     INELIGIBLE = "Ineligible"
     PENDING = "Pending"
+
+
+class AISearchState(BaseEnum):
+    SAVED = "saved"
+    HIDDEN = "hidden"

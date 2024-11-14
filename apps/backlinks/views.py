@@ -14,6 +14,7 @@ import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain
 from . import enums as backlink_enums
+from accounts.models import CartItem
 
 
 # Create your views here.
@@ -212,6 +213,45 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
 
 
+class AISearchStats(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, format=None):
+        state = backlink_enums.AISearchState
+        all = AISearch.objects.filter(website__user=request.user)
+        saved = all.filter(state=state.SAVED.value)
+        hidden = all.filter(state=state.HIDDEN.value)
+        return Response({
+            "all": all.count(),
+            "saved": saved.count(),
+            "hidden": hidden.count()
+        })
+
+
+class HideSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, format=None):
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, website__user=request.user)
+        ai_search.state = backlink_enums.AISearchState.HIDDEN.value
+        ai_search.save()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
+
+
+class SaveSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, format=None):
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, website__user=request.user)
+        ai_search.state = backlink_enums.AISearchState.SAVED.value
+        ai_search.save()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
+
+
 class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AISearchFilterSerializer
@@ -228,6 +268,24 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
 
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
+
+
+class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddToCartSerializer
+
+    def post(self, request, search_result_uid ,**args):
+        valid_data = self.validate_serializer(request)
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
+        search_result.anchor_text = valid_data.get("anchor_text")
+        search_result.directions = valid_data.get("directions")
+        search_result.save()
+        CartItem.objects.get_or_create(user=request.user, search_result=search_result)
+        return Response({
+            "details": "Added to cart"
+        })
+
+
 
 
 class AISearchResultsStats(GenericAPIView):

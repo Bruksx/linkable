@@ -116,11 +116,20 @@ class ResultSerializer(serializers.ModelSerializer):
 class AISearchSerializer(serializers.ModelSerializer):
     source = NameUIDSerializer()
     website = NameUIDSerializer()
+    opportunities = serializers.SerializerMethodField()
+    interests = serializers.SerializerMethodField()
     class Meta:
         model = AISearch
         fields = [
-            "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", 
+            "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
+            "interests", "created_at"
         ]
+    
+    def get_opportunities(self, obj):
+        return SearchResult.objects.filter(ai_search=obj).count()
+    
+    def get_interests(self, obj):
+        return SearchResult.objects.filter(ai_search=obj, is_interested=True).count()
     
 
 class AISearchResultsSerializer(AISearchSerializer):
@@ -131,9 +140,7 @@ class AISearchResultsSerializer(AISearchSerializer):
     
     def get_results(self, obj:AISearch):
         results = SearchResult.objects.filter(ai_search=obj)
-        return ResultSerializer(results, many=True).data
-        
-
+        return ResultSerializer(results, many=True).data        
 
 
 class AISearchDashboardSerializer(serializers.ModelSerializer):
@@ -150,3 +157,8 @@ class AISearchFilterSerializer(serializers.Serializer):
     #existing_backlink = serializers.ChoiceField()
     shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
     type = serializers.ChoiceField(choices=SearchType.choices())
+
+
+class AddToCartSerializer(serializers.Serializer):
+    anchor_text = serializers.CharField(required=True)
+    directions = serializers.CharField(required=False)
