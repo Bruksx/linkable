@@ -11,8 +11,12 @@ urlpatterns = [
     path("linked-list", views.MyLinkedList.as_view()),
     path("linked-list/<link_list_uid>", views.MyLinkedListActions.as_view()),
     path("ai-search", views.AISearchViews.as_view()),
+    path("ai-search/stats", views.AISearchStats.as_view()),
     path("ai-search/<ai_search_uid>/", views.AISearchDetails.as_view()),
-    path("ai-search/<ai_search_uid>/stats", views.AISearchResultsStats.as_view()),
+    path("ai-search/stats", views.AISearchResultsStats.as_view()),
+    path("ai-search/<ai_search_uid>/save", views.SaveSearch.as_view()),
+    path("ai-search/<ai_search_uid>/hide", views.HideSearch.as_view()),
+    path("ai-search/result/<search_result_uid>/add-to-cart", views.AddSearchResultToCart.as_view()),
     path("site", views.MySites.as_view()),
     path("site/<site_uid>/", views.MySiteDetails.as_view()),
 ]
