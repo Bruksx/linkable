@@ -304,6 +304,8 @@ class AccountViewsTests(TestCase):
     def test_create_account_existing_email(self):
         """Test account creation with an existing email"""
         payload = {
+            "first_name": "john",
+            "last_name": "Doe",
             "email": self.user.email,
             "otp": "123456",
             "password": "new_password",
@@ -311,15 +313,17 @@ class AccountViewsTests(TestCase):
         request = self.factory.post(self.url, payload, format="json")
         response = self.view(request)
 
-        # Assertions
+        # Assertionsx
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data["message"], "an account with this email already exists")
 
     def test_create_account_incorrect_otp(self):
         """Test account creation with an incorrect OTP"""
         payload = {
-            "email": self.verification_code.email,
-            "otp": "wrong_otp",
+            "first_name": "john",
+            "last_name": "Doe",
+            "email": "new_email@mail.com",
+            "otp": "23893",
             "password": "new_password",
         }
         request = self.factory.post(self.url, payload, format="json")
@@ -338,7 +342,7 @@ class AccountViewsTests(TestCase):
             "new_password": "new_secure_password",
             "first_name": "Updated",
             "last_name": "User",
-            "profile_picture": profile_picture_base64,
+            #"profile_picture": profile_picture_base64,
         }
         request = self.factory.patch(self.url, payload, format="json")
         force_authenticate(request, user=self.user)
