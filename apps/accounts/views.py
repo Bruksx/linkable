@@ -156,9 +156,9 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
         new_password = valid_data.pop("new_password")
         if password:
             if not user.check_password(password):
-                return Response(400, {
+                return Response({
                     "detail": "Incorrect Password"
-                })
+                }, 400)
             if new_password:
                 user.set_password(new_password)
         for attr in dict(**valid_data):

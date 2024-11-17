@@ -218,7 +218,8 @@ class Discovery(BaseModel):
 
 class CartItem(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.CASCADE)
+    backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.CASCADE, null=True)
+    search_result = models.ForeignKey("backlinks.SearchResult", on_delete=models.CASCADE, null=True)
 
     def __str__(self) -> str:
         return self.user

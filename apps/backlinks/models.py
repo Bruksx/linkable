@@ -1,7 +1,7 @@
 from django.db import models
 from core.models import BaseModel
 from accounts.models import User
-from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState
+from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState, AISearchState
 
 
 # Create your models here.
@@ -46,6 +46,7 @@ class AISearch(BaseModel):
     source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
     results = models.JSONField(null=True)
+    state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
 
 
 class Domain(BaseModel):
@@ -84,6 +85,10 @@ class SearchResult(BaseModel):
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
     is_interested = models.BooleanField(null=True)
+    is_ordered = models.BooleanField(default=False)
+    anchor_text = models.CharField(max_length=64, null=True)
+    directions = models.TextField(null=True)
+    status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
 
 
 class ResultSentence(BaseModel):
