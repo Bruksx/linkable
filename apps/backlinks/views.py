@@ -163,8 +163,8 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateLinkedListSerializer
 
-    def delete(self, request, linked_list_uid: uuid.UUID , **args):
-        link_list = get_object_or_404(LinkList, user=request.user, uid=linked_list_uid)
+    def delete(self, request, link_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, user=request.user, uid=link_list_uid)
         link_list.delete()
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
