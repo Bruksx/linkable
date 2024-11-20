@@ -26,4 +26,15 @@ class ChangeRoleSerializer(serializers.Serializer):
 class SubScriptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subscription
-        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list"]
+        fields = [
+            "uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "infinite_websites", 
+            "websites_per_month",
+        ]
+    
+    def validate(self, attrs):
+        if attrs.get("infinite_websites") and attrs.get("websites_per_month"):
+            raise serializers.ValidationError("Cannot set infinite websites and website per month")
+        if not attrs.get("infinite_websites") and not attrs.get("websites_per_month"):
+            raise serializers.ValidationError("One of infinite websites and website per month must be set")
+        super().validate(attrs)
+        return attrs

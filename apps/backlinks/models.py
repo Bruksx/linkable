@@ -81,6 +81,12 @@ class UserBacklink(BaseModel):
     backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True)
 
 
+class UserWebsite(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=False)
+    website = models.ForeignKey(Website, on_delete=models.SET_NULL)
+
+
 class SearchResult(BaseModel):
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
