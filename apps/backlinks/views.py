@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult
+from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -59,6 +59,11 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
 
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
+        can_create_websites = UserWebsite.objects.filter(is_used=False, user=request.user).exists() or request.user.plan.infinite_websites
+        if not can_create_websites:
+            return Response({
+            "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
+        }, 403)
         industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
         website = Website(
             user=request.user,
@@ -66,6 +71,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             industry=industry,
         )
         website.save()
+        UserWebsite.objects.create(user=request.user, website=website)
         return Response({
             "website": serializers.WebsiteSerializer(website).data
         })
@@ -175,11 +181,12 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
+        link_list.save()
         for s in valid_data.get("sites", []):
             domain = get_domain(s["url"])
             domain_instance, _ = Domain.objects.get_or_create(address=domain)
             site, _ = Site.objects.get_or_create(link_list=link_list, url=s["url"], domain=domain_instance)
-            #site.cost= s.get("cost"),
+            site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
         async_task(scrape_urls, link_list_uid=str(link_list.uid))

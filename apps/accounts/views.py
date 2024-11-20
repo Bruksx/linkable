@@ -16,7 +16,7 @@ from .enums import PlanStatus
 from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
-from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch
+from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite
 from backlinks.serializers import AISearchDashboardSerializer
 
 
@@ -307,6 +307,10 @@ class SetPlan(generics.GenericAPIView):
                     user=user
                 )
                 user_search.save()
+            if plan.websites_per_month:
+                for _ in range(plan.websites_per_month):
+                    user_website = UserWebsite(user=user)
+                    user_website.save()
             sub = user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
             if plan.price_per_month:
@@ -325,7 +329,7 @@ class SetPlan(generics.GenericAPIView):
                     })
         else:
             invoice_immediately = False
-            old_plan = user.plan
+            old_plan: Subscription = user.plan
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
@@ -344,6 +348,15 @@ class SetPlan(generics.GenericAPIView):
                         user=user
                     )
                     user_backlink.save()
+            if plan.websites_per_month and old_plan.websites_per_month:
+                increased_websites = plan.websites_per_month - old_plan.websites_per_month
+                for _ in range(increased_websites):
+                    user_website = UserWebsite(user=user)
+                    user_website.save()
+            elif plan.websites_per_month:
+                for _ in range(plan.websites_per_month):
+                    user_website = UserWebsite(user=user)
+                    user_website.save()
             user_plan = UserPlan(
                 user=user,
                 plan=plan

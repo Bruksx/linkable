@@ -123,6 +123,8 @@ class CreateSubscription(GenericAPIView, ValidateSerializerMixin):
             created_by = request.user,
             **valid_data
         )
+        subscription.infinite_websites = valid_data.get("infinite_websites", False)
+        subscription.websites_per_month = valid_data.get("websites_per_month")
         subscription.save()
         subscription.create_product()
         return Response({

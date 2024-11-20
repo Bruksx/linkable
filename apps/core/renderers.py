@@ -6,7 +6,15 @@ class CustomRenderer(renderers.JSONRenderer):
     charset = 'utf-8'
     
     def render(self, data, accepted_media_type=None, renderer_context=None):
+        message = ""
         code = renderer_context['response'].status_code
+        if isinstance(data, dict) and "non_field_errors" in data:
+            # Extract the first non_field_error
+            non_field_errors = data["non_field_errors"]
+            if isinstance(non_field_errors, list) and non_field_errors:
+                # Add the first error to the `message` field
+                message = non_field_errors[0]
+
         if isinstance(data, dict) and data.get('detail'):
             return super().render({
                 'code': code,
@@ -16,7 +24,7 @@ class CustomRenderer(renderers.JSONRenderer):
 
         response = {
             'code': code,
-            'message': '',
+            'message': message,
             'data': data,
         }
 
