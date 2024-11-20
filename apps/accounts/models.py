@@ -66,6 +66,7 @@ class User(AbstractUser, BaseModel):
     is_suspended = models.BooleanField(default=False, blank=True)
     stripe_customer_id = models.CharField(unique=True, null=True, blank=True)
     stripe_subscription_id = models.CharField(unique=True, null=True, blank=True)
+    stripe_account_id = models.CharField(unique=True, null=True)
 
     has_contacted_sales = models.BooleanField(default=False)
     backlink_price = models.DecimalField(null=True, blank=True, decimal_places=2, max_digits=11)
@@ -153,6 +154,34 @@ class User(AbstractUser, BaseModel):
         subcription = stripe.Subscription.retrieve(self.stripe_subscription_id)
         invoice = stripe.Invoice.retrieve(subcription["latest_invoice"])
         return invoice["hosted_invoice_url"]
+    
+    def create_stripe_account(self):
+        account = stripe.Account.create(
+            type="express",
+            country="US",
+            email=self.email,
+            capabilities= {
+                "card_payments": {"requested": True},
+                "transfers": {"requested": True},
+            },
+            business_type="individual",
+        )
+        self.stripe_account_id = account["id"]
+        self.save()
+    
+    def get_stripe_onboarding_link(self):
+        link = stripe.AccountLink.create(
+            account= self.stripe_account_id,
+            refresh_url="https://example.com/reauth",
+            return_url="https://example.com/return",
+            type="account_onboarding",
+        )
+        print(link)
+        return link["url"]
+    
+    def create_stripe_login_link(self):
+        link = stripe.Account.create_login_link(self.stripe_account_id)
+        return link["url"]
 
 
 

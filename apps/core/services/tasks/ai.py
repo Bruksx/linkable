@@ -2,6 +2,7 @@ from core.services.ai.ai import AICRAWLER, AIResultsFetcher
 from backlinks.models import AISearch, Site, SearchResult, LinkList, Domain, ResultSentence
 from backlinks.enums import SearchStatus
 from django.db import transaction
+from core.utils.domain import get_domain
 
 
 ai_crawler = AICRAWLER
@@ -44,7 +45,14 @@ def fetch_search_results(search_uid):
                 ai_search.status = SearchStatus.BUILT.value
                 ai_search.save()
                 for result_dict in r.json()["result"]:
-                    result = SearchResult(ai_search= ai_search, url = result_dict.get("url"))
+                    result = SearchResult(
+                        ai_search= ai_search, 
+                        url = result_dict.get("url"),
+                        domain = get_domain()
+                    )
+                    domain_url = get_domain(result.url)
+                    domain, _ = Domain.objects.get_or_create(url=domain_url)
+                    result.domain = domain
                     result.save()
                     for sentence_dict in result_dict.get("sentences"):
                         sentence = ResultSentence(

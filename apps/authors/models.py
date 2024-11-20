@@ -1,0 +1,44 @@
+from django.db import models
+from core.models import BaseModel
+from accounts.models import User
+from core.enums import BaseEnum
+from backlinks.models import Domain, Backlink
+
+
+# Create your models here.
+class LinkICanBuild(BaseModel):
+
+    class TypeEnum(BaseEnum):
+        LINK_INSERTS_ONLY = "Link inserts only"
+        GUEST_POST_ONLY = "Guest posts only"
+        BOTH_TYPES = "Both types"
+    
+    class RestrictionEnum(BaseEnum):
+        NO_RESTRICTIONS = "No restrictions"
+        NO_HOME_PAGES = "No home pages"
+        BLOG_POST_ONLY = "Blog posts only"
+
+    class StatusEnum(BaseEnum):
+        ACCEPTED = "Accepted"
+        PENDING = "Pending"
+        REJECTED = "Rejected"
+
+    author = models.ForeignKey(User, on_delete=models.CASCADE)
+    site = models.URLField()
+    domain = models.ForeignKey(Domain, on_delete=models.DO_NOTHING, null=True)
+    price = models.DecimalField(decimal_places=2, max_digits=11)
+    type = models.CharField(max_length=64, choices=TypeEnum.choices(), null=True)
+    restrictions = models.CharField(max_length=64, choices=RestrictionEnum.choices())
+    status = models.CharField(max_length=16, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
+
+    def __str__(self) -> str:
+        return self.site
+
+
+class WorkingLinkRequest(BaseModel):
+    class TypeEnum(BaseEnum):
+        ACCEPTED = "accepted"
+        REJECTED = "rejected"
+    author = models.ForeignKey(User, null=True, on_delete=models.CASCADE)
+    backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE)
+    type = models.CharField(max_length=32, choices=TypeEnum.choices())
