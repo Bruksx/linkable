@@ -84,7 +84,7 @@ class UserBacklink(BaseModel):
 class UserWebsite(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
-    website = models.ForeignKey(Website, on_delete=models.SET_NULL)
+    website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
 
 
 class SearchResult(BaseModel):

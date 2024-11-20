@@ -186,7 +186,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             domain = get_domain(s["url"])
             domain_instance, _ = Domain.objects.get_or_create(address=domain)
             site, _ = Site.objects.get_or_create(link_list=link_list, url=s["url"], domain=domain_instance)
-            site.cost= s.get("cost"),
+            site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
         async_task(scrape_urls, link_list_uid=str(link_list.uid))
