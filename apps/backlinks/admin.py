@@ -1,10 +1,12 @@
 from django.contrib import admin
-from .models import UserBacklink, UserSearch, Domain, LinkList, Site, AISearch, Website
+from .models import Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult
 
 
 # Register your models here.
-admin.site.register(UserSearch)
-admin.site.register(UserBacklink)
 admin.site.register(Domain)
 admin.site.register(AISearch)
 admin.site.register(Website)
+admin.site.register(SearchResult)
+admin.site.register(Backlink)
+admin.site.register(Site)
+admin.site.register(LinkList)

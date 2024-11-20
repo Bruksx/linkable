@@ -95,6 +95,7 @@ class SearchResult(BaseModel):
     anchor_text = models.CharField(max_length=64, null=True)
     directions = models.TextField(null=True)
     status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
 
 
 class ResultSentence(BaseModel):
@@ -106,4 +107,8 @@ class ResultSentence(BaseModel):
 class Backlink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
-    status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    status = models.CharField(max_length=32, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    accepted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="accepted_backlinks", blank=True)
+
+    """def __str__(self) -> str:
+        return str(self.search_result.anchor_text)"""

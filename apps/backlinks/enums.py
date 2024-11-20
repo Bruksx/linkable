@@ -13,6 +13,7 @@ class LinkFinderStatus(BaseEnum):
 
 
 class BacklinkStatus(BaseEnum):
+    REQUESTED = "Requested"
     IN_PROGRESS = "In Progress"
     BUILT = "Built"
     CANCELLED = "Cancelled"
