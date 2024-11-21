@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite
+from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -199,7 +199,13 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateAISearchSerializer
 
+    @transaction.atomic()
     def post(self, request, **args):
+        available_search = UserSearch.objects.filter(user=request.user, is_used=False).first()
+        if not available_search:
+            return Response({
+                "detail": "You have used up all searches, Upgrade plan"
+            }, 403)
         valid_data = self.validate_serializer(request)
         website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
         source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
@@ -209,13 +215,31 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             **valid_data,
         )
         ai_search.save()
+        available_search.is_used= True
+        available_search.ai_search = ai_search
+        available_search.save()
         async_task(fetch_search_results, search_uid=str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
     
     def get(self, request, **args):
+        search = request.GET.get("search")
+        filter_website_uid = request.GET.get("filter_website_uid")
+        filter_source_uid = request.GET.get("filter_source_uid")
         ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
+        if search:
+            ai_searches = ai_searches.filter(
+                Q(page_url__icontains=search) |
+                Q(website__name__icontains=search) |
+                Q(source__name__icontains=search)
+            )
+        if filter_website_uid:
+            website = get_object_or_404(Website, uid=filter_website_uid)
+            ai_searches = ai_searches.filter(website=website)
+        if filter_source_uid:
+            source = get_object_or_404(LinkList, uid=filter_source_uid)
+            ai_searches = ai_searches.filter(source=source)
         page = self.paginate_queryset(ai_searches)
         return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
 
