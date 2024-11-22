@@ -115,6 +115,11 @@ class AcceptLinkRequest(APIView):
     @transaction.atomic()
     def post(self, request, link_uid, **args):
         backlink = get_object_or_404(Backlink, uid=link_uid)
+        link_i_can_build = LinkICanBuild.objects.filter(author=request.user, domain=backlink.search_result__domain).first()
+        if not link_i_can_build:
+            return Response({
+                    "detail": "Not allowed"
+            }, 403)
         if backlink.search_result.ai_search.source.user == request.user:
             return Response({
                     "detail": "Not allowed"
@@ -130,6 +135,7 @@ class AcceptLinkRequest(APIView):
                 }, 403)
         backlink.accepted_by = request.user
         backlink.status = BacklinkStatus.IN_PROGRESS
+        backlink.price = link_i_can_build.price
         backlink.save()
         working_link_request = WorkingLinkRequest(
             author=request.user,
@@ -173,6 +179,7 @@ class RejectLinkRequest(APIView):
         )
         working_link_request.save()
         if backlink.accepted_by == request.user:
+            backlink.price = None
             backlink.accepted_by = None
             backlink.save()
         return Response({

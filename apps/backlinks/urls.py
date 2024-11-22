@@ -19,4 +19,6 @@ urlpatterns = [
     path("ai-search/result/<search_result_uid>/add-to-cart", views.AddSearchResultToCart.as_view()),
     path("site", views.MySites.as_view()),
     path("site/<site_uid>/", views.MySiteDetails.as_view()),
+    path("", views.BacklinkViews.as_view()),
+    path("<backlink_uid>/checkout", views.GenerateCheckOutUrl.as_view()),
 ]

@@ -8,5 +8,6 @@ class TypeChoice(BaseEnum):
 
 class PlanStatus(BaseEnum):
     ACTIVE = "active"
+    FAILED = "failed"
     PENDING = "pending"
     INACTIVE = "inactive"
