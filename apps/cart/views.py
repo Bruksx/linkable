@@ -7,6 +7,7 @@ from . import serializers as cart_serializers
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from backlinks.models import UserBacklink, Backlink
+from django_q.tasks import async_task
 
 
 class CartStats(APIView):
@@ -57,6 +58,7 @@ class OrderCart(APIView):
                 search_result=item.search_result
             )
             backlink.save()
+            async_task(backlink.create_stripe_price)
             available_backlink = UserBacklink.objects.filter(user=request.user, is_used=False).first()
             available_backlink.is_used = True
             available_backlink.backlink = backlink
