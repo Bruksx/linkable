@@ -182,6 +182,25 @@ class User(AbstractUser, BaseModel):
     def create_stripe_login_link(self):
         link = stripe.Account.create_login_link(self.stripe_account_id)
         return link["url"]
+    
+    def add_subscription_items(self):
+        from backlinks.models import UserBacklink, UserSearch, UserWebsite
+        print(UserBacklink.objects.filter(user=self).count())
+        for _ in range(self.plan.searches_per_month):
+            user_search = UserSearch(
+                user=self,
+            )
+            user_search.save()
+        for _ in range(self.plan.sites_on_linked_list):
+            user_search = UserBacklink(
+                user=self
+            )
+            user_search.save()
+        if self.plan.websites_per_month:
+            for _ in range(self.plan.websites_per_month):
+                user_website = UserWebsite(user=self)
+                user_website.save()
+        print(UserBacklink.objects.filter(user=self).count())
 
 
 

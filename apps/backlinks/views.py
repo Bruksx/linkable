@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch
+from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -362,6 +362,9 @@ class MySiteDetails(GenericAPIView):
         })
 
 
+class BacklinkViews(APIView):
+    permission_classes = [IsAuthenticated]
 
-class CreateSupport(GenericAPIView):
-    pass
+    def get(self, request, **args):
+        backlinks = Backlink.objects.filter(user=request.user)
+        search = None

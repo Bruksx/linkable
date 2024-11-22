@@ -1,6 +1,6 @@
 from core.services.ai.ai import AICRAWLER, AIResultsFetcher
 from backlinks.models import AISearch, Site, SearchResult, LinkList, Domain, ResultSentence
-from backlinks.enums import SearchStatus
+from backlinks.enums import SearchStatus, LinkFinderStatus
 from django.db import transaction
 from core.utils.domain import get_domain
 
@@ -17,6 +17,7 @@ def scrape_urls(link_list_uid):
         domains = [site.domain.address for site in sites]
         r = ai_crawler.crawl_sites(domains)
         if r.status_code == 200:
+            print(f"{r.text=}")
             json = r.json()
             for address in json.get("domains_already_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
@@ -28,7 +29,7 @@ def scrape_urls(link_list_uid):
                 domain_instance.status = SearchStatus.BUILT
                 domain_instance.is_scraped = True
                 domain_instance.save()
-        return r.json()
+        return r.text
 
 
 def fetch_search_results(search_uid):

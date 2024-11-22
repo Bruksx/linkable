@@ -2,6 +2,11 @@ from django.db import models
 from core.models import BaseModel
 from accounts.models import User
 from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState, AISearchState
+import stripe
+from config import settings
+
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 # Create your models here.
@@ -109,6 +114,30 @@ class Backlink(BaseModel):
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
     status = models.CharField(max_length=32, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
     accepted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="accepted_backlinks", blank=True)
+    stripe_price_id = models.CharField(max_length=32, null=True)
+    stripe_product_id = models.CharField(max_length=32, null=True)
+    price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
+
 
     """def __str__(self) -> str:
         return str(self.search_result.anchor_text)"""
+    
+    def create_stripe_price(self):
+        price = stripe.Price.create(
+            currency="usd",
+            unit_amount=self.price * 100,
+            product_data={"name": f"Backlink for {self.search_result.anchor_text}"},
+        )
+        self.stripe_price_id = price["id"]
+        self.stripe_product_id = price["product"]
+        self.save()
+    
+    def create_checkout_session(self):
+        if not self.stripe_price_id:
+            self.create_stripe_price()
+        session = stripe.checkout.Session.create(
+            success_url="https://example.com/success",
+            line_items=[{"price": self.stripe_price_id, "quantity": 1}],
+            mode="payment",
+        )
+        return session

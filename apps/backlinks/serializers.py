@@ -162,3 +162,18 @@ class AISearchFilterSerializer(serializers.Serializer):
 class AddToCartSerializer(serializers.Serializer):
     anchor_text = serializers.CharField(required=True)
     directions = serializers.CharField(required=False)
+
+
+class BacklinkSerializer(serializers.ModelSerializer):
+    anchor_text = serializers.SerializerMethodField()
+    directions = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Backlink
+        fields = ["uid", "status", "anchor_text", "directions", "price"]
+
+    def get_anchor_text(self, obj: Backlink):
+        return obj.search_result.anchor_text
+    
+    def get_directions(self, obj: Backlink):
+        return obj.search_result.directions
