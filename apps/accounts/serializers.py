@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import User, UserInterest
 from admin_users.models import Subscription
 from drf_extra_fields.fields import Base64ImageField
-from backlinks.models import UserSearch, UserBacklink
+from backlinks.models import UserSearch, UserBacklink, UserWebsite
 from core.serializers import NameUIDSerializer
 
 
@@ -27,11 +27,13 @@ class AuthUserSerializer(serializers.ModelSerializer):
     available_searches = serializers.SerializerMethodField()
     available_backlinks = serializers.SerializerMethodField()
     is_onboarded = serializers.SerializerMethodField()
+    available_websites = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "token", "is_onboarded", "has_contacted_sales", "backlink_price"
+            "available_backlinks", "available_websites", "token", "is_onboarded", "has_contacted_sales", "backlink_price"
         ]
 
     def get_token(self, obj):
@@ -46,6 +48,12 @@ class AuthUserSerializer(serializers.ModelSerializer):
     def get_is_onboarded(self, obj: User):
         interests = UserInterest.objects.filter(user=obj).exists()
         return bool(interests and obj.role and obj.discovery)
+    
+    def get_available_websites(self, obj: User):
+        if obj.plan.infinite_websites:
+            return "unlimited"
+        else:
+            return UserWebsite.objects.filter(user=obj).count()
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -53,12 +61,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     plan = serializers.CharField()
     available_searches = serializers.SerializerMethodField()
     available_backlinks = serializers.SerializerMethodField()
+    available_websites = serializers.SerializerMethodField()
     is_onboarded = serializers.SerializerMethodField()
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "is_onboarded", "has_contacted_sales", "backlink_price"
+            "available_backlinks", "available_websites", "is_onboarded", "has_contacted_sales", "backlink_price"
         ]
     
     def get_available_searches(self, obj: User):
@@ -70,6 +79,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def get_is_onboarded(self, obj: User):
         interests = UserInterest.objects.filter(user=obj).exists()
         return bool(interests and obj.role and obj.discovery)
+    
+    def get_available_websites(self, obj: User):
+        if obj.plan.infinite_websites:
+            return "unlimited"
+        else:
+            return UserWebsite.objects.filter(user=obj).count()
+    
 
 
 
@@ -105,13 +121,20 @@ class UserDetailSerializer(serializers.ModelSerializer):
 
 class SubScriptionSerializer(serializers.ModelSerializer):
     is_active = serializers.SerializerMethodField()
+    websites_per_month = serializers.SerializerMethodField()
     class Meta:
         model = Subscription
-        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active"]
+        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active", "websites_per_month"]
     
     def get_is_active(self, obj):
         user = self.context.get("request").user
         return user.plan == obj
+    
+    def get_websites_per_month(self, obj:Subscription):
+        if obj.websites_per_month:
+            return obj.websites_per_month
+        else:
+            return "unlimited"
 
 
 class AttachPaymentMethodSerializer(serializers.Serializer):

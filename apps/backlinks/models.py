@@ -125,7 +125,7 @@ class Backlink(BaseModel):
     def create_stripe_price(self):
         price = stripe.Price.create(
             currency="usd",
-            unit_amount=self.price * 100,
+            unit_amount=int(self.price * 100),
             product_data={"name": f"Backlink for {self.search_result.anchor_text}"},
         )
         self.stripe_price_id = price["id"]
@@ -139,5 +139,15 @@ class Backlink(BaseModel):
             success_url="https://example.com/success",
             line_items=[{"price": self.stripe_price_id, "quantity": 1}],
             mode="payment",
+            customer=self.user.stripe_customer_id,
+            metadata={
+                "backlink_uid": str(self.uid),
+            },
+            payment_intent_data={
+                "metadata":{
+                    "backlink_uid": str(self.uid),
+                },
+            }
+
         )
         return session

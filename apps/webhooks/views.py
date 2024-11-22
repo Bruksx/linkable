@@ -11,10 +11,16 @@ class StripeWebhook(APIView):
         event = None
         try:
             event = stripe.Event.construct_from(request.data, stripe.api_key)
-            print(event.type, event.data.object.get("description"))
-            if event.type == "charge.succeeded" and event.data.object.get("description") == "Subscription update":
-                print("calling handler")
+            type = event.type
+            description = event.data.object.get("description")
+            metadata = event.data.object.get("metadata")
+            print(type)
+            if type == "charge.succeeded" and description == "Subscription update":
                 handlers.handle_charge_succeeded(event.data.object)
+            if type == "invoice.sent" and description == "Subscription update":
+                handlers.handle_subscription_charge_failed()
+            if type == "payment_intent.succeeded" and metadata.get("backlink_uid"):
+                handlers.handle_payment_for_backlink(event.data.object, metadata)
             return Response({})
         except ValueError as e:
             print(e)

@@ -14,6 +14,8 @@ import jwt
 import time
 from config import settings
 import stripe
+from core.enums import BaseEnum
+
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -109,15 +111,16 @@ class User(AbstractUser, BaseModel):
             return {}
     
     def create_stripe_payment_method(self):
+
         response = stripe.PaymentMethod.create(
             type="card",
-            card= {"token": "tok_visa"},
+            card= {"token": "tok_visa_chargeDeclined"},
             billing_details={"name": f"{self.first_name} {self.last_name}"},
         )
         return response
     
     def attach_payment_method(self, payment_method_id):
-        stripe.PaymentMethod.attach(
+        r = stripe.PaymentMethod.attach(
             payment_method_id,
             customer=self.stripe_customer_id,
         )
@@ -271,3 +274,28 @@ class CartItem(BaseModel):
 
     def __str__(self) -> str:
         return self.user
+
+
+class Transaction(BaseModel):
+    class PaymentMethodEnum(BaseEnum):
+        STRIPE = "Stripe"
+    
+    class StatusEnum(BaseEnum):
+        PAID = "paid"
+        PENDING = "pending"
+
+    class TypeEnum(BaseEnum):
+        SENT = "sent"
+        RECEIVED = "received"
+
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    payment_method = models.CharField(max_length=32, default=PaymentMethodEnum.STRIPE.value, choices=PaymentMethodEnum.choices())
+    status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PAID.value)
+    type = models.CharField(max_length=16, choices=TypeEnum.choices())
+    invoice_url = models.URLField(null=True)
+    amount = models.DecimalField(max_digits=11, decimal_places=2)
+
+    backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.DO_NOTHING, null=True)
+
+    def __str__(self) -> str:
+        return f"{self.user} {self.amount}"

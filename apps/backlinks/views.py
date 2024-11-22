@@ -1,7 +1,9 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink
+from .models import (
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink,
+)
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -362,9 +364,36 @@ class MySiteDetails(GenericAPIView):
         })
 
 
-class BacklinkViews(APIView):
+class BacklinkViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
+        print("here")
         backlinks = Backlink.objects.filter(user=request.user)
-        search = None
+        search = request.GET.get("search")
+        filter_website_uid = request.GET.get("filter_website_uid")
+        filter_status = request.GET.get("filter_status")
+        if search:
+            backlinks = backlinks.filter(search_result__anchor_text__icontains=search)
+        if filter_website_uid:
+            website = get_object_or_404(Website, uid=filter_website_uid)
+            backlinks = backlinks.filter(search_result__ai_search__website=website)
+        if filter_status:
+            backlinks = backlinks.filter(status=filter_status)
+        page = self.paginate_queryset(backlinks)
+        return self.get_paginated_response(serializers.BacklinkSerializer(page, many=True).data)
+
+
+class GenerateCheckOutUrl(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, backlink_uid, **args):
+        backlink = get_object_or_404(Backlink, user=request.user, uid=backlink_uid)
+        if backlink.status != backlink_enums.BacklinkStatus.BUILT.value:
+           return Response({
+                "detail": "Cannot proceed to payment until backlink is built"
+            }) 
+        session = backlink.create_checkout_session()
+        return Response({
+            "url": session["url"]
+        })
