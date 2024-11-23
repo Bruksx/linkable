@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import User, UserInterest
-from admin_users.models import Subscription
+from admin_users.models import Subscription, Support, SupportAttatchment
 from drf_extra_fields.fields import Base64ImageField
 from backlinks.models import UserSearch, UserBacklink, UserWebsite
 from core.serializers import NameUIDSerializer
@@ -145,3 +145,9 @@ class OnboardingSerializer(serializers.Serializer):
     role_uid = serializers.UUIDField()
     discovery_uid = serializers.UUIDField()
     interests = serializers.ListField()
+
+
+class CreateSupportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Support
+        fields = []
