@@ -50,8 +50,9 @@ class AuthUserSerializer(serializers.ModelSerializer):
         return bool(interests and obj.role and obj.discovery)
     
     def get_available_websites(self, obj: User):
-        if obj.plan.infinite_websites:
-            return "unlimited"
+        if obj.plan:
+            if obj.plan.infinite_websites:
+                return "unlimited"
         else:
             return UserWebsite.objects.filter(user=obj).count()
 
@@ -81,8 +82,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
         return bool(interests and obj.role and obj.discovery)
     
     def get_available_websites(self, obj: User):
-        if obj.plan.infinite_websites:
-            return "unlimited"
+        if obj.plan:
+            if obj.plan.infinite_websites:
+                return "unlimited"
         else:
             return UserWebsite.objects.filter(user=obj).count()
     
