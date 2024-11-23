@@ -60,6 +60,7 @@ class Subscription(BaseModel):
 class Resource(BaseModel):
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     name = models.CharField(max_length=64)
+    subtitle = models.CharField(max_length=256, null=True)
     link = models.URLField()
     description = models.TextField()
     image = models.ImageField(upload_to="media/resource")
