@@ -68,7 +68,9 @@ class User(AbstractUser, BaseModel):
     is_suspended = models.BooleanField(default=False, blank=True)
     stripe_customer_id = models.CharField(unique=True, null=True, blank=True)
     stripe_subscription_id = models.CharField(unique=True, null=True, blank=True)
-    stripe_account_id = models.CharField(unique=True, null=True)
+    stripe_account_id = models.CharField(unique=True, null=True, blank=True)
+    stripe_person_created = models.BooleanField(default=False)
+    stripe_has_capabilities = models.BooleanField(default=False)
 
     has_contacted_sales = models.BooleanField(default=False)
     backlink_price = models.DecimalField(null=True, blank=True, decimal_places=2, max_digits=11)

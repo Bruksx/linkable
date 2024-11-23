@@ -25,3 +25,21 @@ class StripeWebhook(APIView):
         except ValueError as e:
             print(e)
             return Response({}, 400)
+
+
+class StripeConnectWebhook(APIView):
+    permission_classes = []
+
+    def post(self, request, format=None):
+        event = None
+        try:
+            event = stripe.Event.construct_from(request.data, stripe.api_key)
+            type = event.type
+            if type == "account.updated":
+                handlers.handle_account_update(event)
+            if type == 'person.created':
+                handlers.handle_person_created(event)
+        
+        except ValueError as e:
+            print(e)
+        return Response({})

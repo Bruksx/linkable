@@ -62,7 +62,7 @@ class Resource(BaseModel):
     name = models.CharField(max_length=64)
     link = models.URLField()
     description = models.TextField()
-    image = models.ImageField(upload_to="resource")
+    image = models.ImageField(upload_to="media/resource")
 
     def __str__(self) -> str:
         return self.name

@@ -18,6 +18,7 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite
 from backlinks.serializers import AISearchDashboardSerializer
+from admin_users.models import Support, SupportAttatchment
 
 
 def login_view(request):
@@ -424,3 +425,23 @@ class ContactSales(generics.GenericAPIView):
         return Response({
             "user": account_serializers.UserProfileSerializer(user).data
         })
+
+
+class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = account_serializers.CreateSupportSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        support = Support(
+            user=request.user,
+            subject=valid_data.get("subject"),
+            body=valid_data.get("body")
+        )
+        support.save()
+        for attachment_data in valid_data.get("attachments", []):
+            support_attachment = SupportAttatchment(
+                support=support,
+                file=attachment_data.get("file"),
+            )
+            support_attachment.save()
