@@ -172,8 +172,8 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
     
-    def get(self, request, linked_list_uid: uuid.UUID , **args):
-        link_list = get_object_or_404(LinkList, uid=linked_list_uid)
+    def get(self, request, link_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, uid=link_list_uid)
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
