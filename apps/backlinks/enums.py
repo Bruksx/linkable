@@ -13,6 +13,7 @@ class LinkFinderStatus(BaseEnum):
 
 
 class BacklinkStatus(BaseEnum):
+    REQUESTED = "Requested"
     IN_PROGRESS = "In Progress"
     BUILT = "Built"
     CANCELLED = "Cancelled"
@@ -34,3 +35,15 @@ class CartTypes(BaseEnum):
     ALL_RESULTS = "all results"
     IN_CART = "in cart"
     HIDE_IN_CART = "hide in cart"
+
+
+class WebsiteState(BaseEnum):
+    CONTACT_SALES = "Contact Sales"
+    ACTIVATED = "Activated"
+    INELIGIBLE = "Ineligible"
+    PENDING = "Pending"
+
+
+class AISearchState(BaseEnum):
+    SAVED = "saved"
+    HIDDEN = "hidden"

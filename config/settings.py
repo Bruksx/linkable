@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'accounts',
     'admin_users',
     'backlinks',
+    'authors',
 
     #3rd party
     'storages',

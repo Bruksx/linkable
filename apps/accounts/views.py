@@ -16,7 +16,7 @@ from .enums import PlanStatus
 from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
-from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch
+from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite
 from backlinks.serializers import AISearchDashboardSerializer
 
 
@@ -156,9 +156,9 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
         new_password = valid_data.pop("new_password")
         if password:
             if not user.check_password(password):
-                return Response(400, {
+                return Response({
                     "detail": "Incorrect Password"
-                })
+                }, 400)
             if new_password:
                 user.set_password(new_password)
         for attr in dict(**valid_data):
@@ -247,6 +247,7 @@ class CreatePaymentMethod(generics.GenericAPIView):
 
     def post(self, request, **args):
         user: User = request.user
+        type = request.data.get("type")
         payment_method = user.create_stripe_payment_method()
         return Response({
             "details": "created",
@@ -267,7 +268,8 @@ class AttachPaymentMethod(generics.GenericAPIView, ValidateSerializerMixin):
                 "details": "attached",
                 "stripe_customer": payment_method
             })
-        except:
+        except Exception as e:
+            print(e)
             return Response({
                 "details": "payment method error",
                 "stripe_customer": {}
@@ -307,6 +309,10 @@ class SetPlan(generics.GenericAPIView):
                     user=user
                 )
                 user_search.save()
+            if plan.websites_per_month:
+                for _ in range(plan.websites_per_month):
+                    user_website = UserWebsite(user=user)
+                    user_website.save()
             sub = user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
             if plan.price_per_month:
@@ -325,7 +331,7 @@ class SetPlan(generics.GenericAPIView):
                     })
         else:
             invoice_immediately = False
-            old_plan = user.plan
+            old_plan: Subscription = user.plan
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
@@ -344,6 +350,15 @@ class SetPlan(generics.GenericAPIView):
                         user=user
                     )
                     user_backlink.save()
+            if plan.websites_per_month and old_plan.websites_per_month:
+                increased_websites = plan.websites_per_month - old_plan.websites_per_month
+                for _ in range(increased_websites):
+                    user_website = UserWebsite(user=user)
+                    user_website.save()
+            elif plan.websites_per_month:
+                for _ in range(plan.websites_per_month):
+                    user_website = UserWebsite(user=user)
+                    user_website.save()
             user_plan = UserPlan(
                 user=user,
                 plan=plan
@@ -383,7 +398,7 @@ class Dashboard(generics.GenericAPIView):
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()
         has_ai_search = AISearch.objects.filter(website__user=user).exists()
-        recent_searches = AISearch.objects.filter(website__user=user).order_by("created_at")[:10]
+        recent_searches = AISearch.objects.filter(website__user=user).order_by("-created_at")[:10]
         recent_searches_json = AISearchDashboardSerializer(recent_searches, many=True).data
         return Response(
             {
@@ -397,3 +412,15 @@ class Dashboard(generics.GenericAPIView):
                 "recent_searches": recent_searches_json,
             }
         )
+
+
+class ContactSales(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, **args):
+        user: User = request.user
+        user.has_contacted_sales = True
+        user.save(update_fields=["has_contacted_sales"])
+        return Response({
+            "user": account_serializers.UserProfileSerializer(user).data
+        })

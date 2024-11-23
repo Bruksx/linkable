@@ -1,7 +1,12 @@
 from django.db import models
 from core.models import BaseModel
 from accounts.models import User
-from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType
+from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState, AISearchState
+import stripe
+from config import settings
+
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 # Create your models here.
@@ -19,6 +24,8 @@ class Website(BaseModel):
     company_name = models.CharField(max_length=64)
     is_removed = models.BooleanField(default=False)
     url = models.URLField(null=True)
+    state = models.CharField(default=WebsiteState.CONTACT_SALES.value, choices=WebsiteState.choices())
+    icon = models.ImageField(null=True, upload_to="media/website-icon")
 
     def __str__(self) -> str:
         return self.name
@@ -44,11 +51,13 @@ class AISearch(BaseModel):
     source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
     results = models.JSONField(null=True)
+    state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
 
 
 class Domain(BaseModel):
     address = models.CharField(max_length=128)
     is_scraped = models.BooleanField(default=False)
+    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
 
     def __str__(self) -> str:
         return self.address
@@ -77,10 +86,21 @@ class UserBacklink(BaseModel):
     backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True)
 
 
+class UserWebsite(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=False)
+    website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
+
+
 class SearchResult(BaseModel):
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
     is_interested = models.BooleanField(null=True)
+    is_ordered = models.BooleanField(default=False)
+    anchor_text = models.CharField(max_length=64, null=True)
+    directions = models.TextField(null=True)
+    status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
 
 
 class ResultSentence(BaseModel):
@@ -92,4 +112,42 @@ class ResultSentence(BaseModel):
 class Backlink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
-    status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    status = models.CharField(max_length=32, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    accepted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="accepted_backlinks", blank=True)
+    stripe_price_id = models.CharField(max_length=32, null=True)
+    stripe_product_id = models.CharField(max_length=32, null=True)
+    price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
+
+
+    """def __str__(self) -> str:
+        return str(self.search_result.anchor_text)"""
+    
+    def create_stripe_price(self):
+        price = stripe.Price.create(
+            currency="usd",
+            unit_amount=int(self.price * 100),
+            product_data={"name": f"Backlink for {self.search_result.anchor_text}"},
+        )
+        self.stripe_price_id = price["id"]
+        self.stripe_product_id = price["product"]
+        self.save()
+    
+    def create_checkout_session(self):
+        if not self.stripe_price_id:
+            self.create_stripe_price()
+        session = stripe.checkout.Session.create(
+            success_url="https://example.com/success",
+            line_items=[{"price": self.stripe_price_id, "quantity": 1}],
+            mode="payment",
+            customer=self.user.stripe_customer_id,
+            metadata={
+                "backlink_uid": str(self.uid),
+            },
+            payment_intent_data={
+                "metadata":{
+                    "backlink_uid": str(self.uid),
+                },
+            }
+
+        )
+        return session

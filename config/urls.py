@@ -34,11 +34,14 @@ urlpatterns = [
 ]
 
 urlpatterns = [
-    path('admin_linkables_74jcnvmwlpUhs8OOy2nxmls/', admin.site.urls),
-    path('accounts/', include('accounts.urls')),
-    path('backlinks/', include('backlinks.urls')),
-    path('admin/', include('admin_users.urls')),
     path('schema/', SpectacularAPIView.as_view(), name='schema'),
     path('schema/swagger-ui/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('schema/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    path('admin_linkables_74jcnvmwlpUhs8OOy2nxmls/', admin.site.urls),
+    path('accounts/', include('accounts.urls')),
+    path('backlinks/', include('backlinks.urls')),
+    path('cart/', include('cart.urls')),
+    path('authors/',include('authors.urls') ),
+    path('admin/', include('admin_users.urls')),
+    path('webhooks/', include('webhooks.urls')),
 ]

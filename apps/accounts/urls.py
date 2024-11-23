@@ -18,5 +18,6 @@ urlpatterns = [
     path("roles", views.RoleList.as_view()),
     path("interests", views.InterestList.as_view()),
     path("discoveries", views.DiscoveryList.as_view()),
-    path("onboard", views.Onboard.as_view())
+    path("onboard", views.Onboard.as_view()),
+    path("contact-sales", views.ContactSales.as_view()),
 ]

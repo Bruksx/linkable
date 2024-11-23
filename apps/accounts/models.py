@@ -14,6 +14,8 @@ import jwt
 import time
 from config import settings
 import stripe
+from core.enums import BaseEnum
+
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -66,6 +68,10 @@ class User(AbstractUser, BaseModel):
     is_suspended = models.BooleanField(default=False, blank=True)
     stripe_customer_id = models.CharField(unique=True, null=True, blank=True)
     stripe_subscription_id = models.CharField(unique=True, null=True, blank=True)
+    stripe_account_id = models.CharField(unique=True, null=True)
+
+    has_contacted_sales = models.BooleanField(default=False)
+    backlink_price = models.DecimalField(null=True, blank=True, decimal_places=2, max_digits=11)
 
     def __str__(self) -> str:
         return self.email
@@ -105,15 +111,16 @@ class User(AbstractUser, BaseModel):
             return {}
     
     def create_stripe_payment_method(self):
+
         response = stripe.PaymentMethod.create(
             type="card",
-            card= {"token": "tok_visa"},
+            card= {"token": "tok_visa_chargeDeclined"},
             billing_details={"name": f"{self.first_name} {self.last_name}"},
         )
         return response
     
     def attach_payment_method(self, payment_method_id):
-        stripe.PaymentMethod.attach(
+        r = stripe.PaymentMethod.attach(
             payment_method_id,
             customer=self.stripe_customer_id,
         )
@@ -150,6 +157,53 @@ class User(AbstractUser, BaseModel):
         subcription = stripe.Subscription.retrieve(self.stripe_subscription_id)
         invoice = stripe.Invoice.retrieve(subcription["latest_invoice"])
         return invoice["hosted_invoice_url"]
+    
+    def create_stripe_account(self):
+        account = stripe.Account.create(
+            type="express",
+            country="US",
+            email=self.email,
+            capabilities= {
+                "card_payments": {"requested": True},
+                "transfers": {"requested": True},
+            },
+            business_type="individual",
+        )
+        self.stripe_account_id = account["id"]
+        self.save()
+    
+    def get_stripe_onboarding_link(self):
+        link = stripe.AccountLink.create(
+            account= self.stripe_account_id,
+            refresh_url="https://example.com/reauth",
+            return_url="https://example.com/return",
+            type="account_onboarding",
+        )
+        print(link)
+        return link["url"]
+    
+    def create_stripe_login_link(self):
+        link = stripe.Account.create_login_link(self.stripe_account_id)
+        return link["url"]
+    
+    def add_subscription_items(self):
+        from backlinks.models import UserBacklink, UserSearch, UserWebsite
+        print(UserBacklink.objects.filter(user=self).count())
+        for _ in range(self.plan.searches_per_month):
+            user_search = UserSearch(
+                user=self,
+            )
+            user_search.save()
+        for _ in range(self.plan.sites_on_linked_list):
+            user_search = UserBacklink(
+                user=self
+            )
+            user_search.save()
+        if self.plan.websites_per_month:
+            for _ in range(self.plan.websites_per_month):
+                user_website = UserWebsite(user=self)
+                user_website.save()
+        print(UserBacklink.objects.filter(user=self).count())
 
 
 
@@ -215,4 +269,33 @@ class Discovery(BaseModel):
 
 class CartItem(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.CASCADE)
+    backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.CASCADE, null=True)
+    search_result = models.ForeignKey("backlinks.SearchResult", on_delete=models.CASCADE, null=True)
+
+    def __str__(self) -> str:
+        return self.user
+
+
+class Transaction(BaseModel):
+    class PaymentMethodEnum(BaseEnum):
+        STRIPE = "Stripe"
+    
+    class StatusEnum(BaseEnum):
+        PAID = "paid"
+        PENDING = "pending"
+
+    class TypeEnum(BaseEnum):
+        SENT = "sent"
+        RECEIVED = "received"
+
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    payment_method = models.CharField(max_length=32, default=PaymentMethodEnum.STRIPE.value, choices=PaymentMethodEnum.choices())
+    status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PAID.value)
+    type = models.CharField(max_length=16, choices=TypeEnum.choices())
+    invoice_url = models.URLField(null=True)
+    amount = models.DecimalField(max_digits=11, decimal_places=2)
+
+    backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.DO_NOTHING, null=True)
+
+    def __str__(self) -> str:
+        return f"{self.user} {self.amount}"

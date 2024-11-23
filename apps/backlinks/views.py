@@ -1,7 +1,9 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Industry, Website, LinkList, Site, AISearch, Domain, SearchResult
+from .models import (
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink,
+)
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -14,6 +16,7 @@ import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain
 from . import enums as backlink_enums
+from accounts.models import CartItem
 
 
 # Create your views here.
@@ -58,6 +61,11 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
 
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
+        can_create_websites = UserWebsite.objects.filter(is_used=False, user=request.user).exists() or request.user.plan.infinite_websites
+        if not can_create_websites:
+            return Response({
+            "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
+        }, 403)
         industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
         website = Website(
             user=request.user,
@@ -65,6 +73,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             industry=industry,
         )
         website.save()
+        UserWebsite.objects.create(user=request.user, website=website)
         return Response({
             "website": serializers.WebsiteSerializer(website).data
         })
@@ -106,6 +115,17 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
         return super().get_serializer(*args, **kwargs)
 
 
+class ContactSales(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, website_uid ,**args):
+        website = get_object_or_404(Website, user=request.user, uid=website_uid)
+        website.state = backlink_enums.WebsiteState.PENDING.value
+        website.save()
+        return Response({
+            "website": serializers.WebsiteSerializer(website).data
+        })
+
 class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateLinkedListSerializer
@@ -145,15 +165,15 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateLinkedListSerializer
 
-    def delete(self, request, linked_list_uid: uuid.UUID , **args):
-        link_list = get_object_or_404(LinkList, user=request.user, uid=linked_list_uid)
+    def delete(self, request, link_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, user=request.user, uid=link_list_uid)
         link_list.delete()
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
     
-    def get(self, request, linked_list_uid: uuid.UUID , **args):
-        link_list = get_object_or_404(LinkList, uid=linked_list_uid)
+    def get(self, request, link_list_uid: uuid.UUID , **args):
+        link_list = get_object_or_404(LinkList, uid=link_list_uid)
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
@@ -163,11 +183,12 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
+        link_list.save()
         for s in valid_data.get("sites", []):
             domain = get_domain(s["url"])
             domain_instance, _ = Domain.objects.get_or_create(address=domain)
             site, _ = Site.objects.get_or_create(link_list=link_list, url=s["url"], domain=domain_instance)
-            #site.cost= s.get("cost"),
+            site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
         async_task(scrape_urls, link_list_uid=str(link_list.uid))
@@ -180,7 +201,13 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateAISearchSerializer
 
+    @transaction.atomic()
     def post(self, request, **args):
+        available_search = UserSearch.objects.filter(user=request.user, is_used=False).first()
+        if not available_search:
+            return Response({
+                "detail": "You have used up all searches, Upgrade plan"
+            }, 403)
         valid_data = self.validate_serializer(request)
         website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
         source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
@@ -190,15 +217,72 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             **valid_data,
         )
         ai_search.save()
+        available_search.is_used= True
+        available_search.ai_search = ai_search
+        available_search.save()
         async_task(fetch_search_results, search_uid=str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
     
     def get(self, request, **args):
+        search = request.GET.get("search")
+        filter_website_uid = request.GET.get("filter_website_uid")
+        filter_source_uid = request.GET.get("filter_source_uid")
         ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
+        if search:
+            ai_searches = ai_searches.filter(
+                Q(page_url__icontains=search) |
+                Q(website__name__icontains=search) |
+                Q(source__name__icontains=search)
+            )
+        if filter_website_uid:
+            website = get_object_or_404(Website, uid=filter_website_uid)
+            ai_searches = ai_searches.filter(website=website)
+        if filter_source_uid:
+            source = get_object_or_404(LinkList, uid=filter_source_uid)
+            ai_searches = ai_searches.filter(source=source)
         page = self.paginate_queryset(ai_searches)
         return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
+
+
+class AISearchStats(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, format=None):
+        state = backlink_enums.AISearchState
+        all = AISearch.objects.filter(website__user=request.user)
+        saved = all.filter(state=state.SAVED.value)
+        hidden = all.filter(state=state.HIDDEN.value)
+        return Response({
+            "all": all.count(),
+            "saved": saved.count(),
+            "hidden": hidden.count()
+        })
+
+
+class HideSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, format=None):
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, website__user=request.user)
+        ai_search.state = backlink_enums.AISearchState.HIDDEN.value
+        ai_search.save()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
+
+
+class SaveSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, format=None):
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, website__user=request.user)
+        ai_search.state = backlink_enums.AISearchState.SAVED.value
+        ai_search.save()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
 
 
 class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
@@ -219,6 +303,24 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
 
 
+class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddToCartSerializer
+
+    def post(self, request, search_result_uid ,**args):
+        valid_data = self.validate_serializer(request)
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
+        search_result.anchor_text = valid_data.get("anchor_text")
+        search_result.directions = valid_data.get("directions")
+        search_result.save()
+        CartItem.objects.get_or_create(user=request.user, search_result=search_result)
+        return Response({
+            "details": "Added to cart"
+        })
+
+
+
+
 class AISearchResultsStats(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
@@ -232,4 +334,66 @@ class AISearchResultsStats(GenericAPIView):
             "opportunities": opportunities,
             "interested": intersted,
             "not_interested": not_interested,
+        })
+
+
+class MySites(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, **args):
+        sites = Site.objects.filter(link_list__user=request.user).order_by("-created_at").select_related("link_list")
+        search = request.GET.get("search")
+        link_list_uid = request.GET.get("link_list_uid")
+        if search:
+            sites = sites.filter(Q(url__icontains=search) | Q(link_list__name__icontains=search))
+        if link_list_uid:
+            link_list = get_object_or_404(LinkList, uid=link_list_uid)
+            if link_list:
+                sites = sites.filter(link_list=link_list)
+        page = self.paginate_queryset(sites)
+        return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
+
+
+class MySiteDetails(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, site_uid, **args):
+        site = get_object_or_404(Site, link_list__user=request.user, uid=site_uid)
+        site.delete()
+        return Response({
+        })
+
+
+class BacklinkViews(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, **args):
+        print("here")
+        backlinks = Backlink.objects.filter(user=request.user)
+        search = request.GET.get("search")
+        filter_website_uid = request.GET.get("filter_website_uid")
+        filter_status = request.GET.get("filter_status")
+        if search:
+            backlinks = backlinks.filter(search_result__anchor_text__icontains=search)
+        if filter_website_uid:
+            website = get_object_or_404(Website, uid=filter_website_uid)
+            backlinks = backlinks.filter(search_result__ai_search__website=website)
+        if filter_status:
+            backlinks = backlinks.filter(status=filter_status)
+        page = self.paginate_queryset(backlinks)
+        return self.get_paginated_response(serializers.BacklinkSerializer(page, many=True).data)
+
+
+class GenerateCheckOutUrl(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, backlink_uid, **args):
+        backlink = get_object_or_404(Backlink, user=request.user, uid=backlink_uid)
+        if backlink.status != backlink_enums.BacklinkStatus.BUILT.value:
+           return Response({
+                "detail": "Cannot proceed to payment until backlink is built"
+            }) 
+        session = backlink.create_checkout_session()
+        return Response({
+            "url": session["url"]
         })

@@ -3,6 +3,7 @@ from core.models import BaseModel
 from accounts.models import User
 import stripe
 from config import settings
+from core.enums import BaseEnum
 
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -17,6 +18,8 @@ class Subscription(BaseModel):
     sites_on_linked_list = models.IntegerField()
     stripe_price_id = models.CharField(unique=True, null=True)
     stripe_product_id = models.CharField(unique=True, null=True)
+    infinite_websites = models.BooleanField(default=True)
+    websites_per_month = models.IntegerField(null=True)
 
     def __str__(self) -> str:
         return self.plan
@@ -66,7 +69,12 @@ class Resource(BaseModel):
 
 
 class Support(BaseModel):
-    sender = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    class SupportSubject(BaseEnum):
+        SUPPPORT = "Support"
+        PARTNERSHIPS = "Partnerships"
+        REQUEST_A_FEATURE = "Request a feature"
+        GENERAL_INQUIRY = "General Inquiry"
+    sender = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, choices=SupportSubject.choices())
     subject = models.CharField(max_length=32)
     body = models.TextField()
 
@@ -76,4 +84,4 @@ class Support(BaseModel):
 
 class SupportAttatchment(BaseModel):
     support = models.ForeignKey(Support, on_delete=models.CASCADE)
-    file = models.FileField(upload_to="support-attachment")
+    file = models.ImageField(upload_to="media/support-attachment")

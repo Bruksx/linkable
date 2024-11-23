@@ -1,16 +1,18 @@
 from rest_framework import serializers
-from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSentence
+from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes
+from drf_extra_fields.fields import Base64ImageField
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
     industry_uid = serializers.UUIDField()
     url = serializers.URLField()
+    icon = Base64ImageField(required=False)
 
     class Meta:
         model = Website
-        fields = ["url", "name", "industry_uid", "company_name"]
+        fields = ["url", "name", "industry_uid", "company_name", "icon"]
 
 
 class UpdateWebsiteSerializer(serializers.ModelSerializer):
@@ -24,9 +26,24 @@ class UpdateWebsiteSerializer(serializers.ModelSerializer):
 
 class WebsiteSerializer(serializers.ModelSerializer):
     industry = NameUIDSerializer()
+    searches = serializers.SerializerMethodField()
+    backlinks = serializers.SerializerMethodField()
+
     class Meta:
         model = Website
-        fields = ["uid", "url", "name", "industry", "company_name", "is_removed"]
+        fields = ["uid", "url", "name", "industry", "company_name", "is_removed", "searches", "backlinks", "state", "icon"]
+    
+    def get_searches(self, obj):
+        return AISearch.objects.filter(website=obj).count()
+    
+    def get_backlinks(self, obj):
+        return Backlink.objects.filter(search_result__ai_search__website=obj).count()
+
+
+class LinkListMiniSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LinkList
+        fields = ["uid", "name", "no_restrictions", "home_page_only", "blog_post_only", "link_type"]
 
 
 class SiteSerializer(serializers.ModelSerializer):
@@ -35,6 +52,18 @@ class SiteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Site
         fields = ["uid", "url", "cost"]
+
+
+class SiteDetailSerializer(SiteSerializer):
+    link_list = LinkListMiniSerializer()
+    status = serializers.SerializerMethodField()
+    class Meta:
+        model = Site
+        fields = ["uid", "url", "cost", "status", "link_list"]
+
+    def get_status(self, obj):
+        return obj.domain.status
+
 
 
 class CreateLinkedListSerializer(serializers.ModelSerializer):
@@ -87,11 +116,20 @@ class ResultSerializer(serializers.ModelSerializer):
 class AISearchSerializer(serializers.ModelSerializer):
     source = NameUIDSerializer()
     website = NameUIDSerializer()
+    opportunities = serializers.SerializerMethodField()
+    interests = serializers.SerializerMethodField()
     class Meta:
         model = AISearch
         fields = [
-            "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", 
+            "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
+            "interests", "created_at"
         ]
+    
+    def get_opportunities(self, obj):
+        return SearchResult.objects.filter(ai_search=obj).count()
+    
+    def get_interests(self, obj):
+        return SearchResult.objects.filter(ai_search=obj, is_interested=True).count()
     
 
 class AISearchResultsSerializer(AISearchSerializer):
@@ -102,9 +140,7 @@ class AISearchResultsSerializer(AISearchSerializer):
     
     def get_results(self, obj:AISearch):
         results = SearchResult.objects.filter(ai_search=obj)
-        return ResultSerializer(results, many=True).data
-        
-
+        return ResultSerializer(results, many=True).data        
 
 
 class AISearchDashboardSerializer(serializers.ModelSerializer):
@@ -114,10 +150,30 @@ class AISearchDashboardSerializer(serializers.ModelSerializer):
         fields = ["uid", "primary_keyword", "backlink_opportunities"]
     
     def get_backlink_opportunities(self, obj):
-        return 0
+        return SearchResult.objects.filter(ai_search=obj).count()
 
 
 class AISearchFilterSerializer(serializers.Serializer):
     #existing_backlink = serializers.ChoiceField()
     shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
     type = serializers.ChoiceField(choices=SearchType.choices())
+
+
+class AddToCartSerializer(serializers.Serializer):
+    anchor_text = serializers.CharField(required=True)
+    directions = serializers.CharField(required=False)
+
+
+class BacklinkSerializer(serializers.ModelSerializer):
+    anchor_text = serializers.SerializerMethodField()
+    directions = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Backlink
+        fields = ["uid", "status", "anchor_text", "directions", "price"]
+
+    def get_anchor_text(self, obj: Backlink):
+        return obj.search_result.anchor_text
+    
+    def get_directions(self, obj: Backlink):
+        return obj.search_result.directions
