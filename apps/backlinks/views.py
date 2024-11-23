@@ -343,7 +343,7 @@ class MySites(GenericAPIView):
     def get(self, request, **args):
         sites = Site.objects.filter(link_list__user=request.user).order_by("-created_at").select_related("link_list")
         search = request.GET.get("search")
-        link_list_uid = request.GET.get("link_list_uid")
+        link_list_uid = request.GET.get("filter_link_list_uid")
         if search:
             sites = sites.filter(Q(url__icontains=search) | Q(link_list__name__icontains=search))
         if link_list_uid:
