@@ -83,7 +83,7 @@ class SetupPayout(GenericAPIView):
 
     def post(self, request, **args):
         user: User = request.user
-        if not user.stripe_account_id:
+        if not user.stripe_account_id or not user.stripe_person_created:
             user.create_stripe_account()
             link = user.get_stripe_onboarding_link()
             return Response({
@@ -91,7 +91,7 @@ class SetupPayout(GenericAPIView):
             })
         return Response({
                 "detail": "A stripe account is already linked"
-            })
+            }, 400)
     
 
 class StripeLogin(APIView):
@@ -99,13 +99,16 @@ class StripeLogin(APIView):
 
     def post(self, request, **args):
         user: User = request.user
-        if not user.stripe_customer_id:
+        if not user.stripe_account_id:
             return Response({
                 "detail": "You must setup payout before Login"
             })
-        login_link = user.create_stripe_login_link()
+        if user.stripe_person_created:
+            login_url = user.create_stripe_login_link()
+        else:
+            login_url = user.get_stripe_onboarding_link()
         return Response({
-            "login_url": login_link,
+            "login_url": login_url,
         })
 
 

@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import User, UserInterest
 from admin_users.models import Subscription, Support, SupportAttatchment
-from drf_extra_fields.fields import Base64ImageField
+from drf_extra_fields.fields import Base64ImageField, Base64FileField
 from backlinks.models import UserSearch, UserBacklink, UserWebsite
 from core.serializers import NameUIDSerializer
 
@@ -147,7 +147,16 @@ class OnboardingSerializer(serializers.Serializer):
     interests = serializers.ListField()
 
 
+class SupportAttachmentSerializer(serializers.ModelSerializer):
+    file = Base64ImageField()
+
+    class Meta:
+        model = SupportAttatchment
+        fields = ["file"]
+
+
 class CreateSupportSerializer(serializers.ModelSerializer):
+    attachments = SupportAttachmentSerializer(many=True)
     class Meta:
         model = Support
-        fields = []
+        fields = ["subject", "body", "attachments"]

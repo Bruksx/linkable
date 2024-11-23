@@ -117,25 +117,42 @@ class Backlink(BaseModel):
     stripe_price_id = models.CharField(max_length=32, null=True)
     stripe_product_id = models.CharField(max_length=32, null=True)
     price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
+    payment_link_id = models.CharField(null=True, unique=True)
 
 
     """def __str__(self) -> str:
         return str(self.search_result.anchor_text)"""
     
-    def create_stripe_price(self):
+    def create_stripe_price(self, stripe_account=None):
         price = stripe.Price.create(
             currency="usd",
             unit_amount=int(self.price * 100),
             product_data={"name": f"Backlink for {self.search_result.anchor_text}"},
+            stripe_account= stripe_account
         )
         self.stripe_price_id = price["id"]
         self.stripe_product_id = price["product"]
         self.save()
     
     def create_checkout_session(self):
-        if not self.stripe_price_id:
-            self.create_stripe_price()
-        session = stripe.checkout.Session.create(
+        self.create_stripe_price(stripe_account=self.accepted_by.stripe_account_id)
+        """if not self.stripe_price_id:
+            self.create_stripe_price()"""
+        payment_link = stripe.PaymentLink.create(
+            line_items=[{"price": self.stripe_price_id, "quantity": 1}],
+            stripe_account=f"{self.accepted_by.stripe_account_id}",
+            payment_intent_data={
+                "metadata":{
+                    "backlink_uid": str(self.uid),
+                },
+            },
+            metadata={
+                "backlink_uid": str(self.uid),
+            },
+        )
+        self.payment_link_id = payment_link.id
+        self.save()
+        """session = stripe.checkout.Session.create(
             success_url="https://example.com/success",
             line_items=[{"price": self.stripe_price_id, "quantity": 1}],
             mode="payment",
@@ -149,5 +166,5 @@ class Backlink(BaseModel):
                 },
             }
 
-        )
-        return session
+        )"""
+        return payment_link

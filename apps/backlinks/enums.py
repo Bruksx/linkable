@@ -17,6 +17,7 @@ class BacklinkStatus(BaseEnum):
     IN_PROGRESS = "In Progress"
     BUILT = "Built"
     CANCELLED = "Cancelled"
+    PAID = "Paid"
 
 
 class LinkType(BaseEnum):
