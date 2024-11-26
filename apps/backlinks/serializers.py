@@ -177,3 +177,10 @@ class BacklinkSerializer(serializers.ModelSerializer):
     
     def get_directions(self, obj: Backlink):
         return obj.search_result.directions
+
+
+class UpdateSearchResultsSerializer(serializers.Serializer):
+    search_result_uids = serializers.ListField(
+        child = serializers.UUIDField(),
+        required=True
+    )
