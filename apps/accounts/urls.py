@@ -20,4 +20,6 @@ urlpatterns = [
     path("discoveries", views.DiscoveryList.as_view()),
     path("onboard", views.Onboard.as_view()),
     path("contact-sales", views.ContactSales.as_view()),
+    path("support", views.CreateSupport.as_view()),
+    path("resource", views.ResourceList.as_view())
 ]

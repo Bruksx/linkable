@@ -29,6 +29,8 @@ def scrape_urls(link_list_uid):
                 domain_instance.status = SearchStatus.BUILT
                 domain_instance.is_scraped = True
                 domain_instance.save()
+        else:
+            link_list.status = LinkFinderStatus.FAILED.value
         return r.text
 
 

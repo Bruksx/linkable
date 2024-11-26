@@ -1,6 +1,7 @@
 from accounts.models import User, Transaction
 from accounts.enums import PlanStatus
 from backlinks.models import Backlink
+from backlinks.enums import BacklinkStatus
 from django.db import transaction
 from core.services.stripe import stripe
 
@@ -15,29 +16,62 @@ def handle_subscription_charge_failed(event_data):
     user.plan_status = PlanStatus.FAILED.value
     user.save()
 
+
 @transaction.atomic()
 def handle_payment_for_backlink(event_data, metadata):
     backlink = Backlink.objects.filter(uid=metadata["backlink_uid"]).first()
-    invoice_url = event_data["charges"]["data"][0]["receipt_url"]
-    stripe.Transfer.create(
-        amount=int(backlink.price * 100),
-        currency="usd",
-        destination=backlink.accepted_by.stripe_account_id,
-    )
-    payer_transaction = Transaction(
-        user=backlink.user,
-        amount=backlink.price,
-        type=Transaction.TypeEnum.SENT.value,
-        invoice_url=invoice_url,
-        backlink=backlink
-    )
-    payer_transaction.save()
-    receiver_transaction = Transaction(
-        user=backlink.accepted_by,
-        amount=backlink.price,
-        type=Transaction.TypeEnum.RECEIVED.value,
-        invoice_url=invoice_url,
-        backlink=backlink
-    )
-    receiver_transaction.save()
-    return True
+    if backlink:
+        backlink.status = BacklinkStatus.PAID.value
+        backlink.save()
+        stripe.PaymentLink.modify(
+            backlink.payment_link_id,
+            active=False,
+            stripe_account=backlink.accepted_by.stripe_account_id,
+        )
+        invoice_url = event_data["charges"]["data"][0]["receipt_url"]
+        """stripe.Transfer.create(
+            amount=int(backlink.price * 100),
+            currency="usd",
+            destination=backlink.accepted_by.stripe_account_id,
+        )"""
+        payer_transaction = Transaction(
+            user=backlink.user,
+            amount=backlink.price,
+            type=Transaction.TypeEnum.SENT.value,
+            invoice_url=invoice_url,
+            backlink=backlink
+        )
+        payer_transaction.save()
+        receiver_transaction = Transaction(
+            user=backlink.accepted_by,
+            amount=backlink.price,
+            type=Transaction.TypeEnum.RECEIVED.value,
+            invoice_url=invoice_url,
+            backlink=backlink
+        )
+        receiver_transaction.save()
+        return True
+
+
+def handle_account_update(event):
+    if capability_has_changed(event):
+        account_id = event["account"]
+        user = User.objects.filter(stripe_account_id=account_id).first()
+        user.stripe_has_capabilities = True
+        user.save()
+
+
+def handle_person_created(event):
+    account_id = event["account"]
+    user = User.objects.filter(stripe_account_id=account_id).first()
+    user.stripe_person_created = True
+    user.save()
+
+
+def capability_has_changed(event):
+    capabilities = event["data"]["object"]["capabilities"]
+    if capabilities["card_payments"] == "active" and capabilities["transfers"] == "active":
+        previous_attributes = event["data"]["previous_attributes"]
+        previous_capabilities = previous_attributes["capabilities"]
+        if previous_capabilities["card_payments"] != "active" and previous_capabilities["transfers"] != "active":
+            return True

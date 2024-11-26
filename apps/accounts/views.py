@@ -9,15 +9,15 @@ from django.shortcuts import get_object_or_404, get_list_or_404
 from django.db import transaction
 from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery
 from config import settings
-from admin_users.serializers import SubScriptionSerializer
-from admin_users.models import Subscription
+from admin_users.models import Subscription, Resource
 from .forms import LoginForm
 from .enums import PlanStatus
 from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
-from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite
+from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult
 from backlinks.serializers import AISearchDashboardSerializer
+from admin_users.models import Support, SupportAttatchment
 
 
 def login_view(request):
@@ -393,7 +393,7 @@ class Dashboard(generics.GenericAPIView):
         user: User = request.user
         my_websites = Website.objects.filter(user=user).count()
         my_backlinks = 0
-        backlink_opportunities = 0
+        backlink_opportunities = SearchResult.objects.count()
         average_cost_per_link = 0
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()
@@ -423,4 +423,35 @@ class ContactSales(generics.GenericAPIView):
         user.save(update_fields=["has_contacted_sales"])
         return Response({
             "user": account_serializers.UserProfileSerializer(user).data
+        })
+
+
+class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = account_serializers.CreateSupportSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        support = Support(
+            user=request.user,
+            subject=valid_data.get("subject"),
+            body=valid_data.get("body")
+        )
+        support.save()
+        for attachment_data in valid_data.get("attachments", []):
+            support_attachment = SupportAttatchment(
+                support=support,
+                file=attachment_data.get("file"),
+            )
+            support_attachment.save()
+
+
+class ResourceList(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = account_serializers.CreateSupportSerializer
+
+    def get(self, request, **args):
+        resources = Resource.objects.all()
+        return Response({
+            "resources": account_serializers.ResourceSerializer(resources, many=True).data
         })

@@ -229,6 +229,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_source_uid = request.GET.get("filter_source_uid")
+        filter = request.GET.get("filter")
         ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
         if search:
             ai_searches = ai_searches.filter(
@@ -242,6 +243,10 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         if filter_source_uid:
             source = get_object_or_404(LinkList, uid=filter_source_uid)
             ai_searches = ai_searches.filter(source=source)
+        if filter == "saved":
+            ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.SAVED.value)
+        if filter == "hidden":
+            ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.HIDDEN.value)
         page = self.paginate_queryset(ai_searches)
         return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
 
@@ -343,7 +348,7 @@ class MySites(GenericAPIView):
     def get(self, request, **args):
         sites = Site.objects.filter(link_list__user=request.user).order_by("-created_at").select_related("link_list")
         search = request.GET.get("search")
-        link_list_uid = request.GET.get("link_list_uid")
+        link_list_uid = request.GET.get("filter_link_list_uid")
         if search:
             sites = sites.filter(Q(url__icontains=search) | Q(link_list__name__icontains=search))
         if link_list_uid:
