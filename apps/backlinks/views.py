@@ -306,7 +306,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
 
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
-
+    
 
 class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
@@ -324,6 +324,28 @@ class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class SearchResultInterested(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid ,**args):
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
+        search_result.is_interested = True
+        search_result.save()
+        return Response({
+            "details": "Success"
+        })
+
+
+class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid ,**args):
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
+        search_result.is_interested = False
+        search_result.save()
+        return Response({
+            "details": "Success"
+        })
 
 
 class AISearchResultsStats(GenericAPIView):
@@ -373,7 +395,6 @@ class BacklinkViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        print("here")
         backlinks = Backlink.objects.filter(user=request.user)
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
