@@ -100,8 +100,8 @@ class SearchResult(BaseModel):
     url = models.URLField(max_length=512)
     is_interested = models.BooleanField(null=True)
     is_ordered = models.BooleanField(default=False)
-    anchor_text = models.CharField(max_length=64, null=True)
-    directions = models.TextField(null=True)
+    anchor_text = models.CharField(max_length=64, null=True, blank=True)
+    directions = models.TextField(null=True, blank=True)
     status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
     domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
 
