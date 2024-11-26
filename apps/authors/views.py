@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 from core.mixins import ValidateSerializerMixin
 from . import serializers as author_serializers
 from rest_framework.permissions import IsAuthenticated
-from .permissions import IsAuthor
+from .permissions import IsAuthor, HasSetupPayouts
 from .models import LinkICanBuild, WorkingLinkRequest
 from core.utils.domain import get_domain
 from django.shortcuts import get_object_or_404
@@ -13,9 +13,13 @@ from backlinks.models import Domain, Backlink
 from backlinks.enums import BacklinkStatus
 from accounts.models import User
 from django.db import transaction
+from django.db.models import Exists, OuterRef
+from django.utils import timezone
 
 
 BASE_AUTHOR_PERMISSIONS = [IsAuthenticated, IsAuthor]
+COMPLETE_STRIPE_SETUP_PERMISSIONS = BASE_AUTHOR_PERMISSIONS + [HasSetupPayouts]
+
 
 class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
     serializer_class = author_serializers.AddLinkIcanBuildSerializer
@@ -25,6 +29,11 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         created_links = []
+        user: User = request.user
+        if not user.stripe_has_capabilities:
+            return Response({
+                "detail": "Please complete the Stripe payout setup before proceeding with this action"
+            }, 403)
         for link in valid_data["links_i_can_build"]:
             existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"]).exists()
             if existing_link:
@@ -72,10 +81,39 @@ class LinkRequests(GenericAPIView):
     permission_classes = BASE_AUTHOR_PERMISSIONS
 
     def get(self, request, **args):
-        links_i_can_build = LinkICanBuild.objects.filter(author=request.user).values_list("domain", flat=True)
-        link_requests = Backlink.objects.filter(search_result__domain__in=links_i_can_build).order_by("-updated_at")
+        user: User = request.user
+        link_requests = Backlink.objects.annotate(
+            can_build=Exists(
+                LinkICanBuild.objects.filter(
+                    author=user, domain=OuterRef("search_result__domain")
+                )
+            )
+        ).filter(can_build=True).order_by("-updated_at")
         page = self.paginate_queryset(link_requests)
+        user.last_viewed_link_request = timezone.now()
+        user.save(update_fields=["last_viewed_link_request"])
         return self.get_paginated_response(author_serializers.LinkRequestSerializer(page, many=True, context={"request": request}).data)
+    
+
+class NewLinkRequestCount(GenericAPIView):
+    permission_classes = BASE_AUTHOR_PERMISSIONS
+
+    def get(self, request, **args):
+        user: User = request.user
+        if user.last_viewed_link_request:
+            link_requests = Backlink.objects.annotate(
+                can_build=Exists(
+                    LinkICanBuild.objects.filter(
+                        author=user, domain=OuterRef("search_result__domain")
+                    )
+                )
+            ).filter(can_build=True, created_at__gte=user.last_viewed_link_request).order_by("-updated_at")
+            count = link_requests.count()
+        else:
+            count = 0
+        return Response({
+            "count": count
+        })
 
 
 class SetupPayout(GenericAPIView):
@@ -99,9 +137,11 @@ class StripeLogin(APIView):
 
     def post(self, request, **args):
         user: User = request.user
-        if not user.stripe_account_id:
+        if not user.stripe_account_id or not user.stripe_person_created:
+            user.create_stripe_account()
+            link = user.get_stripe_onboarding_link()
             return Response({
-                "detail": "You must setup payout before Login"
+                "login_url": link
             })
         if user.stripe_person_created:
             login_url = user.create_stripe_login_link()

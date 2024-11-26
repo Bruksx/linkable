@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import User, UserInterest
-from admin_users.models import Subscription, Support, SupportAttatchment
+from admin_users.models import Subscription, Support, SupportAttatchment, Resource
 from drf_extra_fields.fields import Base64ImageField, Base64FileField
 from backlinks.models import UserSearch, UserBacklink, UserWebsite
 from core.serializers import NameUIDSerializer
@@ -162,3 +162,9 @@ class CreateSupportSerializer(serializers.ModelSerializer):
     class Meta:
         model = Support
         fields = ["subject", "body", "attachments"]
+
+
+class ResourceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Resource
+        fields = ["uid", "name", "subtitle", "link", "image", "description"]

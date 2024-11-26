@@ -10,6 +10,7 @@ class SearchStatus(BaseEnum):
 class LinkFinderStatus(BaseEnum):
     READY = "ready"
     PENDING = "pending"
+    FAILED = "failed"
 
 
 class BacklinkStatus(BaseEnum):

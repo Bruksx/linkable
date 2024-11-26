@@ -75,6 +75,8 @@ class User(AbstractUser, BaseModel):
     has_contacted_sales = models.BooleanField(default=False)
     backlink_price = models.DecimalField(null=True, blank=True, decimal_places=2, max_digits=11)
 
+    last_viewed_link_request = models.DateTimeField(auto_now_add=True, null=True)
+
     def __str__(self) -> str:
         return self.email
     
