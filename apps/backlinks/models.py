@@ -106,7 +106,7 @@ class SearchResult(BaseModel):
     domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
 
     def __str__(self) -> str:
-        return f"{self.anchor_text}"
+        return f"{self.url}"
 
 
 class ResultSentence(BaseModel):
