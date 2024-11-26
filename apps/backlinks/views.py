@@ -299,6 +299,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
         type_ = valid_data.get("type")
+        print(type_)
         if type_ == backlink_enums.SearchType.INTERESTED.value:
             results = results.filter(is_interested=True)
         elif type_ == backlink_enums.SearchType.NOT_INTERESTED.value:
@@ -326,11 +327,14 @@ class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
 
 class SearchResultInterested(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
+    serializer_class = serializers.UpdateSearchResultsSerializer
 
-    def post(self, request, search_result_uid ,**args):
-        search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
-        search_result.is_interested = True
-        search_result.save()
+    def post(self, request,**args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data.get("search_result_uids")
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        print(search_results)
+        search_results.update(is_interested=True)
         return Response({
             "details": "Success"
         })
@@ -338,11 +342,14 @@ class SearchResultInterested(GenericAPIView, ValidateSerializerMixin):
 
 class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
+    serializer_class = serializers.UpdateSearchResultsSerializer
 
-    def post(self, request, search_result_uid ,**args):
-        search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
-        search_result.is_interested = False
-        search_result.save()
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data.get("search_result_uids")
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        print(search_results)
+        search_results.update(is_interested=False)
         return Response({
             "details": "Success"
         })
