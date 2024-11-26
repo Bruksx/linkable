@@ -17,6 +17,8 @@ urlpatterns = [
     path("ai-search/<ai_search_uid>/save", views.SaveSearch.as_view()),
     path("ai-search/<ai_search_uid>/hide", views.HideSearch.as_view()),
     path("ai-search/result/<search_result_uid>/add-to-cart", views.AddSearchResultToCart.as_view()),
+    path("ai-search/result/<search_result_uid>/interested", views.SearchResultInterested.as_view()),
+    path("ai-search/result/<search_result_uid>/not-interested", views.SearchResultNotInterested.as_view()),
     path("site", views.MySites.as_view()),
     path("site/<site_uid>/", views.MySiteDetails.as_view()),
     path("", views.BacklinkViews.as_view()),
