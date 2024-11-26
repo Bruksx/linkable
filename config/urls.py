@@ -44,4 +44,5 @@ urlpatterns = [
     path('authors/',include('authors.urls') ),
     path('admin/', include('admin_users.urls')),
     path('webhooks/', include('webhooks.urls')),
+    path('webhook/', include('webhooks.urls')),
 ]
