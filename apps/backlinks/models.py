@@ -53,6 +53,9 @@ class AISearch(BaseModel):
     results = models.JSONField(null=True)
     state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
 
+    def __str__(self) -> str:
+        return f"{self.page_url}"
+
 
 class Domain(BaseModel):
     address = models.CharField(max_length=128)
@@ -102,11 +105,17 @@ class SearchResult(BaseModel):
     status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
     domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
 
+    def __str__(self) -> str:
+        return f"{self.anchor_text}"
+
 
 class ResultSentence(BaseModel):
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
     complete_sentence = models.TextField()
     highlight_link = models.URLField(max_length=512)
+
+    def __str__(self) -> str:
+        return f"{self.complete_sentence}"
 
 
 class Backlink(BaseModel):
