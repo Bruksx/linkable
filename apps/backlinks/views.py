@@ -11,12 +11,12 @@ from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
 from django.shortcuts import get_object_or_404
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Exists, OuterRef
 import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain
 from . import enums as backlink_enums
-from accounts.models import CartItem
+from accounts.models import CartItem, User
 
 
 # Create your views here.
@@ -295,15 +295,57 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     serializer_class = serializers.AISearchFilterSerializer
 
     def get(self, request, ai_search_uid ,**args):
+        user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
-        ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
+        ai_search = get_object_or_404(AISearch, source__user=user, uid=ai_search_uid)
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+
         type_ = valid_data.get("type")
-        print(type_)
         if type_ == backlink_enums.SearchType.INTERESTED.value:
             results = results.filter(is_interested=True)
         elif type_ == backlink_enums.SearchType.NOT_INTERESTED.value:
             results = results.filter(is_interested=False)
+
+        existing_backlinks = request.GET.get("existing_backlinks")
+        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
+            results = results.annotate(
+                same_domain=Exists(Backlink.objects.filter(
+                    user=user, 
+                    search_result__domain=OuterRef("domain"))
+                )
+            ).filter(
+                same_domain=True
+            )
+        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
+            results = results.annotate(
+                same_page=Exists(Backlink.objects.filter(
+                    user=user,
+                    search_result__url=OuterRef("url"))
+                )
+            ).filter(
+                same_page=True
+            )
+
+        shopping_cart = valid_data.get("shopping_cart")
+        if shopping_cart == backlink_enums.CartTypes.IN_CART.value:
+            results = results.annotate(
+                in_cart=Exists(CartItem.objects.filter(
+                    user=user,
+                    backlink__search_result__pk=OuterRef("pk"),
+                ))
+            ).filter(
+                in_cart=True
+            )
+        if shopping_cart == backlink_enums.CartTypes.HIDE_IN_CART.value:
+            results = results.annotate(
+                in_cart=Exists(CartItem.objects.filter(
+                    user=user,
+                    backlink__search_result__pk=OuterRef("pk"),
+                ))
+            ).filter(
+                in_cart=False
+            )
+            
 
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
@@ -333,7 +375,6 @@ class SearchResultInterested(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         search_result_uids = valid_data.get("search_result_uids")
         search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
-        print(search_results)
         search_results.update(is_interested=True)
         return Response({
             "details": "Success"
@@ -348,7 +389,6 @@ class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         search_result_uids = valid_data.get("search_result_uids")
         search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
-        print(search_results)
         search_results.update(is_interested=False)
         return Response({
             "details": "Success"
