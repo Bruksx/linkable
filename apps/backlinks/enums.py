@@ -39,6 +39,12 @@ class CartTypes(BaseEnum):
     HIDE_IN_CART = "hide in cart"
 
 
+class ExistingBacklinkTypes(BaseEnum):
+    ALL_RESULTS = "all results"
+    BACKLINK_SAME_DOMAIN = "backlink same domain"
+    BACKLINK_SAME_PAGE = "backlink same page"
+
+
 class WebsiteState(BaseEnum):
     CONTACT_SALES = "Contact Sales"
     ACTIVATED = "Activated"
