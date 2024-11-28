@@ -4,7 +4,7 @@ from accounts.models import User
 from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState, AISearchState
 import stripe
 from config import settings
-
+from random import randint
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -104,6 +104,7 @@ class SearchResult(BaseModel):
     directions = models.TextField(null=True, blank=True)
     status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
     domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
+    site = models.ForeignKey(Site, null=True, on_delete=models.CASCADE)
 
     def __str__(self) -> str:
         return f"{self.url}"
@@ -112,7 +113,7 @@ class SearchResult(BaseModel):
 class ResultSentence(BaseModel):
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
     complete_sentence = models.TextField()
-    highlight_link = models.URLField(max_length=512)
+    highlight_link = models.URLField(max_length=1024)
 
     def __str__(self) -> str:
         return f"{self.complete_sentence}"
@@ -127,10 +128,13 @@ class Backlink(BaseModel):
     stripe_product_id = models.CharField(max_length=32, null=True)
     price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
     payment_link_id = models.CharField(null=True, unique=True)
-
+    order_id = models.CharField(unique=True, null=True)
 
     """def __str__(self) -> str:
         return str(self.search_result.anchor_text)"""
+    
+    
+
     
     def create_stripe_price(self, stripe_account=None):
         price = stripe.Price.create(

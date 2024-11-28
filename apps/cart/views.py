@@ -55,10 +55,11 @@ class OrderCart(APIView):
             item.save()
             backlink = Backlink(
                 user=request.user,
-                search_result=item.search_result
+                search_result=item.search_result,
+                order_id=Backlink.get_new_order_id()
             )
             backlink.save()
-            async_task(backlink.create_stripe_price)
+            #async_task(backlink.create_stripe_price)
             available_backlink = UserBacklink.objects.filter(user=request.user, is_used=False).first()
             available_backlink.is_used = True
             available_backlink.backlink = backlink

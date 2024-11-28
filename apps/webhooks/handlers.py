@@ -39,7 +39,8 @@ def handle_payment_for_backlink(event_data, metadata):
             amount=backlink.price,
             type=Transaction.TypeEnum.SENT.value,
             invoice_url=invoice_url,
-            backlink=backlink
+            backlink=backlink,
+            order_id=Transaction.get_new_order_id()
         )
         payer_transaction.save()
         receiver_transaction = Transaction(
@@ -47,7 +48,8 @@ def handle_payment_for_backlink(event_data, metadata):
             amount=backlink.price,
             type=Transaction.TypeEnum.RECEIVED.value,
             invoice_url=invoice_url,
-            backlink=backlink
+            backlink=backlink,
+            order_id=Transaction.get_new_order_id(),
         )
         receiver_transaction.save()
         return True

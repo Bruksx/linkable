@@ -193,16 +193,24 @@ class AddToCartSerializer(serializers.Serializer):
 class BacklinkSerializer(serializers.ModelSerializer):
     anchor_text = serializers.SerializerMethodField()
     directions = serializers.SerializerMethodField()
+    backlink_on = serializers.SerializerMethodField()
+    linking_to = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
-        fields = ["uid", "status", "anchor_text", "directions", "price"]
+        fields = ["uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to"]
 
     def get_anchor_text(self, obj: Backlink):
         return obj.search_result.anchor_text
     
     def get_directions(self, obj: Backlink):
         return obj.search_result.directions
+    
+    def get_backlink_on(self, obj: Backlink):
+        return obj.search_result.site.url
+    
+    def get_linking_to(self, obj: Backlink):
+        return obj.search_result.url
 
 
 class UpdateSearchResultsSerializer(serializers.Serializer):
