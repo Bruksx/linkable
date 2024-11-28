@@ -444,6 +444,9 @@ class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
                 file=attachment_data.get("file"),
             )
             support_attachment.save()
+        return Response({
+            "detail": "success"
+        })
 
 
 class ResourceList(generics.GenericAPIView):
