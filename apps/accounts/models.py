@@ -298,7 +298,7 @@ class Transaction(BaseModel):
     type = models.CharField(max_length=16, choices=TypeEnum.choices())
     invoice_url = models.URLField(null=True)
     amount = models.DecimalField(max_digits=11, decimal_places=2)
-
+    order_id = models.CharField(unique=True, null=True)
     backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.DO_NOTHING, null=True)
 
     def __str__(self) -> str:
