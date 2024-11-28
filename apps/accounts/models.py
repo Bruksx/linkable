@@ -277,7 +277,7 @@ class CartItem(BaseModel):
     search_result = models.ForeignKey("backlinks.SearchResult", on_delete=models.CASCADE, null=True)
 
     def __str__(self) -> str:
-        return self.user
+        return f"{self.user.email}"
 
 
 class Transaction(BaseModel):
@@ -302,4 +302,4 @@ class Transaction(BaseModel):
     backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.DO_NOTHING, null=True)
 
     def __str__(self) -> str:
-        return f"{self.user} {self.amount}"
+        return f"{self.user.email} {self.amount}"
