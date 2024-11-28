@@ -433,7 +433,7 @@ class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         support = Support(
-            user=request.user,
+            sender=request.user,
             subject=valid_data.get("subject"),
             body=valid_data.get("body")
         )
