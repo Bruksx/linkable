@@ -63,7 +63,7 @@ class Domain(BaseModel):
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
 
     def __str__(self) -> str:
-        return self.address
+        return f"{self.address}"
 
 
 class Site(BaseModel):
@@ -74,7 +74,7 @@ class Site(BaseModel):
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
 
     def __str__(self) -> str:
-        return str(self.url)
+        return f"{self.url}"
 
 
 class UserSearch(BaseModel):
