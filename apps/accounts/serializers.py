@@ -8,6 +8,7 @@ from core.serializers import NameUIDSerializer
 
 class EmailInputSerializer(serializers.Serializer):
     email = serializers.CharField()
+    first_name = serializers.CharField(required=False)
 
 
 class CreateAccountSerializer(serializers.ModelSerializer):
