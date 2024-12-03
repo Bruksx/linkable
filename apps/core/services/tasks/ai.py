@@ -13,11 +13,10 @@ ai_results_fetcher = AIResultsFetcher
 def scrape_urls(link_list_uid):
     link_list = LinkList.objects.filter(uid=link_list_uid).first()
     if link_list:
-        sites = Site.objects.filter(link_list=link_list, domain__is_scraped=False)
+        sites = Site.objects.filter(link_list=link_list)
         domains = [site.domain.address for site in sites]
         r = ai_crawler.crawl_sites(domains)
         if r.status_code == 200:
-            print(f"{r.text=}")
             json = r.json()
             for address in json.get("domains_already_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
