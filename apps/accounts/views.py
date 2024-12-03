@@ -56,7 +56,7 @@ class SendOTP(generics.GenericAPIView, ValidateSerializerMixin):
         raw_otp = VerificationCode(
             email=email
         ).save()
-        send_verification_code(raw_otp, email, valid_data["first_name"])
+        send_verification_code(raw_otp, email, valid_data.get("first_name"))
         return Response({
             "message":"Verification code has been sent! Check your email"
         })
