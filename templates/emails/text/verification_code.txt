@@ -1,0 +1,10 @@
+Your Link-able Verification Code
+Hi {{first_name}},
+
+Thank you for signing up with Link-able! To verify your account, please enter the following code:
+[CODE]
+This code will expire in 15 minutes.
+
+If you need help, please contact Link-able Support.
+If you didn’t request this, you can safely ignore this email.
+© 2024 Link-able. All rights reserved.
