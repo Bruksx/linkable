@@ -148,7 +148,7 @@ class AISearchSerializer(serializers.ModelSerializer):
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
-            "interests", "created_at"
+            "interests", "created_at", "state"
         ]
     
     def get_opportunities(self, obj):
@@ -186,6 +186,12 @@ class AISearchFilterSerializer(serializers.Serializer):
 
 
 class AddToCartSerializer(serializers.Serializer):
+    anchor_text = serializers.CharField(required=True)
+    directions = serializers.CharField(required=False)
+
+
+class AddManyToCartSerializer(serializers.Serializer):
+    search_result_uids = serializers.ListField(child=serializers.UUIDField(), required=True)
     anchor_text = serializers.CharField(required=True)
     directions = serializers.CharField(required=False)
 
