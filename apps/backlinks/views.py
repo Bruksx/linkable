@@ -243,6 +243,8 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         if filter_source_uid:
             source = get_object_or_404(LinkList, uid=filter_source_uid)
             ai_searches = ai_searches.filter(source=source)
+        if not filter:
+            ai_searches = ai_searches.exclude(state=backlink_enums.AISearchState.HIDDEN.value)
         if filter == "saved":
             ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.SAVED.value)
         if filter == "hidden":
@@ -362,6 +364,26 @@ class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
         search_result.directions = valid_data.get("directions")
         search_result.save()
         CartItem.objects.get_or_create(user=request.user, search_result=search_result)
+        return Response({
+            "details": "Added to cart"
+        })
+
+
+class AddSearchResultsToCart(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddManyToCartSerializer
+
+    @transaction.atomic
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data["search_result_uids"]
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        search_results.update(
+            anchor_text=valid_data.get("anchor_text"),
+            directions=valid_data.get("directions")
+        )
+        for i in search_results:
+            CartItem.objects.get_or_create(user=request.user, search_result=i)
         return Response({
             "details": "Added to cart"
         })
