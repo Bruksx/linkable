@@ -11,12 +11,12 @@ from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
 from django.shortcuts import get_object_or_404
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Exists, OuterRef
 import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain
 from . import enums as backlink_enums
-from accounts.models import CartItem
+from accounts.models import CartItem, User
 
 
 # Create your views here.
@@ -243,6 +243,8 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         if filter_source_uid:
             source = get_object_or_404(LinkList, uid=filter_source_uid)
             ai_searches = ai_searches.filter(source=source)
+        if not filter:
+            ai_searches = ai_searches.exclude(state=backlink_enums.AISearchState.HIDDEN.value)
         if filter == "saved":
             ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.SAVED.value)
         if filter == "hidden":
@@ -278,6 +280,18 @@ class HideSearch(APIView):
         })
 
 
+class BulkHideSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, format=None):
+        ai_search_uids = request.data.get("ai_search_uids", [])
+        ai_searchs = AISearch.objects.filter(uid__in=ai_search_uids, website__user=request.user)
+        ai_searchs.update(state=backlink_enums.AISearchState.HIDDEN.value)
+        return Response({
+            "detail": "success"
+        })
+
+
 class SaveSearch(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -289,24 +303,78 @@ class SaveSearch(APIView):
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
 
+class BulkSaveSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, format=None):
+        ai_search_uids = request.data.get("ai_search_uids", [])
+        ai_searchs = AISearch.objects.filter(uid__in=ai_search_uids, website__user=request.user)
+        ai_searchs.update(state=backlink_enums.AISearchState.SAVED.value)
+        return Response({
+            "detail": "success"
+        })
+
 
 class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AISearchFilterSerializer
 
     def get(self, request, ai_search_uid ,**args):
+        user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
-        ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
+        ai_search = get_object_or_404(AISearch, source__user=user, uid=ai_search_uid)
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
             results = results.filter(is_interested=True)
         elif type_ == backlink_enums.SearchType.NOT_INTERESTED.value:
             results = results.filter(is_interested=False)
 
+        existing_backlinks = request.GET.get("existing_backlinks")
+        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
+            results = results.annotate(
+                same_domain=Exists(Backlink.objects.filter(
+                    user=user, 
+                    search_result__domain=OuterRef("domain"))
+                )
+            ).filter(
+                same_domain=True
+            )
+        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
+            results = results.annotate(
+                same_page=Exists(Backlink.objects.filter(
+                    user=user,
+                    search_result__url=OuterRef("url"))
+                )
+            ).filter(
+                same_page=True
+            )
+
+        shopping_cart = valid_data.get("shopping_cart")
+        if shopping_cart == backlink_enums.CartTypes.IN_CART.value:
+            results = results.annotate(
+                in_cart=Exists(CartItem.objects.filter(
+                    user=user,
+                    backlink__search_result__pk=OuterRef("pk"),
+                ))
+            ).filter(
+                in_cart=True
+            )
+        if shopping_cart == backlink_enums.CartTypes.HIDE_IN_CART.value:
+            results = results.annotate(
+                in_cart=Exists(CartItem.objects.filter(
+                    user=user,
+                    backlink__search_result__pk=OuterRef("pk"),
+                ))
+            ).filter(
+                in_cart=False
+            )
+            
+
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
-
+    
 
 class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
@@ -324,6 +392,52 @@ class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class AddSearchResultsToCart(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddManyToCartSerializer
+
+    @transaction.atomic
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data["search_result_uids"]
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        search_results.update(
+            anchor_text=valid_data.get("anchor_text"),
+            directions=valid_data.get("directions")
+        )
+        for i in search_results:
+            CartItem.objects.get_or_create(user=request.user, search_result=i)
+        return Response({
+            "details": "Added to cart"
+        })
+
+
+class SearchResultInterested(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.UpdateSearchResultsSerializer
+
+    def post(self, request,**args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data.get("search_result_uids")
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        search_results.update(is_interested=True)
+        return Response({
+            "details": "Success"
+        })
+
+
+class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.UpdateSearchResultsSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data.get("search_result_uids")
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        search_results.update(is_interested=False)
+        return Response({
+            "details": "Success"
+        })
 
 
 class AISearchResultsStats(GenericAPIView):
@@ -369,11 +483,22 @@ class MySiteDetails(GenericAPIView):
         })
 
 
+class DeleteSites(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, **args):
+        site_uids = request.data.get("site_uids", [])
+        sites = Site.objects.filter(link_list__user=request.user, uid__in=site_uids)
+        sites.delete()
+        return Response({
+            "detail": "deleted"
+        })
+
+
 class BacklinkViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        print("here")
         backlinks = Backlink.objects.filter(user=request.user)
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")

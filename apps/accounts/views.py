@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from core.mixins import ValidateSerializerMixin
 from core.serializers import NameUIDSerializer
+from core.emails import send_verification_code, send_passoword_reset_email
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, get_list_or_404
 from django.db import transaction
@@ -55,12 +56,7 @@ class SendOTP(generics.GenericAPIView, ValidateSerializerMixin):
         raw_otp = VerificationCode(
             email=email
         ).save()
-        send_mail(
-            "OTP",
-            f"{raw_otp}",
-            "info@link-able.com",
-            [email,]
-        )
+        send_verification_code(raw_otp, email, valid_data.get("first_name", ""))
         return Response({
             "message":"Verification code has been sent! Check your email"
         })
@@ -187,15 +183,10 @@ class SendPasswordResetLink(generics.GenericAPIView, ValidateSerializerMixin):
             }, 400)
         token = user.get_password_reset_token()
         url = f"{settings.FRONTEND_BASEURL}reset-password?token={token}"
-        send_mail(
-            "OTP",
-            f"{url}",
-            "info@link-able.com",
-            [user.email,]
-        )
+        send_passoword_reset_email(user, url)
         return Response({
             "message":"Password reset link has been sent"
-        }, 400)
+        })
 
 
 class ResetPassword(generics.GenericAPIView, ValidateSerializerMixin):
@@ -433,7 +424,7 @@ class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         support = Support(
-            user=request.user,
+            sender=request.user,
             subject=valid_data.get("subject"),
             body=valid_data.get("body")
         )
@@ -444,6 +435,9 @@ class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
                 file=attachment_data.get("file"),
             )
             support_attachment.save()
+        return Response({
+            "detail": "success"
+        })
 
 
 class ResourceList(generics.GenericAPIView):

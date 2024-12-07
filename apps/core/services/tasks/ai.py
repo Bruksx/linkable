@@ -13,20 +13,19 @@ ai_results_fetcher = AIResultsFetcher
 def scrape_urls(link_list_uid):
     link_list = LinkList.objects.filter(uid=link_list_uid).first()
     if link_list:
-        sites = Site.objects.filter(link_list=link_list, domain__is_scraped=False)
+        sites = Site.objects.filter(link_list=link_list)
         domains = [site.domain.address for site in sites]
         r = ai_crawler.crawl_sites(domains)
         if r.status_code == 200:
-            print(f"{r.text=}")
             json = r.json()
             for address in json.get("domains_already_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
                 domain_instance.is_scraped = True
-                domain_instance.status = SearchStatus.BUILT
+                domain_instance.status = SearchStatus.BUILT.value
                 domain_instance.save()
             for address in json.get("domains_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
-                domain_instance.status = SearchStatus.BUILT
+                domain_instance.status = SearchStatus.BUILT.value
                 domain_instance.is_scraped = True
                 domain_instance.save()
         else:
@@ -51,10 +50,10 @@ def fetch_search_results(search_uid):
                     result = SearchResult(
                         ai_search= ai_search, 
                         url = result_dict.get("url"),
-                        domain = get_domain()
+                        site = Site.objects.filter(link_list__user=ai_search.website.user).first(),
                     )
                     domain_url = get_domain(result.url)
-                    domain, _ = Domain.objects.get_or_create(url=domain_url)
+                    domain, _ = Domain.objects.get_or_create(address=domain_url)
                     result.domain = domain
                     result.save()
                     for sentence_dict in result_dict.get("sentences"):

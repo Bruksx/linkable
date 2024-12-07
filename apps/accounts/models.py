@@ -277,7 +277,7 @@ class CartItem(BaseModel):
     search_result = models.ForeignKey("backlinks.SearchResult", on_delete=models.CASCADE, null=True)
 
     def __str__(self) -> str:
-        return self.user
+        return f"{self.user.email}"
 
 
 class Transaction(BaseModel):
@@ -298,8 +298,8 @@ class Transaction(BaseModel):
     type = models.CharField(max_length=16, choices=TypeEnum.choices())
     invoice_url = models.URLField(null=True)
     amount = models.DecimalField(max_digits=11, decimal_places=2)
-
+    order_id = models.CharField(unique=True, null=True)
     backlink = models.ForeignKey("backlinks.Backlink", on_delete=models.DO_NOTHING, null=True)
 
     def __str__(self) -> str:
-        return f"{self.user} {self.amount}"
+        return f"{self.user.email} {self.amount}"
