@@ -280,6 +280,18 @@ class HideSearch(APIView):
         })
 
 
+class BulkHideSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, format=None):
+        ai_search_uids = request.data.get("ai_search_uids", [])
+        ai_searchs = AISearch.objects.filter(uid__in=ai_search_uids, website__user=request.user)
+        ai_searchs.update(state=backlink_enums.AISearchState.HIDDEN.value)
+        return Response({
+            "detail": "success"
+        })
+
+
 class SaveSearch(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -289,6 +301,17 @@ class SaveSearch(APIView):
         ai_search.save()
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
+
+class BulkSaveSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, format=None):
+        ai_search_uids = request.data.get("ai_search_uids", [])
+        ai_searchs = AISearch.objects.filter(uid__in=ai_search_uids, website__user=request.user)
+        ai_searchs.update(state=backlink_enums.AISearchState.SAVED.value)
+        return Response({
+            "detail": "success"
         })
 
 
@@ -457,6 +480,18 @@ class MySiteDetails(GenericAPIView):
         site = get_object_or_404(Site, link_list__user=request.user, uid=site_uid)
         site.delete()
         return Response({
+        })
+
+
+class DeleteSites(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, **args):
+        site_uids = request.data.get("site_uids", [])
+        sites = Site.objects.filter(link_list__user=request.user, uid__in=site_uids)
+        sites.delete()
+        return Response({
+            "detail": "deleted"
         })
 
 
