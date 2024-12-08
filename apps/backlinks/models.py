@@ -25,7 +25,7 @@ class Website(BaseModel):
     is_removed = models.BooleanField(default=False)
     url = models.URLField(null=True)
     state = models.CharField(default=WebsiteState.CONTACT_SALES.value, choices=WebsiteState.choices())
-    icon = models.ImageField(null=True, upload_to="media/website-icon")
+    icon = models.ImageField(null=True, upload_to="media/website-icon", blank=True)
 
     def __str__(self) -> str:
         return self.name
