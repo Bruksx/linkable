@@ -148,7 +148,7 @@ class AISearchSerializer(serializers.ModelSerializer):
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
-            "interests", "created_at", "state"
+            "interests", "created_at", "state", "screenshot",
         ]
     
     def get_opportunities(self, obj):
