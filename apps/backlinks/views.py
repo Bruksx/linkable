@@ -56,7 +56,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             websites = websites.filter(
                 Q(name__icontains=search) |Q(industry__name__icontains=search) | Q(company_name__icontains=search) | Q(url__icontains=search)
             )
-
+        websites = websites.order_by("updated_at")
         page = self.paginate_queryset(websites)
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
@@ -145,9 +145,9 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         )
         link_list.save()
         for site in valid_data.get("sites", []):
-            url, _ = URL.objects.get_or_create(address=site["url"])
+            url, _ = Domain.objects.get_or_create(address=site["url"])
             site = Site(
-                url=url,
+                domain=url,
                 cost=site["cost"],
                 link_list=link_list
             )
@@ -325,7 +325,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
         ai_search = get_object_or_404(AISearch, source__user=user, uid=ai_search_uid)
-        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at").prefetch_related("cartitem_set")
 
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
@@ -341,7 +341,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                     search_result__domain=OuterRef("domain"))
                 )
             ).filter(
-                same_domain=True
+                same_domain=False
             )
         if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
             results = results.annotate(
@@ -350,7 +350,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                     search_result__url=OuterRef("url"))
                 )
             ).filter(
-                same_page=True
+                same_page=False
             )
 
         shopping_cart = valid_data.get("shopping_cart")
@@ -358,7 +358,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.annotate(
                 in_cart=Exists(CartItem.objects.filter(
                     user=user,
-                    backlink__search_result__pk=OuterRef("pk"),
+                    search_result__pk=OuterRef("pk"),
                 ))
             ).filter(
                 in_cart=True
@@ -367,13 +367,13 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.annotate(
                 in_cart=Exists(CartItem.objects.filter(
                     user=user,
-                    backlink__search_result__pk=OuterRef("pk"),
+                    search_result__pk=OuterRef("pk"),
                 ))
             ).filter(
                 in_cart=False
             )
             
-
+        results = results.prefetch_related("backlink_set")
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
     

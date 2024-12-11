@@ -28,6 +28,11 @@ def scrape_urls(link_list_uid):
                 domain_instance.status = SearchStatus.BUILT.value
                 domain_instance.is_scraped = True
                 domain_instance.save()
+            for address in json.get("domains_not_accessed"):
+                domain_instance = Domain.objects.filter(address=address).first()
+                domain_instance.is_scraped = False
+                domain_instance.status = SearchStatus.CANCELLED.value
+                domain_instance.save()
         else:
             link_list.status = LinkFinderStatus.FAILED.value
         return r.text
