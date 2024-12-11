@@ -55,7 +55,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             websites = websites.filter(
                 Q(name__icontains=search) |Q(industry__name__icontains=search) | Q(company_name__icontains=search) | Q(url__icontains=search)
             )
-
+        websites = websites.order_by("updated_at")
         page = self.paginate_queryset(websites)
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
@@ -144,9 +144,9 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         )
         link_list.save()
         for site in valid_data.get("sites", []):
-            url, _ = URL.objects.get_or_create(address=site["url"])
+            url, _ = Domain.objects.get_or_create(address=site["url"])
             site = Site(
-                url=url,
+                domain=url,
                 cost=site["cost"],
                 link_list=link_list
             )
@@ -339,7 +339,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                     search_result__domain=OuterRef("domain"))
                 )
             ).filter(
-                same_domain=True
+                same_domain=False
             )
         if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
             results = results.annotate(
@@ -348,7 +348,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                     search_result__url=OuterRef("url"))
                 )
             ).filter(
-                same_page=True
+                same_page=False
             )
 
         shopping_cart = valid_data.get("shopping_cart")

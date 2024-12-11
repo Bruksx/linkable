@@ -213,10 +213,10 @@ class BacklinkSerializer(serializers.ModelSerializer):
         return obj.search_result.directions
     
     def get_backlink_on(self, obj: Backlink):
-        return obj.search_result.site.url
+        return obj.search_result.url
     
     def get_linking_to(self, obj: Backlink):
-        return obj.search_result.url
+        return obj.search_result.ai_search.page_url
 
 
 class UpdateSearchResultsSerializer(serializers.Serializer):

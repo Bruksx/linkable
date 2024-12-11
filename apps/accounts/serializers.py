@@ -1,8 +1,8 @@
 from rest_framework import serializers
 from .models import User, UserInterest
 from admin_users.models import Subscription, Support, SupportAttatchment, Resource
-from drf_extra_fields.fields import Base64ImageField, Base64FileField
-from backlinks.models import UserSearch, UserBacklink, UserWebsite
+from drf_extra_fields.fields import Base64ImageField
+from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor
 from core.serializers import NameUIDSerializer
 
 
@@ -29,12 +29,13 @@ class AuthUserSerializer(serializers.ModelSerializer):
     available_backlinks = serializers.SerializerMethodField()
     is_onboarded = serializers.SerializerMethodField()
     available_websites = serializers.SerializerMethodField()
+    available_anchors = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "available_websites", "token", "is_onboarded", "has_contacted_sales", "backlink_price"
+            "available_backlinks", "available_websites", "available_anchors", "token", "is_onboarded", "has_contacted_sales", "backlink_price"
         ]
 
     def get_token(self, obj):
@@ -54,8 +55,12 @@ class AuthUserSerializer(serializers.ModelSerializer):
         if obj.plan:
             if obj.plan.infinite_websites:
                 return "unlimited"
+            return UserWebsite.objects.filter(user=obj).count()
         else:
             return UserWebsite.objects.filter(user=obj).count()
+    
+    def get_available_anchors(self, obj: User):
+        return UserAIAnchor.objects.filter(user=obj, is_used=False).count()
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -64,12 +69,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     available_searches = serializers.SerializerMethodField()
     available_backlinks = serializers.SerializerMethodField()
     available_websites = serializers.SerializerMethodField()
+    available_anchors = serializers.SerializerMethodField()
     is_onboarded = serializers.SerializerMethodField()
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "available_websites", "is_onboarded", "has_contacted_sales", "backlink_price"
+            "available_backlinks", "available_websites", "available_anchors", "is_onboarded", "has_contacted_sales", "backlink_price"
         ]
     
     def get_available_searches(self, obj: User):
@@ -86,8 +92,12 @@ class UserProfileSerializer(serializers.ModelSerializer):
         if obj.plan:
             if obj.plan.infinite_websites:
                 return "unlimited"
+            return UserWebsite.objects.filter(user=obj).count()
         else:
             return UserWebsite.objects.filter(user=obj).count()
+    
+    def get_available_anchors(self, obj: User):
+        return UserAIAnchor.objects.filter(user=obj, is_used=False).count()
     
 
 
@@ -127,7 +137,7 @@ class SubScriptionSerializer(serializers.ModelSerializer):
     websites_per_month = serializers.SerializerMethodField()
     class Meta:
         model = Subscription
-        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active", "websites_per_month"]
+        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active", "websites_per_month", "ai_anchor_per_month"]
     
     def get_is_active(self, obj):
         user = self.context.get("request").user
