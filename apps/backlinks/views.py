@@ -17,6 +17,7 @@ from django_q.tasks import async_task
 from core.utils.domain import get_domain
 from . import enums as backlink_enums
 from accounts.models import CartItem, User
+from core.utils.screenshot import save_screenshot
 
 
 # Create your views here.
@@ -221,6 +222,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         available_search.ai_search = ai_search
         available_search.save()
         async_task(fetch_search_results, search_uid=str(ai_search.uid))
+        async_task(save_screenshot, str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
