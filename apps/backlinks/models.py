@@ -121,7 +121,7 @@ class SearchResult(BaseModel):
 class ResultSentence(BaseModel):
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
     complete_sentence = models.TextField()
-    highlight_link = models.URLField(max_length=2048)
+    highlight_link = models.URLField(max_length=8192)
 
     def __str__(self) -> str:
         return f"{self.complete_sentence}"

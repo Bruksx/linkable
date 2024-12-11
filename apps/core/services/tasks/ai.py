@@ -18,7 +18,6 @@ def scrape_urls(link_list_uid):
         r = ai_crawler.crawl_sites(domains)
         if r.status_code == 200:
             json = r.json()
-            print(r.json())
             for address in json.get("domains_already_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
                 domain_instance.is_scraped = True

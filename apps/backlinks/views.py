@@ -325,7 +325,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
         ai_search = get_object_or_404(AISearch, source__user=user, uid=ai_search_uid)
-        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at").prefetch_related("cartitem_set")
 
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
@@ -358,7 +358,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.annotate(
                 in_cart=Exists(CartItem.objects.filter(
                     user=user,
-                    backlink__search_result__pk=OuterRef("pk"),
+                    search_result__pk=OuterRef("pk"),
                 ))
             ).filter(
                 in_cart=True
@@ -367,13 +367,13 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.annotate(
                 in_cart=Exists(CartItem.objects.filter(
                     user=user,
-                    backlink__search_result__pk=OuterRef("pk"),
+                    search_result__pk=OuterRef("pk"),
                 ))
             ).filter(
                 in_cart=False
             )
             
-
+        results = results.prefetch_related("backlink_set")
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
     
