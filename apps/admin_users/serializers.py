@@ -30,6 +30,8 @@ class SubScriptionSerializer(serializers.ModelSerializer):
             "uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "infinite_websites", 
             "websites_per_month", "ai_anchor_per_month",
         ]
+
+        extra_kwargs = {field: {"required": False} for field in fields}
     
     def validate(self, attrs):
         if attrs.get("infinite_websites") and attrs.get("websites_per_month"):
