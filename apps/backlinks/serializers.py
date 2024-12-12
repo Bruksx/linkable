@@ -108,11 +108,12 @@ class ResultSerializer(serializers.ModelSerializer):
     is_requirements_edited = serializers.SerializerMethodField()
     backlink_exists_on_domain = serializers.SerializerMethodField()
     backlink_exists_on_page = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "anchor_text", "directions", "is_added_to_cart", "is_requirements_edited", "backlink_exists_on_domain",
+            "uid", "url", "anchor_text", "directions", "price", "is_added_to_cart", "is_requirements_edited", "backlink_exists_on_domain",
             "backlink_exists_on_page", "sentences",
         ]
     
@@ -139,6 +140,10 @@ class ResultSerializer(serializers.ModelSerializer):
                     user=obj.ai_search.source.user,
                     search_result__url=obj.url,
                 ).exists()
+    
+    def get_price(self, obj: SearchResult):
+        if obj.site:
+            return obj.site.cost
 
 
 class AISearchSerializer(serializers.ModelSerializer):
