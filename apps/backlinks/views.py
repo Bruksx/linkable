@@ -337,7 +337,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     def get(self, request, ai_search_uid ,**args):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
-        ai_search = get_object_or_404(AISearch, source__user=user, uid=ai_search_uid)
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at").prefetch_related("cartitem_set")
 
         type_ = valid_data.get("type")
@@ -389,6 +389,16 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         results = results.prefetch_related("backlink_set")
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
+
+
+class RetrieveAIsearch(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, ai_search_uid, **args):
+        ai_search = AISearch.objects.filter(uid=ai_search_uid).first()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
     
 
 class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
