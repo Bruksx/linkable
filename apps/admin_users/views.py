@@ -150,7 +150,13 @@ class SubscriptionDetails(GenericAPIView, ValidateSerializerMixin):
     def put(self, request, subscription_uid, **args):
         valid_data = self.validate_serializer(request)
         subscription = get_object_or_404(Subscription, uid=subscription_uid)
-        subscription.update_product(new_amount=valid_data["price_per_month"])
+        if valid_data.get("price_per_month"):
+            if valid_data.get("price_per_month") != subscription.price_per_month:
+                subscription.update_product(new_amount=valid_data["price_per_month"])
+            else:
+                subscription.update_product()
+        else:
+            subscription.update_product()
         for attr in dict(**valid_data):
             setattr(subscription, attr, dict(**valid_data).get(attr))
         subscription.save()
