@@ -143,7 +143,7 @@ class ResultSerializer(serializers.ModelSerializer):
     
     def get_price(self, obj: SearchResult):
         if obj.site:
-            return obj.site.cost
+            return str(obj.site.cost)
 
 
 class AISearchSerializer(serializers.ModelSerializer):
