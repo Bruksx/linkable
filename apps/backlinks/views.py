@@ -210,6 +210,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             link_list_uid=str(link_list.uid),
             q_options={
                 "retry": 60 * 10,
+                "timeout": 60 * 5,
             }
         )
         return Response({
