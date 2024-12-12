@@ -205,7 +205,13 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
-        async_task(scrape_urls, link_list_uid=str(link_list.uid))
+        async_task(
+            scrape_urls, 
+            link_list_uid=str(link_list.uid),
+            q_options={
+                "retry": 60 * 10,
+            }
+        )
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })

@@ -10,12 +10,12 @@ class BaseClient():
     def get(self, endpoint, data) -> requests.Response:
         url = self.__base_url + endpoint
         data["apiKey"] = self.__api_key
-        return requests.get(url, data=data)
+        return requests.get(url, data=data, timeout=60 * 3)
     
     def post(self, endpoint, data) -> requests.Response:
         url = self.__base_url + endpoint
         data["apiKey"] = self.__api_key
-        return requests.post(url, data=data)
+        return requests.post(url, data=data, timeout=60 * 3)
 
 
 class CrawlClient(BaseClient):
