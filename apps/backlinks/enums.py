@@ -5,6 +5,7 @@ class SearchStatus(BaseEnum):
     IN_PROGRESS = "In Progress"
     BUILT = "Built"
     CANCELLED = "Cancelled"
+    READY = "Ready"
 
 
 class LinkFinderStatus(BaseEnum):

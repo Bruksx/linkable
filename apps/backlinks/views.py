@@ -56,13 +56,14 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             websites = websites.filter(
                 Q(name__icontains=search) |Q(industry__name__icontains=search) | Q(company_name__icontains=search) | Q(url__icontains=search)
             )
-        websites = websites.order_by("updated_at")
+        websites = websites.order_by("-updated_at")
         page = self.paginate_queryset(websites)
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
-        can_create_websites = UserWebsite.objects.filter(is_used=False, user=request.user).exists() or request.user.plan.infinite_websites
+        unused_website = UserWebsite.objects.filter(is_used=False, user=request.user).first()
+        can_create_websites = unused_website or request.user.plan.infinite_websites
         if not can_create_websites:
             return Response({
             "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
@@ -74,9 +75,21 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             industry=industry,
         )
         website.save()
-        UserWebsite.objects.create(user=request.user, website=website)
+        if unused_website:
+            unused_website.is_used = True
+            unused_website.website = website
+            unused_website.save()
+        else:
+            UserWebsite.objects.create(user=request.user, website=website, is_used=True)
         return Response({
             "website": serializers.WebsiteSerializer(website).data
+        })
+    
+    def delete(self, request, **args):
+        website_uids = request.data.get("website_uids", [])
+        Website.objects.filter(user=request.user, uid__in=website_uids).update(is_removed=True)
+        return Response({
+            "detail": "removed"
         })
     
     
