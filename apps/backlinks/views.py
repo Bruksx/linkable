@@ -17,6 +17,7 @@ from django_q.tasks import async_task
 from core.utils.domain import get_domain
 from . import enums as backlink_enums
 from accounts.models import CartItem, User
+from core.utils.screenshot import save_screenshot
 
 
 # Create your views here.
@@ -55,13 +56,14 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             websites = websites.filter(
                 Q(name__icontains=search) |Q(industry__name__icontains=search) | Q(company_name__icontains=search) | Q(url__icontains=search)
             )
-
+        websites = websites.order_by("-updated_at")
         page = self.paginate_queryset(websites)
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
-        can_create_websites = UserWebsite.objects.filter(is_used=False, user=request.user).exists() or request.user.plan.infinite_websites
+        unused_website = UserWebsite.objects.filter(is_used=False, user=request.user).first()
+        can_create_websites = unused_website or request.user.plan.infinite_websites
         if not can_create_websites:
             return Response({
             "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
@@ -73,9 +75,21 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             industry=industry,
         )
         website.save()
-        UserWebsite.objects.create(user=request.user, website=website)
+        if unused_website:
+            unused_website.is_used = True
+            unused_website.website = website
+            unused_website.save()
+        else:
+            UserWebsite.objects.create(user=request.user, website=website, is_used=True)
         return Response({
             "website": serializers.WebsiteSerializer(website).data
+        })
+    
+    def delete(self, request, **args):
+        website_uids = request.data.get("website_uids", [])
+        Website.objects.filter(user=request.user, uid__in=website_uids).update(is_removed=True)
+        return Response({
+            "detail": "removed"
         })
     
     
@@ -144,9 +158,9 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         )
         link_list.save()
         for site in valid_data.get("sites", []):
-            url, _ = URL.objects.get_or_create(address=site["url"])
+            url, _ = Domain.objects.get_or_create(address=site["url"])
             site = Site(
-                url=url,
+                domain=url,
                 cost=site["cost"],
                 link_list=link_list
             )
@@ -221,6 +235,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         available_search.ai_search = ai_search
         available_search.save()
         async_task(fetch_search_results, search_uid=str(ai_search.uid))
+        async_task(save_screenshot, str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
@@ -323,7 +338,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
         ai_search = get_object_or_404(AISearch, source__user=user, uid=ai_search_uid)
-        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
+        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at").prefetch_related("cartitem_set")
 
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
@@ -339,7 +354,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                     search_result__domain=OuterRef("domain"))
                 )
             ).filter(
-                same_domain=True
+                same_domain=False
             )
         if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
             results = results.annotate(
@@ -348,7 +363,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                     search_result__url=OuterRef("url"))
                 )
             ).filter(
-                same_page=True
+                same_page=False
             )
 
         shopping_cart = valid_data.get("shopping_cart")
@@ -356,7 +371,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.annotate(
                 in_cart=Exists(CartItem.objects.filter(
                     user=user,
-                    backlink__search_result__pk=OuterRef("pk"),
+                    search_result__pk=OuterRef("pk"),
                 ))
             ).filter(
                 in_cart=True
@@ -365,13 +380,13 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.annotate(
                 in_cart=Exists(CartItem.objects.filter(
                     user=user,
-                    backlink__search_result__pk=OuterRef("pk"),
+                    search_result__pk=OuterRef("pk"),
                 ))
             ).filter(
                 in_cart=False
             )
             
-
+        results = results.prefetch_related("backlink_set")
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
     

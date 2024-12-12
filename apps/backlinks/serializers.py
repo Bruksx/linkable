@@ -108,11 +108,12 @@ class ResultSerializer(serializers.ModelSerializer):
     is_requirements_edited = serializers.SerializerMethodField()
     backlink_exists_on_domain = serializers.SerializerMethodField()
     backlink_exists_on_page = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "anchor_text", "directions", "is_added_to_cart", "is_requirements_edited", "backlink_exists_on_domain",
+            "uid", "url", "anchor_text", "directions", "price", "is_added_to_cart", "is_requirements_edited", "backlink_exists_on_domain",
             "backlink_exists_on_page", "sentences",
         ]
     
@@ -121,22 +122,28 @@ class ResultSerializer(serializers.ModelSerializer):
         return SentenceSerializer(sentences, many=True).data
     
     def get_is_added_to_cart(self, obj: SearchResult):
-        obj.cartitem_set.filter(search_result__pk=obj.pk).exists()
+        return obj.cartitem_set.filter(search_result__pk=obj.pk).exists()
 
     def get_is_requirements_edited(self, obj: SearchResult):
         return bool(obj.anchor_text or obj.directions)
     
     def get_backlink_exists_on_domain(self, obj: SearchResult):
+        #return obj.backlink_set.filter(search_result__domain=obj.domain, user=obj.ai_search.source.user).exists()
         return Backlink.objects.filter(
                     user=obj.ai_search.source.user,
                     search_result__domain=obj.domain,
                 ).exists()
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
+        #return obj.backlink_set.filter(search_result__url=obj.url, user=obj.ai_search.source.user).exists()
         return Backlink.objects.filter(
                     user=obj.ai_search.source.user,
                     search_result__url=obj.url,
                 ).exists()
+    
+    def get_price(self, obj: SearchResult):
+        if obj.site:
+            return obj.site.cost
 
 
 class AISearchSerializer(serializers.ModelSerializer):
@@ -148,7 +155,7 @@ class AISearchSerializer(serializers.ModelSerializer):
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
-            "interests", "created_at", "state"
+            "interests", "created_at", "state", "screenshot",
         ]
     
     def get_opportunities(self, obj):
@@ -213,10 +220,10 @@ class BacklinkSerializer(serializers.ModelSerializer):
         return obj.search_result.directions
     
     def get_backlink_on(self, obj: Backlink):
-        return obj.search_result.site.url
+        return obj.search_result.url
     
     def get_linking_to(self, obj: Backlink):
-        return obj.search_result.url
+        return obj.search_result.ai_search.page_url
 
 
 class UpdateSearchResultsSerializer(serializers.Serializer):

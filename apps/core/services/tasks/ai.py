@@ -18,15 +18,34 @@ def scrape_urls(link_list_uid):
         r = ai_crawler.crawl_sites(domains)
         if r.status_code == 200:
             json = r.json()
+            if json.get("message") == "All domains were successfully scraped.":
+                for site in sites:
+                    site.domain.status = Domain.StatusEnum.READY.value
+                    site.domain.is_scraped = True
+                    site.domain.save()
+                    site.status = Site.StatusEnum.READY.value
+                    site.save()
+            if json.get("message") == "All requested domains were inaccessible and could not be scraped.":
+                for site in sites:
+                    site.domain.status = Domain.StatusEnum.FAILED.value
+                    site.domain.is_scraped = False
+                    site.domain.save()
+                    site.status = Site.StatusEnum.READY.value
+                    site.save()
             for address in json.get("domains_already_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
                 domain_instance.is_scraped = True
-                domain_instance.status = SearchStatus.BUILT.value
+                domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.save()
             for address in json.get("domains_scraped"):
                 domain_instance = Domain.objects.filter(address=address).first()
-                domain_instance.status = SearchStatus.BUILT.value
+                domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.is_scraped = True
+                domain_instance.save()
+            for address in json.get("domains_not_accessed"):
+                domain_instance = Domain.objects.filter(address=address).first()
+                domain_instance.is_scraped = False
+                domain_instance.status = Site.StatusEnum.FAILED.value
                 domain_instance.save()
         else:
             link_list.status = LinkFinderStatus.FAILED.value

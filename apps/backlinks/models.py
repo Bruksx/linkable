@@ -5,6 +5,7 @@ from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, Web
 import stripe
 from config import settings
 from random import randint
+from core.enums import BaseEnum
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -25,7 +26,7 @@ class Website(BaseModel):
     is_removed = models.BooleanField(default=False)
     url = models.URLField(null=True)
     state = models.CharField(default=WebsiteState.CONTACT_SALES.value, choices=WebsiteState.choices())
-    icon = models.ImageField(null=True, upload_to="media/website-icon")
+    icon = models.ImageField(null=True, upload_to="media/website-icon", blank=True)
 
     def __str__(self) -> str:
         return self.name
@@ -52,26 +53,35 @@ class AISearch(BaseModel):
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
     results = models.JSONField(null=True)
     state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
+    screenshot = models.ImageField(null=True, upload_to='media/screenshots')
 
     def __str__(self) -> str:
         return f"{self.page_url}"
 
 
 class Domain(BaseModel):
+    class StatusEnum(BaseEnum):
+        PENDING = "Pending"
+        READY = "Ready"
+        FAILED= "Failed"
     address = models.CharField(max_length=128)
     is_scraped = models.BooleanField(default=False)
-    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
+    status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
 
     def __str__(self) -> str:
         return f"{self.address}"
 
 
 class Site(BaseModel):
+    class StatusEnum(BaseEnum):
+        PENDING = "Pending"
+        READY = "Ready"
+        FAILED= "Failed"
     link_list = models.ForeignKey(LinkList, on_delete=models.CASCADE)
     domain = models.ForeignKey(Domain, on_delete=models.DO_NOTHING, null=True)
     url = models.URLField(null=True)
     cost = models.DecimalField(decimal_places=2, max_digits=11, null=True)
-    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
+    status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
 
     def __str__(self) -> str:
         return f"{self.url}"
@@ -95,6 +105,13 @@ class UserWebsite(BaseModel):
     website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
 
 
+class UserAIAnchor(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=False)
+    search_result = models.ForeignKey("SearchResult", on_delete=models.SET_NULL, null=True)
+
+
+
 class SearchResult(BaseModel):
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
@@ -113,7 +130,7 @@ class SearchResult(BaseModel):
 class ResultSentence(BaseModel):
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
     complete_sentence = models.TextField()
-    highlight_link = models.URLField(max_length=1024)
+    highlight_link = models.URLField(max_length=8192)
 
     def __str__(self) -> str:
         return f"{self.complete_sentence}"

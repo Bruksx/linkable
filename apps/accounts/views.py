@@ -16,7 +16,8 @@ from .enums import PlanStatus
 from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
-from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult
+from django.db.models import Avg
+from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink
 from backlinks.serializers import AISearchDashboardSerializer
 from admin_users.models import Support, SupportAttatchment
 
@@ -383,9 +384,9 @@ class Dashboard(generics.GenericAPIView):
     def get(self, request, format=None):
         user: User = request.user
         my_websites = Website.objects.filter(user=user).count()
-        my_backlinks = 0
+        my_backlinks = Backlink.objects.filter(user=request.user).count()
         backlink_opportunities = SearchResult.objects.count()
-        average_cost_per_link = 0
+        average_cost_per_link = Backlink.objects.aggregate(Avg("price"))["price__avg"]
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()
         has_ai_search = AISearch.objects.filter(website__user=user).exists()
@@ -396,7 +397,7 @@ class Dashboard(generics.GenericAPIView):
                 "my_websites": my_websites,
                 "my_backlinks": my_backlinks,
                 "backlink_opportunities": backlink_opportunities,
-                "average_cost_per_link": average_cost_per_link,
+                "average_cost_per_link": average_cost_per_link if average_cost_per_link else 0,
                 "has_website": has_website,
                 "has_linked_list": has_linked_list,
                 "has_ai_search": has_ai_search,

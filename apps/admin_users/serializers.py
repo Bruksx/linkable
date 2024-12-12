@@ -28,7 +28,7 @@ class SubScriptionSerializer(serializers.ModelSerializer):
         model = Subscription
         fields = [
             "uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "infinite_websites", 
-            "websites_per_month",
+            "websites_per_month", "ai_anchor_per_month",
         ]
     
     def validate(self, attrs):

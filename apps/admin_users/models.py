@@ -20,6 +20,7 @@ class Subscription(BaseModel):
     stripe_product_id = models.CharField(unique=True, null=True)
     infinite_websites = models.BooleanField(default=True)
     websites_per_month = models.IntegerField(null=True)
+    ai_anchor_per_month = models.IntegerField(null=True)
 
     def __str__(self) -> str:
         return self.plan
