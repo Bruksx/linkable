@@ -5,6 +5,7 @@ from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, Web
 import stripe
 from config import settings
 from random import randint
+from core.enums import BaseEnum
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -59,20 +60,28 @@ class AISearch(BaseModel):
 
 
 class Domain(BaseModel):
+    class StatusEnum(BaseEnum):
+        PENDING = "Pending"
+        READY = "Ready"
+        FAILED= "Failed"
     address = models.CharField(max_length=128)
     is_scraped = models.BooleanField(default=False)
-    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
+    status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
 
     def __str__(self) -> str:
         return f"{self.address}"
 
 
 class Site(BaseModel):
+    class StatusEnum(BaseEnum):
+        PENDING = "Pending"
+        READY = "Ready"
+        FAILED= "Failed"
     link_list = models.ForeignKey(LinkList, on_delete=models.CASCADE)
     domain = models.ForeignKey(Domain, on_delete=models.DO_NOTHING, null=True)
     url = models.URLField(null=True)
     cost = models.DecimalField(decimal_places=2, max_digits=11, null=True)
-    status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
+    status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
 
     def __str__(self) -> str:
         return f"{self.url}"
