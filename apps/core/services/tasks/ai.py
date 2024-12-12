@@ -20,7 +20,15 @@ def scrape_urls(link_list_uid):
             json = r.json()
             if json.get("message") == "All domains were successfully scraped.":
                 for site in sites:
+                    site.domain.status = Domain.StatusEnum.READY.value
                     site.domain.is_scraped = True
+                    site.domain.save()
+                    site.status = Site.StatusEnum.READY.value
+                    site.save()
+            if json.get("message") == "All requested domains were inaccessible and could not be scraped.":
+                for site in sites:
+                    site.domain.status = Domain.StatusEnum.FAILED.value
+                    site.domain.is_scraped = False
                     site.domain.save()
                     site.status = Site.StatusEnum.READY.value
                     site.save()
