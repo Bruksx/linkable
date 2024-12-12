@@ -511,7 +511,7 @@ class MySiteDetails(GenericAPIView):
 class DeleteSites(APIView):
     permission_classes = [IsAuthenticated]
 
-    def delete(self, request, **args):
+    def post(self, request, **args):
         site_uids = request.data.get("site_uids", [])
         sites = Site.objects.filter(link_list__user=request.user, uid__in=site_uids)
         sites.delete()
