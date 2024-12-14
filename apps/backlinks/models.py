@@ -111,6 +111,12 @@ class UserAIAnchor(BaseModel):
     search_result = models.ForeignKey("SearchResult", on_delete=models.SET_NULL, null=True)
 
 
+class UserSite(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=False)
+    site = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
+
+
 
 class SearchResult(BaseModel):
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)

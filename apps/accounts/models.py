@@ -15,6 +15,7 @@ import time
 from config import settings
 import stripe
 from core.enums import BaseEnum
+from admin_users.models import Subscription
 
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -183,7 +184,6 @@ class User(AbstractUser, BaseModel):
             return_url="https://example.com/return",
             type="account_onboarding",
         )
-        print(link)
         return link["url"]
     
     def create_stripe_login_link(self):
@@ -191,23 +191,43 @@ class User(AbstractUser, BaseModel):
         return link["url"]
     
     def add_subscription_items(self):
-        from backlinks.models import UserBacklink, UserSearch, UserWebsite
-        print(UserBacklink.objects.filter(user=self).count())
+        from backlinks.models import UserBacklink, UserSearch, UserWebsite, UserSite, UserAIAnchor
+        plan: Subscription = self.plan
+        UserSearch.objects.filter(user=self, is_used=False).delete()
+        UserBacklink.objects.filter(user=self, is_used=False).delete()
+        UserWebsite.objects.filter(user=self, is_used=False).delete()
+        UserSite.objects.filter(user=self, is_used=False).delete()
+        UserAIAnchor.objects.filter(user=self, is_used=False).delete()
+        ai_anchors = []
+        searches = []
+        websites = []
+        sites = []
+
         for _ in range(self.plan.searches_per_month):
             user_search = UserSearch(
                 user=self,
             )
             user_search.save()
-        for _ in range(self.plan.sites_on_linked_list):
-            user_search = UserBacklink(
-                user=self
-            )
-            user_search.save()
+            searches.append(user_search)
+        UserSearch.objects.bulk_create(searches)
+
         if self.plan.websites_per_month:
             for _ in range(self.plan.websites_per_month):
                 user_website = UserWebsite(user=self)
-                user_website.save()
-        print(UserBacklink.objects.filter(user=self).count())
+                websites.append(user_website)
+        UserWebsite.objects.bulk_create(websites)
+
+        for _ in range(plan.ai_anchor_per_month):
+            ai_anchor = UserAIAnchor(user=self)
+            ai_anchors.append(ai_anchor)
+        UserAIAnchor.objects.bulk_create(ai_anchors)
+
+        for _ in range(plan.sites_on_linked_list):
+            site = UserSite(user=self)
+            sites.append(ai_anchor)
+        UserSite.objects.bulk_create(ai_anchors)
+        return True
+
 
 
 

@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
-    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink,
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite
 )
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
@@ -195,6 +195,13 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
     def put(self, request, link_list_uid:uuid.UUID, **args):
         link_list = get_object_or_404(LinkList, uid=link_list_uid, user=request.user)
         valid_data = self.validate_serializer(request)
+        if valid_data.get("sites"):
+            site_count = len(valid_data.get("sites"))
+            site_slots = UserSite.objects.filter(user=request.user, is_used=False).count()
+        if site_slots < site_count:
+            return Response({
+            "detail": f"Unable to add sites, you have {site_slots} sites left",
+        })
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()

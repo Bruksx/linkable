@@ -1,6 +1,5 @@
 from django.db import models
 from core.models import BaseModel
-from accounts.models import User
 import stripe
 from config import settings
 from core.enums import BaseEnum
@@ -11,7 +10,7 @@ stripe.api_key = settings.STRIPE_SECRET_KEY
 
 # Create your models here.
 class Subscription(BaseModel):
-    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True)
     plan = models.CharField(max_length=64)
     price_per_month = models.DecimalField(max_digits=11, decimal_places=2)
     searches_per_month = models.IntegerField()
@@ -59,7 +58,7 @@ class Subscription(BaseModel):
 
 
 class Resource(BaseModel):
-    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True)
     name = models.CharField(max_length=64)
     subtitle = models.CharField(max_length=256, null=True)
     link = models.URLField()
@@ -76,7 +75,7 @@ class Support(BaseModel):
         PARTNERSHIPS = "Partnerships"
         REQUEST_A_FEATURE = "Request a feature"
         GENERAL_INQUIRY = "General Inquiry"
-    sender = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, choices=SupportSubject.choices())
+    sender = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, choices=SupportSubject.choices())
     subject = models.CharField(max_length=32)
     body = models.TextField()
 
