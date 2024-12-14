@@ -308,16 +308,16 @@ class SetPlan(generics.GenericAPIView):
             sub = user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
             if plan.price_per_month:
-                client_secrete = sub.latest_invoice.payment_intent.client_secret
+                client_secret = sub.latest_invoice.payment_intent.client_secret
             else:
-                client_secrete = ""
+                client_secret = ""
             user_plan = UserPlan(
                 user=user,
                 plan=plan
             )
             user_plan.save()
             return Response({
-                        "client_secret": client_secrete,
+                        "client_secret": client_secret,
                         "url":url,
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
@@ -335,13 +335,6 @@ class SetPlan(generics.GenericAPIView):
                         user=user
                     )
                     user_search.save()
-            increased_linked_list = plan.sites_on_linked_list - old_plan.sites_on_linked_list
-            if increased_linked_list > 0:
-                for _ in range(increased_linked_list):
-                    user_backlink = UserBacklink(
-                        user=user
-                    )
-                    user_backlink.save()
             if plan.websites_per_month and old_plan.websites_per_month:
                 increased_websites = plan.websites_per_month - old_plan.websites_per_month
                 for _ in range(increased_websites):
