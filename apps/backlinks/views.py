@@ -201,7 +201,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         if site_slots < site_count:
             return Response({
             "detail": f"Unable to add sites, you have {site_slots} sites left",
-        })
+        }, 400)
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
