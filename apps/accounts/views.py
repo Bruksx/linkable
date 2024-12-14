@@ -17,7 +17,7 @@ from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.db.models import Avg
-from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink
+from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink, UserSite
 from backlinks.serializers import AISearchDashboardSerializer
 from admin_users.models import Support, SupportAttatchment
 
@@ -297,10 +297,10 @@ class SetPlan(generics.GenericAPIView):
                 )
                 user_search.save()
             for _ in range(plan.sites_on_linked_list):
-                user_search = UserBacklink(
+                user_site = UserSite(
                     user=user
                 )
-                user_search.save()
+                user_site.save()
             if plan.websites_per_month:
                 for _ in range(plan.websites_per_month):
                     user_website = UserWebsite(user=user)
