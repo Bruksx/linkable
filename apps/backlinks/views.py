@@ -195,13 +195,17 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
     def put(self, request, link_list_uid:uuid.UUID, **args):
         link_list = get_object_or_404(LinkList, uid=link_list_uid, user=request.user)
         valid_data = self.validate_serializer(request)
+        site_urls = [i["url"] for i in valid_data.get("sites", [])]
         if valid_data.get("sites"):
-            site_count = len(valid_data.get("sites"))
+            old_sites = Site.objects.filter(url__in=site_urls, link_list=link_list)
+            print(f"{old_sites=}")
+            new_sites = len(valid_data["sites"]) - old_sites.count()
             site_slots = UserSite.objects.filter(user=request.user, is_used=False).count()
-        if site_slots < site_count:
-            return Response({
-            "detail": f"Unable to add sites, you have {site_slots} sites left",
-        }, 400)
+            print(f"{new_sites=} {site_slots=}")
+            if site_slots < new_sites:
+                return Response({
+                "detail": f"Unable to add sites, you have {site_slots} sites left",
+            }, 400)
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
