@@ -30,6 +30,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
     is_onboarded = serializers.SerializerMethodField()
     available_websites = serializers.SerializerMethodField()
     available_anchors = serializers.SerializerMethodField()
+    available_sites = serializers.SerializerMethodField()
 
     class Meta:
         model = User
