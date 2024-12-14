@@ -344,6 +344,13 @@ class SetPlan(generics.GenericAPIView):
                 for _ in range(plan.websites_per_month):
                     user_website = UserWebsite(user=user)
                     user_website.save()
+            increased_sites = plan.sites_on_linked_list - old_plan.sites_on_linked_list
+            if increased_sites:
+                for _ in range(increased_sites):
+                    user_site = UserSite(
+                        user=user
+                    )
+                    user_site.save()
             user_plan = UserPlan(
                 user=user,
                 plan=plan
