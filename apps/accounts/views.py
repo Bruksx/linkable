@@ -322,41 +322,13 @@ class SetPlan(generics.GenericAPIView):
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
         else:
-            print("here")
             invoice_immediately = False
             old_plan: Subscription = user.plan
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
             url = user.get_latest_subscription_invoice_url()
-            increased_search = plan.searches_per_month - old_plan.searches_per_month
-            if increased_search > 0:
-                for _ in range(increased_search):
-                    user_search = UserSearch(
-                        user=user
-                    )
-                    user_search.save()
-            if plan.websites_per_month and old_plan.websites_per_month:
-                increased_websites = plan.websites_per_month - old_plan.websites_per_month
-                for _ in range(increased_websites):
-                    user_website = UserWebsite(user=user)
-                    user_website.save()
-            elif plan.websites_per_month:
-                for _ in range(plan.websites_per_month):
-                    user_website = UserWebsite(user=user)
-                    user_website.save()
-            increased_sites = plan.sites_on_linked_list - old_plan.sites_on_linked_list
-            if increased_sites:
-                for _ in range(increased_sites):
-                    user_site = UserSite(
-                        user=user
-                    )
-                    user_site.save()
-            user_plan = UserPlan(
-                user=user,
-                plan=plan
-            )
-            user_plan.save()
+            user.add_subscription_items()
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
             user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)

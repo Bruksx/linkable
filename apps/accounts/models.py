@@ -190,18 +190,24 @@ class User(AbstractUser, BaseModel):
         link = stripe.Account.create_login_link(self.stripe_account_id)
         return link["url"]
     
-    def add_subscription_items(self):
-        from backlinks.models import UserBacklink, UserSearch, UserWebsite, UserSite, UserAIAnchor
-        plan: Subscription = self.plan
+    def clear_unused_sub_items(self):
+        from backlinks.models import UserSearch, UserWebsite, UserSite, UserAIAnchor
+
         UserSearch.objects.filter(user=self, is_used=False).delete()
-        UserBacklink.objects.filter(user=self, is_used=False).delete()
         UserWebsite.objects.filter(user=self, is_used=False).delete()
         UserSite.objects.filter(user=self, is_used=False).delete()
         UserAIAnchor.objects.filter(user=self, is_used=False).delete()
+    
+    def add_subscription_items(self):
+        from backlinks.models import UserSearch, UserWebsite, UserSite, UserAIAnchor
+
+        plan: Subscription = self.plan
         ai_anchors = []
         searches = []
         websites = []
         sites = []
+
+        self.clear_unused_sub_items()
 
         for _ in range(self.plan.searches_per_month):
             user_search = UserSearch(
@@ -224,7 +230,7 @@ class User(AbstractUser, BaseModel):
 
         for _ in range(plan.sites_on_linked_list):
             site = UserSite(user=self)
-            sites.append(ai_anchor)
+            sites.append(site)
         UserSite.objects.bulk_create(ai_anchors)
         return True
 
