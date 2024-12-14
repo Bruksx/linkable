@@ -213,7 +213,6 @@ class User(AbstractUser, BaseModel):
             user_search = UserSearch(
                 user=self,
             )
-            user_search.save()
             searches.append(user_search)
         UserSearch.objects.bulk_create(searches)
 
@@ -222,16 +221,16 @@ class User(AbstractUser, BaseModel):
                 user_website = UserWebsite(user=self)
                 websites.append(user_website)
         UserWebsite.objects.bulk_create(websites)
-
-        for _ in range(plan.ai_anchor_per_month):
-            ai_anchor = UserAIAnchor(user=self)
-            ai_anchors.append(ai_anchor)
-        UserAIAnchor.objects.bulk_create(ai_anchors)
+        if plan.ai_anchor_per_month:
+            for _ in range(plan.ai_anchor_per_month):
+                ai_anchor = UserAIAnchor(user=self)
+                ai_anchors.append(ai_anchor)
+            UserAIAnchor.objects.bulk_create(ai_anchors)
 
         for _ in range(plan.sites_on_linked_list):
             site = UserSite(user=self)
             sites.append(site)
-        UserSite.objects.bulk_create(ai_anchors)
+        UserSite.objects.bulk_create(sites)
         return True
 
 
