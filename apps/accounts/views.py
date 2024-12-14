@@ -322,6 +322,7 @@ class SetPlan(generics.GenericAPIView):
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
         else:
+            print("here")
             invoice_immediately = False
             old_plan: Subscription = user.plan
             user.plan = plan
