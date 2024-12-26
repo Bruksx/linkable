@@ -1,7 +1,11 @@
 from rest_framework.views import APIView
 from core.services.stripe import stripe
+from core.mixins import ValidateSerializerMixin
 from rest_framework.response import Response
+from rest_framework.generics import GenericAPIView
 from . import handlers
+from backlinks.models import Site, Domain
+from . import serializers
 
 
 class StripeWebhook(APIView):
@@ -43,3 +47,23 @@ class StripeConnectWebhook(APIView):
         except ValueError as e:
             print(e)
         return Response({})
+
+
+class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = []
+    serializer_class = serializers.ReceiveScrapedWebsiteSerializer
+
+    def post(self, request, format=None):
+        valid_data = self.validate_serializer(request)
+        sites = valid_data["sites"]
+        for site in sites:
+            Domain.objects.filter(address=site["domain"]).update(
+                is_scraped=True,
+                status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value
+            )
+            Site.objects.filter(domain__address=site["domain"]).update(
+                status=Site.StatusEnum.READY.value if site["scraped"] else Domain.StatusEnum.FAILED.value
+            )
+        return Response({
+            
+        })

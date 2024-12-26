@@ -31,7 +31,7 @@
             This code will expire in 15 minutes.
           </mj-text>
           <mj-text font-size="14px" color="#666666" padding="10px 0 0 0">
-            If you need help, please contact <a href="https://link-able.com" style="color: #28a745; text-decoration: none;">Link-able Support</a>.
+            If you need help, please contact <a href="mailto:info@link-able.com" style="color: #28a745; text-decoration: none;">Link-able Support</a>.
           </mj-text>
           <mj-text font-size="14px" color="#666666" padding="10px 0 0 0">
             If you didn’t request this, you can safely ignore this email.

@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
-    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink,
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite
 )
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
@@ -195,6 +195,17 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
     def put(self, request, link_list_uid:uuid.UUID, **args):
         link_list = get_object_or_404(LinkList, uid=link_list_uid, user=request.user)
         valid_data = self.validate_serializer(request)
+        site_urls = [i["url"] for i in valid_data.get("sites", [])]
+        if valid_data.get("sites"):
+            old_sites = Site.objects.filter(url__in=site_urls, link_list=link_list)
+            print(f"{old_sites=}")
+            new_sites = len(valid_data["sites"]) - old_sites.count()
+            site_slots = UserSite.objects.filter(user=request.user, is_used=False).count()
+            print(f"{new_sites=} {site_slots=}")
+            if site_slots < new_sites:
+                return Response({
+                "detail": f"Unable to add sites, you have {site_slots} sites left",
+            }, 400)
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
@@ -205,7 +216,14 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
-        async_task(scrape_urls, link_list_uid=str(link_list.uid))
+        async_task(
+            scrape_urls, 
+            link_list_uid=str(link_list.uid),
+            q_options={
+                "retry": 60 * 10,
+                "timeout": 60 * 5,
+            }
+        )
         return Response({
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
@@ -337,7 +355,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     def get(self, request, ai_search_uid ,**args):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
-        ai_search = get_object_or_404(AISearch, source__user=user, uid=ai_search_uid)
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at").prefetch_related("cartitem_set")
 
         type_ = valid_data.get("type")
@@ -389,6 +407,16 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         results = results.prefetch_related("backlink_set")
         page = self.paginate_queryset(results)
         return  self.get_paginated_response(serializers.ResultSerializer(page, many=True).data)
+
+
+class RetrieveAIsearch(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, ai_search_uid, **args):
+        ai_search = AISearch.objects.filter(uid=ai_search_uid).first()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
     
 
 class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
@@ -501,7 +529,7 @@ class MySiteDetails(GenericAPIView):
 class DeleteSites(APIView):
     permission_classes = [IsAuthenticated]
 
-    def delete(self, request, **args):
+    def post(self, request, **args):
         site_uids = request.data.get("site_uids", [])
         sites = Site.objects.filter(link_list__user=request.user, uid__in=site_uids)
         sites.delete()

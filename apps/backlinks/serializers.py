@@ -48,7 +48,7 @@ class LinkListMiniSerializer(serializers.ModelSerializer):
 
 class SiteSerializer(serializers.ModelSerializer):
     url = serializers.URLField(required=True)
-    cost = serializers.DecimalField(required=True, max_digits=11, decimal_places=2)
+    cost = serializers.DecimalField(required=False, max_digits=11, decimal_places=2)
     class Meta:
         model = Site
         fields = ["uid", "url", "cost"]
@@ -143,7 +143,7 @@ class ResultSerializer(serializers.ModelSerializer):
     
     def get_price(self, obj: SearchResult):
         if obj.site:
-            return obj.site.cost
+            return str(obj.site.cost)
 
 
 class AISearchSerializer(serializers.ModelSerializer):
@@ -151,11 +151,13 @@ class AISearchSerializer(serializers.ModelSerializer):
     website = NameUIDSerializer()
     opportunities = serializers.SerializerMethodField()
     interests = serializers.SerializerMethodField()
+    interested = serializers.SerializerMethodField()
+    not_interested = serializers.SerializerMethodField()
     class Meta:
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
-            "interests", "created_at", "state", "screenshot",
+            "interests", "interested", "not_interested", "created_at", "state", "screenshot",
         ]
     
     def get_opportunities(self, obj):
@@ -163,6 +165,12 @@ class AISearchSerializer(serializers.ModelSerializer):
     
     def get_interests(self, obj):
         return SearchResult.objects.filter(ai_search=obj, is_interested=True).count()
+    
+    def get_interested(self, obj):
+        return SearchResult.objects.filter(ai_search=obj, is_interested=True).count()
+    
+    def get_not_interested(self, obj):
+        return SearchResult.objects.filter(ai_search=obj, is_interested=False).count()
     
 
 class AISearchResultsSerializer(AISearchSerializer):

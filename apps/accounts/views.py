@@ -17,7 +17,7 @@ from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.db.models import Avg
-from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink
+from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink, UserSite
 from backlinks.serializers import AISearchDashboardSerializer
 from admin_users.models import Support, SupportAttatchment
 
@@ -297,10 +297,10 @@ class SetPlan(generics.GenericAPIView):
                 )
                 user_search.save()
             for _ in range(plan.sites_on_linked_list):
-                user_search = UserBacklink(
+                user_site = UserSite(
                     user=user
                 )
-                user_search.save()
+                user_site.save()
             if plan.websites_per_month:
                 for _ in range(plan.websites_per_month):
                     user_website = UserWebsite(user=user)
@@ -308,16 +308,16 @@ class SetPlan(generics.GenericAPIView):
             sub = user.create_stripe_subscription()
             url = user.get_latest_subscription_invoice_url()
             if plan.price_per_month:
-                client_secrete = sub.latest_invoice.payment_intent.client_secret
+                client_secret = sub.latest_invoice.payment_intent.client_secret
             else:
-                client_secrete = ""
+                client_secret = ""
             user_plan = UserPlan(
                 user=user,
                 plan=plan
             )
             user_plan.save()
             return Response({
-                        "client_secret": client_secrete,
+                        "client_secret": client_secret,
                         "url":url,
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
@@ -328,34 +328,7 @@ class SetPlan(generics.GenericAPIView):
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
             url = user.get_latest_subscription_invoice_url()
-            increased_search = plan.searches_per_month - old_plan.searches_per_month
-            if increased_search > 0:
-                for _ in range(increased_search):
-                    user_search = UserSearch(
-                        user=user
-                    )
-                    user_search.save()
-            increased_linked_list = plan.sites_on_linked_list - old_plan.sites_on_linked_list
-            if increased_linked_list > 0:
-                for _ in range(increased_linked_list):
-                    user_backlink = UserBacklink(
-                        user=user
-                    )
-                    user_backlink.save()
-            if plan.websites_per_month and old_plan.websites_per_month:
-                increased_websites = plan.websites_per_month - old_plan.websites_per_month
-                for _ in range(increased_websites):
-                    user_website = UserWebsite(user=user)
-                    user_website.save()
-            elif plan.websites_per_month:
-                for _ in range(plan.websites_per_month):
-                    user_website = UserWebsite(user=user)
-                    user_website.save()
-            user_plan = UserPlan(
-                user=user,
-                plan=plan
-            )
-            user_plan.save()
+            user.add_subscription_items()
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
             user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
