@@ -8,7 +8,8 @@ from core.services.stripe import stripe
 
 def handle_charge_succeeded(event_data):
     user = User.objects.filter(stripe_customer_id=event_data["customer"]).first()
-    user.add_subscription_items()
+    if user:
+        user.add_subscription_items()
 
 
 def handle_subscription_charge_failed(event_data):
