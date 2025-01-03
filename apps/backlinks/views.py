@@ -63,6 +63,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         unused_website = UserWebsite.objects.filter(is_used=False, user=request.user).first()
+        print(unused_website)
         can_create_websites = unused_website or request.user.plan.infinite_websites
         if not can_create_websites:
             return Response({
@@ -76,6 +77,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         )
         website.save()
         if unused_website:
+            print("here")
             unused_website.is_used = True
             unused_website.website = website
             unused_website.save()
