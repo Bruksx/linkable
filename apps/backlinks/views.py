@@ -18,6 +18,7 @@ from core.utils.domain import get_domain
 from . import enums as backlink_enums
 from accounts.models import CartItem, User
 from core.utils.screenshot import save_screenshot
+from core.pagination import MediumPagination
 
 
 # Create your views here.
@@ -63,7 +64,6 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         unused_website = UserWebsite.objects.filter(is_used=False, user=request.user).first()
-        print(unused_website)
         can_create_websites = unused_website or request.user.plan.infinite_websites
         if not can_create_websites:
             return Response({
@@ -77,7 +77,6 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         )
         website.save()
         if unused_website:
-            print("here")
             unused_website.is_used = True
             unused_website.website = website
             unused_website.save()
@@ -200,10 +199,8 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         site_urls = [i["url"] for i in valid_data.get("sites", [])]
         if valid_data.get("sites"):
             old_sites = Site.objects.filter(url__in=site_urls, link_list=link_list)
-            print(f"{old_sites=}")
             new_sites = len(valid_data["sites"]) - old_sites.count()
             site_slots = UserSite.objects.filter(user=request.user, is_used=False).count()
-            print(f"{new_sites=} {site_slots=}")
             if site_slots < new_sites:
                 return Response({
                 "detail": f"Unable to add sites, you have {site_slots} sites left",
@@ -503,6 +500,7 @@ class AISearchResultsStats(GenericAPIView):
 
 class MySites(GenericAPIView):
     permission_classes = [IsAuthenticated]
+    pagination_class = MediumPagination
 
     def get(self, request, **args):
         sites = Site.objects.filter(link_list__user=request.user).order_by("-created_at").select_related("link_list")
