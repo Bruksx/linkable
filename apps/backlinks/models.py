@@ -110,17 +110,29 @@ class UserWebsite(BaseModel):
     is_used = models.BooleanField(default=False)
     website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
 
+    def __str__(self):
+        return f"{self.user.email} {self.is_used}"
+
 
 class UserAIAnchor(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
     search_result = models.ForeignKey("SearchResult", on_delete=models.SET_NULL, null=True)
 
+    def __str__(self):
+        return f"{self.user.email} {self.is_used}"
+
 
 class UserSite(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
     site = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
+
+    class Meta:
+        ordering = ["user", "is_used"]
+
+    def __str__(self):
+        return f"{self.user.email} {self.is_used}"
 
 
 
