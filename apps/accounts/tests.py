@@ -330,7 +330,7 @@ class AccountViewsTests(TestCase):
 
         # Assertions
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data["message"], "Incorrect Otp")
+        self.assertEqual(response.data["message"], "Incorrect code. Please check and try again.")
 
     def test_update_user_profile_success(self):
         """Test updating the user profile successfully"""
