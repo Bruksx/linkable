@@ -143,7 +143,7 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
                     "user": account_serializers.AuthUserSerializer(user).data
                 })
         return Response({
-            "message":"Incorrect Otp"
+            "message":"Incorrect code. Please check and try again."
         }, 400)
     
     def patch(self, request, **args):
