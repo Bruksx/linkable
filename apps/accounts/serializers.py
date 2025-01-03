@@ -73,6 +73,11 @@ class AuthUserSerializer(serializers.ModelSerializer):
     
     def get_available_sites(self, obj: User):
         return UserSite.objects.filter(user=obj, is_used=False).count()
+    
+    def get_last_subscription_timestamp(self, obj: User):
+        last_plan = UserPlan.objects.filter(user=obj).last()
+        if last_plan:
+            return last_plan.created_at.isoformat()
 
 
 class UserProfileSerializer(AuthUserSerializer):
