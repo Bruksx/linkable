@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, UserInterest
+from .models import User, UserInterest, UserPlan
 from admin_users.models import Subscription, Support, SupportAttatchment, Resource
 from drf_extra_fields.fields import Base64ImageField
 from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite
@@ -19,24 +19,32 @@ class CreateAccountSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "otp", "email", "password"]
+
+
+class UserPlanSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Subscription
+        fields = ["uid", "price_per_month", "searches_per_month", "sites_on_linked_list"]
     
 
 class AuthUserSerializer(serializers.ModelSerializer):
     role = NameUIDSerializer()
     token = serializers.SerializerMethodField()
-    plan = serializers.CharField()
+    plan = UserPlanSerializer()
     available_searches = serializers.SerializerMethodField()
     available_backlinks = serializers.SerializerMethodField()
     is_onboarded = serializers.SerializerMethodField()
     available_websites = serializers.SerializerMethodField()
     available_anchors = serializers.SerializerMethodField()
     available_sites = serializers.SerializerMethodField()
+    last_subscription_timestamp = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "type", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "available_websites", "available_sites", "available_anchors", "token", "is_onboarded", "has_contacted_sales", "backlink_price"
+            "available_backlinks", "available_websites", "available_sites", "available_anchors", "token", "is_onboarded", "has_contacted_sales", "backlink_price",
+            "latest_subscription_timestamp"
         ]
 
     def get_token(self, obj):
@@ -67,20 +75,21 @@ class AuthUserSerializer(serializers.ModelSerializer):
         return UserSite.objects.filter(user=obj, is_used=False).count()
 
 
-class UserProfileSerializer(serializers.ModelSerializer):
+class UserProfileSerializer(AuthUserSerializer):
     role = NameUIDSerializer()
-    plan = serializers.CharField()
     available_searches = serializers.SerializerMethodField()
     available_backlinks = serializers.SerializerMethodField()
     available_websites = serializers.SerializerMethodField()
     available_anchors = serializers.SerializerMethodField()
     available_sites = serializers.SerializerMethodField()
     is_onboarded = serializers.SerializerMethodField()
+    
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "type", "plan", "stripe_customer_id", "profile_picture", "available_searches",
-            "available_backlinks", "available_websites", "available_anchors", "available_sites", "is_onboarded", "has_contacted_sales", "backlink_price"
+            "available_backlinks", "available_websites", "available_anchors", "available_sites", "is_onboarded", "has_contacted_sales", "backlink_price",
+            "last_subscription_timestamp",
         ]
     
     def get_available_searches(self, obj: User):
@@ -97,9 +106,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
         if obj.plan:
             if obj.plan.infinite_websites:
                 return "unlimited"
-            return UserWebsite.objects.filter(user=obj).count()
+            return UserWebsite.objects.filter(user=obj, is_used=False).count()
         else:
-            return UserWebsite.objects.filter(user=obj).count()
+            return UserWebsite.objects.filter(user=obj, is_used=False).count()
     
     def get_available_anchors(self, obj: User):
         return UserAIAnchor.objects.filter(user=obj, is_used=False).count()
@@ -107,7 +116,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def get_available_sites(self, obj: User):
         return UserSite.objects.filter(user=obj, is_used=False).count()
     
-
+    def get_last_subscription_timestamp(self, obj: User):
+        last_plan = UserPlan.objects.filter(user=obj).last()
+        if last_plan:
+            return last_plan.created_at.isoformat()
 
 
 class ResetPasswordSerializer(serializers.Serializer):
@@ -121,16 +133,15 @@ class LoginSerializer(serializers.Serializer):
 
 
 class UpdateAccountSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(required=False, allow_null=True)
-    new_password = serializers.CharField(required=False, allow_null=True)
     profile_picture = Base64ImageField(required=False)
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "profile_picture", "password", "new_password"]
-        """extra_kwargs = {
-            "password":{"allow_null": True},
-            "new_password":{"allow_null": True}
-        }"""
+        fields = ["first_name", "last_name", "profile_picture"]
+
+
+class UpdatePasswordSerializer(serializers.Serializer):
+    password = serializers.CharField()
+    new_password = serializers.CharField()
 
 
 class UserDetailSerializer(serializers.ModelSerializer):

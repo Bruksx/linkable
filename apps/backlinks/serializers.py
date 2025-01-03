@@ -146,9 +146,15 @@ class ResultSerializer(serializers.ModelSerializer):
             return str(obj.site.cost)
 
 
+class WebsiteMiniSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Website
+        fields = ["uid", "name", "company_name"]
+
+
 class AISearchSerializer(serializers.ModelSerializer):
     source = NameUIDSerializer()
-    website = NameUIDSerializer()
+    website = WebsiteMiniSerializer()
     opportunities = serializers.SerializerMethodField()
     interests = serializers.SerializerMethodField()
     interested = serializers.SerializerMethodField()
