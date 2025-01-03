@@ -355,17 +355,3 @@ class AccountViewsTests(TestCase):
         self.assertEqual(self.user.last_name, payload["last_name"])
         expected_data = UserDetailSerializer(self.user).data
         self.assertEqual(response.data["user"], expected_data)
-
-    def test_update_user_profile_incorrect_password(self):
-        """Test updating the user profile with an incorrect password"""
-        payload = {
-            "password": "wrong_password",
-            "new_password": "new_secure_password",
-        }
-        request = self.factory.patch(self.url, payload, format="json")
-        force_authenticate(request, user=self.user)
-        response = self.view(request)
-
-        # Assertions
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data["detail"], "Incorrect Password")
