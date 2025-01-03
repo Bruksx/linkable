@@ -64,9 +64,9 @@ class AuthUserSerializer(serializers.ModelSerializer):
         if obj.plan:
             if obj.plan.infinite_websites:
                 return "unlimited"
-            return UserWebsite.objects.filter(user=obj).count()
+            return UserWebsite.objects.filter(user=obj, is_used=False).count()
         else:
-            return UserWebsite.objects.filter(user=obj).count()
+            return UserWebsite.objects.filter(user=obj, is_used=False).count()
     
     def get_available_anchors(self, obj: User):
         return UserAIAnchor.objects.filter(user=obj, is_used=False).count()
