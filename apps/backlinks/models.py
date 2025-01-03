@@ -98,6 +98,12 @@ class UserBacklink(BaseModel):
     is_used = models.BooleanField(default=False)
     backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True)
 
+    class Meta:
+        ordering = ["user", "is_used"]
+
+    def __str__(self):
+        return f"{self.user.email} {self.is_used}"
+
 
 class UserWebsite(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
