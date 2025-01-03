@@ -44,7 +44,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
         fields = [
             "first_name", "last_name", "email", "role", "plan", "type", "stripe_customer_id", "profile_picture", "available_searches",
             "available_backlinks", "available_websites", "available_sites", "available_anchors", "token", "is_onboarded", "has_contacted_sales", "backlink_price",
-            "latest_subscription_timestamp"
+            "last_subscription_timestamp",
         ]
 
     def get_token(self, obj):
