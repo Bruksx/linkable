@@ -367,7 +367,7 @@ class Dashboard(generics.GenericAPIView):
         user: User = request.user
         my_websites = Website.objects.filter(user=user).count()
         my_backlinks = Backlink.objects.filter(user=request.user).count()
-        backlink_opportunities = SearchResult.objects.count()
+        backlink_opportunities = SearchResult.objects.filter(ai_search__website__user=user).count()
         average_cost_per_link = Backlink.objects.aggregate(Avg("price"))["price__avg"]
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()
