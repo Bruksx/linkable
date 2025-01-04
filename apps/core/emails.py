@@ -4,7 +4,7 @@ from django.template.loader import render_to_string
 
 def send_verification_code(otp, receiver_email, first_name):
     context = {
-        "otp": otp,
+        "code": otp,
         "first_name": first_name,
     }
     plain_text = render_to_string("emails/text/verification_code.txt", context)

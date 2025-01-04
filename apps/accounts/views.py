@@ -143,21 +143,12 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
                     "user": account_serializers.AuthUserSerializer(user).data
                 })
         return Response({
-            "message":"Incorrect Otp"
+            "message":"Incorrect code. Please check and try again."
         }, 400)
     
     def patch(self, request, **args):
         valid_data = self.validate_serializer(request)
         user: User = request.user
-        password = valid_data.pop("password")
-        new_password = valid_data.pop("new_password")
-        if password:
-            if not user.check_password(password):
-                return Response({
-                    "detail": "Incorrect Password"
-                }, 400)
-            if new_password:
-                user.set_password(new_password)
         for attr in dict(**valid_data):
             setattr(user, attr, dict(**valid_data).get(attr))
         user.save()
@@ -169,6 +160,24 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         return Response({
             "user": account_serializers.UserProfileSerializer(user).data
+        })
+
+
+class UpdatePasswordView(generics.GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = account_serializers.UpdatePasswordSerializer
+
+    def post(self, request, **args):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        if not user.check_password(valid_data["password"]):
+            return Response({
+                "detail": "Incorrect Password"
+            }, 400)
+        user.set_password(valid_data["new_password"])
+        user.save()
+        return Response({
+            "detail": "password updated"
         })
 
 
@@ -358,7 +367,7 @@ class Dashboard(generics.GenericAPIView):
         user: User = request.user
         my_websites = Website.objects.filter(user=user).count()
         my_backlinks = Backlink.objects.filter(user=request.user).count()
-        backlink_opportunities = SearchResult.objects.count()
+        backlink_opportunities = SearchResult.objects.filter(ai_search__website__user=user).count()
         average_cost_per_link = Backlink.objects.aggregate(Avg("price"))["price__avg"]
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()

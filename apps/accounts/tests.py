@@ -330,15 +330,13 @@ class AccountViewsTests(TestCase):
 
         # Assertions
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data["message"], "Incorrect Otp")
+        self.assertEqual(response.data["message"], "Incorrect code. Please check and try again.")
 
     def test_update_user_profile_success(self):
         """Test updating the user profile successfully"""
         image_data = base64.b64encode(b"fake-image-content").decode("utf-8")
         profile_picture_base64 = f"data:image/png;base64,{image_data}"
         payload = {
-            "password": "password123",
-            "new_password": "new_secure_password",
             "first_name": "Updated",
             "last_name": "User",
             #"profile_picture": profile_picture_base64,
@@ -350,22 +348,7 @@ class AccountViewsTests(TestCase):
         # Assertions
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password("new_secure_password"))
         self.assertEqual(self.user.first_name, payload["first_name"])
         self.assertEqual(self.user.last_name, payload["last_name"])
         expected_data = UserDetailSerializer(self.user).data
         self.assertEqual(response.data["user"], expected_data)
-
-    def test_update_user_profile_incorrect_password(self):
-        """Test updating the user profile with an incorrect password"""
-        payload = {
-            "password": "wrong_password",
-            "new_password": "new_secure_password",
-        }
-        request = self.factory.patch(self.url, payload, format="json")
-        force_authenticate(request, user=self.user)
-        response = self.view(request)
-
-        # Assertions
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data["detail"], "Incorrect Password")

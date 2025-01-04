@@ -119,7 +119,7 @@ class User(AbstractUser, BaseModel):
 
         response = stripe.PaymentMethod.create(
             type="card",
-            card= {"token": "tok_visa_chargeDeclined"},
+            card= {"token": "tok_visa"},
             billing_details={"name": f"{self.first_name} {self.last_name}"},
         )
         return response

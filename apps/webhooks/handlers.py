@@ -1,4 +1,4 @@
-from accounts.models import User, Transaction
+from accounts.models import User, Transaction, UserPlan
 from accounts.enums import PlanStatus
 from backlinks.models import Backlink
 from backlinks.enums import BacklinkStatus
@@ -9,6 +9,11 @@ from core.services.stripe import stripe
 def handle_charge_succeeded(event_data):
     user = User.objects.filter(stripe_customer_id=event_data["customer"]).first()
     if user:
+        user_plan = UserPlan(
+                user=user,
+                plan=user.plan,
+        )
+        user_plan.save()
         user.add_subscription_items()
 
 

@@ -18,8 +18,8 @@ class Subscription(BaseModel):
     stripe_price_id = models.CharField(unique=True, null=True)
     stripe_product_id = models.CharField(unique=True, null=True)
     infinite_websites = models.BooleanField(default=True)
-    websites_per_month = models.IntegerField(null=True)
-    ai_anchor_per_month = models.IntegerField(null=True)
+    websites_per_month = models.IntegerField(null=True, blank=True)
+    ai_anchor_per_month = models.IntegerField(null=True, blank=True)
 
     def __str__(self) -> str:
         return self.plan
@@ -71,12 +71,13 @@ class Resource(BaseModel):
 
 class Support(BaseModel):
     class SupportSubject(BaseEnum):
-        SUPPPORT = "Support"
+        SUPPPORT = "Support - I have technical issues or need assistance with my account"
         PARTNERSHIPS = "Partnerships"
-        REQUEST_A_FEATURE = "Request a feature"
+        REQUEST_A_FEATURE = "Request a Feature"
         GENERAL_INQUIRY = "General Inquiry"
+        SALES_AND_BILLING = "Sales & Billing - I want to upgrade or have a question about my payments"
     sender = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, choices=SupportSubject.choices())
-    subject = models.CharField(max_length=32)
+    subject = models.CharField(max_length=128)
     body = models.TextField()
 
     def __str__(self) -> str:

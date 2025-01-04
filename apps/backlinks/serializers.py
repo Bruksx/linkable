@@ -49,17 +49,19 @@ class LinkListMiniSerializer(serializers.ModelSerializer):
 class SiteSerializer(serializers.ModelSerializer):
     url = serializers.URLField(required=True)
     cost = serializers.DecimalField(required=False, max_digits=11, decimal_places=2)
+    domain = serializers.CharField()
     class Meta:
         model = Site
-        fields = ["uid", "url", "cost"]
+        fields = ["uid", "url", "cost", "domain"]
 
 
 class SiteDetailSerializer(SiteSerializer):
     link_list = LinkListMiniSerializer()
     status = serializers.SerializerMethodField()
+    domain = serializers.CharField()
     class Meta:
         model = Site
-        fields = ["uid", "url", "cost", "status", "link_list"]
+        fields = ["uid", "url", "cost", "status", "link_list", "domain"]
 
     def get_status(self, obj):
         return obj.domain.status
@@ -146,9 +148,15 @@ class ResultSerializer(serializers.ModelSerializer):
             return str(obj.site.cost)
 
 
+class WebsiteMiniSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Website
+        fields = ["uid", "name", "company_name"]
+
+
 class AISearchSerializer(serializers.ModelSerializer):
     source = NameUIDSerializer()
-    website = NameUIDSerializer()
+    website = WebsiteMiniSerializer()
     opportunities = serializers.SerializerMethodField()
     interests = serializers.SerializerMethodField()
     interested = serializers.SerializerMethodField()
