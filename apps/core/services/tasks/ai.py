@@ -32,17 +32,17 @@ def scrape_urls(link_list_uid):
                     site.domain.save()
                     site.status = Site.StatusEnum.READY.value
                     site.save()
-            for address in json.get("domains_already_scraped"):
+            for address in json.get("domains_already_scraped", []):
                 domain_instance = Domain.objects.filter(address=address).first()
                 domain_instance.is_scraped = True
                 domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.save()
-            for address in json.get("domains_scraped"):
+            for address in json.get("domains_scraped", []):
                 domain_instance = Domain.objects.filter(address=address).first()
                 domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.is_scraped = True
                 domain_instance.save()
-            for address in json.get("domains_not_accessed"):
+            for address in json.get("domains_not_accessed", []):
                 domain_instance = Domain.objects.filter(address=address).first()
                 domain_instance.is_scraped = False
                 domain_instance.status = Site.StatusEnum.FAILED.value
