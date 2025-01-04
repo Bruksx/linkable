@@ -52,7 +52,7 @@ class SiteSerializer(serializers.ModelSerializer):
     domain = serializers.CharField()
     class Meta:
         model = Site
-        fields = ["uid", "url", "cost"]
+        fields = ["uid", "url", "cost", "domain"]
 
 
 class SiteDetailSerializer(SiteSerializer):
