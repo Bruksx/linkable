@@ -58,9 +58,10 @@ class SiteSerializer(serializers.ModelSerializer):
 class SiteDetailSerializer(SiteSerializer):
     link_list = LinkListMiniSerializer()
     status = serializers.SerializerMethodField()
+    domain = serializers.CharField()
     class Meta:
         model = Site
-        fields = ["uid", "url", "cost", "status", "link_list"]
+        fields = ["uid", "url", "cost", "status", "link_list", "domain"]
 
     def get_status(self, obj):
         return obj.domain.status
