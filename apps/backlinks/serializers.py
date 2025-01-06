@@ -49,7 +49,7 @@ class LinkListMiniSerializer(serializers.ModelSerializer):
 class SiteSerializer(serializers.ModelSerializer):
     url = serializers.URLField(required=True)
     cost = serializers.DecimalField(required=False, max_digits=11, decimal_places=2)
-    domain = serializers.CharField()
+    domain = serializers.CharField(required=False)
     class Meta:
         model = Site
         fields = ["uid", "url", "cost", "domain"]
