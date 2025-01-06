@@ -8,7 +8,7 @@ from core.emails import send_verification_code, send_passoword_reset_email
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, get_list_or_404
 from django.db import transaction
-from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery
+from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery, Transaction
 from config import settings
 from admin_users.models import Subscription, Resource
 from .forms import LoginForm
@@ -432,3 +432,12 @@ class ResourceList(generics.GenericAPIView):
         return Response({
             "resources": account_serializers.ResourceSerializer(resources, many=True).data
         })
+
+
+class TransactionList(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, **args):
+        transactions = Transaction.objects.filter(user=request.user)
+        page = self.paginate_queryset(transactions)
+        return self.get_paginated_response(account_serializers.TransactionSerializer(page, many=True).data)

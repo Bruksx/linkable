@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, UserInterest, UserPlan
+from .models import User, UserInterest, UserPlan, Transaction
 from admin_users.models import Subscription, Support, SupportAttatchment, Resource
 from drf_extra_fields.fields import Base64ImageField
 from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite
@@ -203,3 +203,9 @@ class ResourceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Resource
         fields = ["uid", "name", "subtitle", "link", "image", "description"]
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Transaction
+        fields  = ["uid", "order_id", "status", "type", "invoice_url", "payment_method", "amount"]
