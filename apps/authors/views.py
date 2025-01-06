@@ -75,6 +75,10 @@ class LinksICanBuildDetailView(GenericAPIView, ValidateSerializerMixin):
         link_i_can_build = get_object_or_404(LinkICanBuild, uid=link_uid, author=request.user)
         link_i_can_build.delete()
         return Response({})
+    
+    """def patch(self, request, link_uid, **args):
+       link_i_can_build = get_object_or_404(LinkICanBuild, uid=link_uid, author=request.user) 
+       link_i_can_build."""
 
 
 class LinkRequests(GenericAPIView):

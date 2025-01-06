@@ -23,4 +23,5 @@ urlpatterns = [
     path("support", views.CreateSupport.as_view()),
     path("resource", views.ResourceList.as_view()),
     path("update-password", views.UpdatePasswordView.as_view()),
+    path("transactions", views.TransactionList.as_view())
 ]
