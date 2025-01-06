@@ -18,7 +18,6 @@ class StripeWebhook(APIView):
             type = event.type
             description = event.data.object.get("description")
             metadata = event.data.object.get("metadata")
-            print(type)
             if type == "charge.succeeded" and description == "Subscription update":
                 handlers.handle_charge_succeeded(event.data.object)
             if type == "invoice.sent" and description == "Subscription update":
@@ -39,6 +38,7 @@ class StripeConnectWebhook(APIView):
         try:
             event = stripe.Event.construct_from(request.data, stripe.api_key)
             type = event.type
+            print(type)
             if type == "account.updated":
                 handlers.handle_account_update(event)
             if type == 'person.created':
