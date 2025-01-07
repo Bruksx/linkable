@@ -7,12 +7,12 @@ class BaseClient():
         self.__base_url = base_url
         self.__api_key = api_key
     
-    def get(self, endpoint, data) -> requests.Response:
+    def get(self, endpoint, data) -> requests.models.Response:
         url = self.__base_url + endpoint
         data["apiKey"] = self.__api_key
         return requests.get(url, data=data, timeout=60 * 3)
     
-    def post(self, endpoint, data) -> requests.Response:
+    def post(self, endpoint, data) -> requests.models.Response:
         url = self.__base_url + endpoint
         data["apiKey"] = self.__api_key
         return requests.post(url, data=data, timeout=60 * 3)
