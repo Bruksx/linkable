@@ -46,6 +46,7 @@ class LinkList(BaseModel):
     
 
 class AISearch(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     website = models.ForeignKey(Website, on_delete=models.DO_NOTHING)
     page_url = models.URLField()
     primary_keyword = models.CharField(max_length=32)

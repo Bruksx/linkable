@@ -248,6 +248,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
         source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
         ai_search = AISearch(
+            user=request.user,
             website=website,
             source=source,
             **valid_data,
