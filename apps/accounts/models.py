@@ -65,7 +65,7 @@ class User(AbstractUser, BaseModel):
     plan_set_at = models.DateTimeField(null=True, blank=True)
 
     username = models.CharField(max_length=64, null=True, unique=True, blank=True)
-    profile_picture = models.ImageField(null=True, upload_to="profile-picture/", blank=True)
+    profile_picture = models.ImageField(null=True, upload_to="media/profile-picture/", blank=True)
     is_suspended = models.BooleanField(default=False, blank=True)
     stripe_customer_id = models.CharField(unique=True, null=True, blank=True)
     stripe_subscription_id = models.CharField(unique=True, null=True, blank=True)
@@ -116,7 +116,6 @@ class User(AbstractUser, BaseModel):
             return {}
     
     def create_stripe_payment_method(self):
-
         response = stripe.PaymentMethod.create(
             type="card",
             card= {"token": "tok_visa"},

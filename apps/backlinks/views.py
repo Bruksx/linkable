@@ -116,10 +116,16 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
             "website": serializers.WebsiteSerializer(website).data
         })
     
+    @transaction.atomic
     def delete(self, request, website_uid, *args):
         website = get_object_or_404(Website, uid=website_uid, user=request.user)
         website.is_removed = True
         website.save()
+        website_slot = UserWebsite.objects.filter(website=website).first()
+        if website_slot:
+            website_slot.is_used = False
+            website_slot.website = None
+            website_slot.save()
         return Response({
             "website": serializers.WebsiteSerializer(website).data
         })
@@ -129,6 +135,26 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
             return serializers.WebsiteSerializer
         return super().get_serializer(*args, **kwargs)
 
+
+class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.PauseWebsiteSerializer
+
+    @transaction.atomic
+    def post(self, request, website_uid, **args):
+        valid_data = self.validate_serializer(request)
+        website = get_object_or_404(Website, uid=website_uid, user=request.user)
+        website.is_removed = valid_data["is_removed"]
+        website.save()
+        if website.is_removed:
+            website_slot = UserWebsite.objects.filter(website=website).first()
+            if website_slot:
+                website_slot.is_used = False
+                website_slot.website = None
+                website_slot.save()
+        return Response({
+            "details": "success"
+        })
 
 class ContactSales(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]

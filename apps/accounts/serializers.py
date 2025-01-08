@@ -221,7 +221,7 @@ class SupportAttachmentSerializer(serializers.ModelSerializer):
 
 
 class CreateSupportSerializer(serializers.ModelSerializer):
-    attachments = SupportAttachmentSerializer(many=True)
+    attachments = SupportAttachmentSerializer(many=True, required=False)
     class Meta:
         model = Support
         fields = ["subject", "body", "attachments"]
@@ -236,4 +236,4 @@ class ResourceSerializer(serializers.ModelSerializer):
 class TransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Transaction
-        fields  = ["uid", "order_id", "status", "type", "invoice_url", "payment_method", "amount"]
+        fields  = ["uid", "order_id", "status", "type", "invoice_url", "payment_method", "amount", "created_at"]

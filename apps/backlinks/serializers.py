@@ -50,7 +50,7 @@ class SiteSerializer(serializers.ModelSerializer):
     url = serializers.URLField(required=True)
     cost = serializers.DecimalField(required=False, max_digits=11, decimal_places=2, allow_null=True)
     domain = serializers.CharField(required=False)
-    
+
     class Meta:
         model = Site
         fields = ["uid", "url", "cost", "domain"]
@@ -248,3 +248,7 @@ class UpdateSearchResultsSerializer(serializers.Serializer):
         child = serializers.UUIDField(),
         required=True
     )
+
+
+class PauseWebsiteSerializer(serializers.Serializer):
+    is_removed = serializers.BooleanField()

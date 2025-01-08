@@ -1,0 +1,41 @@
+<mjml>
+  <mj-head>
+    <mj-title>New Support Email</mj-title>
+    <mj-preview>Link-able</mj-preview>
+    <mj-attributes>
+      <mj-text font-family="Arial, sans-serif" />
+    </mj-attributes>
+  </mj-head>
+  <mj-body>
+    <mj-section background-color="#f8f9fa" padding="20px">
+      <mj-section background-color="#ffffff" padding="20px 0">
+      <mj-column>
+        <mj-text font-size="24px" font-weight="bold" color="#333333" >
+          {{support.subject}}
+        </mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="5px" background-color="#ffffff">
+      <mj-column>
+        <mj-text font-size="14px" color="#666666" padding="10px 0">
+          {{support.body}}
+        </mj-text>
+        
+				<mj-text font-size="16px" color="#333333" padding="10px 0" align="right">
+          {{support.sender.first_name}} {{support.sender.last_name}}
+        </mj-text>
+
+      </mj-column>
+    </mj-section>
+
+    <mj-section background-color="#f8f9fa" padding="20px">
+      <mj-column>
+        <mj-text font-size="12px" color="#999999" align="center">
+          &copy; 2024 Link-able. All rights reserved.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    </mj-section>
+  </mj-body>
+</mjml>

@@ -20,6 +20,7 @@ from django.db.models import Avg
 from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink, UserSite
 from backlinks.serializers import AISearchDashboardSerializer
 from admin_users.models import Support, SupportAttatchment
+from core.emails import send_support_email
 
 
 def login_view(request):
@@ -418,6 +419,7 @@ class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
                 file=attachment_data.get("file"),
             )
             support_attachment.save()
+        send_support_email(support)
         return Response({
             "detail": "success"
         })
