@@ -46,6 +46,7 @@ class LinkRequestSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     date_accepted = serializers.SerializerMethodField()
     date_canceled = serializers.SerializerMethodField()
+    date_built = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
@@ -94,3 +95,10 @@ class LinkRequestSerializer(serializers.ModelSerializer):
         if working_link_request:
             if working_link_request.type == WorkingLinkRequest.TypeEnum.REJECTED.value:
                 return working_link_request.updated_at.isoformat()
+    
+    def get_date_built(self, obj: Backlink):
+        user = self.context["request"].user
+        working_link_request = WorkingLinkRequest.objects.filter(backlink=obj, author=user).first()
+        if working_link_request:
+            if working_link_request.type == WorkingLinkRequest.TypeEnum.BUILT.value:
+                return working_link_request.date_built.isoformat()
