@@ -45,7 +45,7 @@ class LinkRequestSerializer(serializers.ModelSerializer):
     type = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
     date_accepted = serializers.SerializerMethodField()
-    date_canceled = serializers.SerializerMethodField()
+    date_rejected = serializers.SerializerMethodField()
     date_built = serializers.SerializerMethodField()
 
     class Meta:
