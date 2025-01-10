@@ -70,6 +70,11 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
         }, 403)
         industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
+        existing_website = Website.objects.filter(user=request.user, url=valid_data["url"]).exists()
+        if existing_website:
+            return Response({
+            "details": "Not Allowed! You have previously added this website"
+        }, 403)
         website = Website(
             user=request.user,
             **valid_data,

@@ -215,10 +215,11 @@ class AcceptLinkRequest(APIView):
             author=request.user,
             backlink=backlink,
         ).first()
-        if working_link_request.type == WorkingLinkRequest.TypeEnum.BUILT.value:
-            return Response({
-                    "detail": "Backlink has been built by you"
-                }, 403)
+        if working_link_request:
+            if working_link_request.type == WorkingLinkRequest.TypeEnum.BUILT.value:
+                return Response({
+                        "detail": "Backlink has been built by you"
+                    }, 403)
         backlink.accepted_by = request.user
         backlink.status = BacklinkStatus.IN_PROGRESS
         backlink.price = link_i_can_build.price
@@ -292,6 +293,10 @@ class MarkLinkRequestAsBuilt(APIView):
                 return Response({
                     "detail": "not allowed"
                 }, 403)
+        working_link_request = WorkingLinkRequest.objects.filter(author=request.user, backlink=backlink).first()
+        working_link_request.type = WorkingLinkRequest.TypeEnum.BUILT.value
+        working_link_request.date_built = timezone.now()
+        working_link_request.save()
         backlink.status = BacklinkStatus.BUILT.value
         backlink.save()
         return Response({
