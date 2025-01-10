@@ -52,7 +52,7 @@ class LinkRequestSerializer(serializers.ModelSerializer):
         model = Backlink
         fields = [
             "uid", "backlink_on", "linking_to", "status", "price", "anchor_text", "directions", "created_at", "type",
-            "order_id", "date_built", "date_accepted", "date_canceled"
+            "order_id", "date_built", "date_accepted", "date_rejected"
         ]
     
     def get_backlink_on(self, obj:Backlink):
