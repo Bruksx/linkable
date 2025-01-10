@@ -90,25 +90,29 @@ class LinkRequests(GenericAPIView):
         link_requests = Backlink.objects.annotate(
             can_build=Exists(
                 LinkICanBuild.objects.filter(
-                    author=user, domain=OuterRef("search_result__domain")
+                    author=user, 
+                    domain=OuterRef("search_result__domain")
                 )
             ),
             in_progress=Exists(
                 WorkingLinkRequest.objects.filter(
                     author=user,
                     type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
+                    backlink__pk=OuterRef("pk"),
                 )
             ),
             rejected=Exists(
                 WorkingLinkRequest.objects.filter(
                     author=user,
-                    type=WorkingLinkRequest.TypeEnum.REJECTED.value
+                    type=WorkingLinkRequest.TypeEnum.REJECTED.value,
+                    backlink__pk=OuterRef("pk"),
                 )
             ),
             built=Exists(
                 WorkingLinkRequest.objects.filter(
                     author=user,
-                    type=WorkingLinkRequest.TypeEnum.BUILT.value
+                    type=WorkingLinkRequest.TypeEnum.BUILT.value,
+                    backlink__pk=OuterRef("pk"),
                 )
             ),
         ).filter(can_build=True).order_by("-updated_at")
@@ -207,20 +211,27 @@ class AcceptLinkRequest(APIView):
                 return Response({
                     "detail": "Backlink has been accepted by another user"
                 }, 403)
+        working_link_request = WorkingLinkRequest.objects.filter(
+            author=request.user,
+            backlink=backlink,
+        ).first()
+        if working_link_request.type == WorkingLinkRequest.TypeEnum.BUILT.value:
+            return Response({
+                    "detail": "Backlink has been built by you"
+                }, 403)
         backlink.accepted_by = request.user
         backlink.status = BacklinkStatus.IN_PROGRESS
         backlink.price = link_i_can_build.price
         backlink.save()
-        working_link_request = WorkingLinkRequest(
-            author=request.user,
-            backlink=backlink,
-            type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
-        )
-        WorkingLinkRequest.objects.filter(
-            author=request.user, 
-            backlink=backlink, 
-            type=WorkingLinkRequest.TypeEnum.REJECTED.value
-        ).delete()
+        if working_link_request:
+            working_link_request.type = WorkingLinkRequest.TypeEnum.ACCEPTED.value
+            working_link_request.save()
+        else:
+            working_link_request = WorkingLinkRequest(
+                author=request.user,
+                backlink=backlink,
+                type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
+            )
         working_link_request.save()
         return Response({
             "detail": "accepted"
