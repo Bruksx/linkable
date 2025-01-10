@@ -103,7 +103,7 @@ class UserSearch(BaseModel):
 class UserBacklink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
-    backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True)
+    backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True, blank=True)
 
     class Meta:
         ordering = ["user", "is_used"]
