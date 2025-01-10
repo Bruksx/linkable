@@ -15,7 +15,7 @@ class CustomRenderer(renderers.JSONRenderer):
                 # Add the first error to the `message` field
                 message = non_field_errors[0]
 
-        if isinstance(data, dict) and data.get('detail'):
+        if isinstance(data, dict) and (data.get('detail') or data.get('details')):
             return super().render({
                 'code': code,
                 'data': None,
