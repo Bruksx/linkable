@@ -73,7 +73,7 @@ class LinkRequestSerializer(serializers.ModelSerializer):
     
     def get_status(self, obj: Backlink):
         user = self.context["request"].user
-        working_link_request = WorkingLinkRequest.objects.filter(user=user, backlink=obj).first()
+        working_link_request = WorkingLinkRequest.objects.filter(author=user, backlink=obj).first()
         if working_link_request:
             return working_link_request.type
         return "Requested"
