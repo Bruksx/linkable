@@ -11,7 +11,7 @@ def send_verification_code(otp, receiver_email, first_name):
     plain_text = render_to_string("emails/text/verification_code.txt", context)
     html = render_to_string("emails/html/verification_code.html", context)
     send_mail(
-        "Link-able",
+        "Your Link-able Verification Code",
         plain_text,
         "no-reply@link-able.com",
         [receiver_email],

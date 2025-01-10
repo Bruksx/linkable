@@ -143,7 +143,8 @@ class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
     @transaction.atomic
     def post(self, request, website_uid, **args):
         valid_data = self.validate_serializer(request)
-        website = get_object_or_404(Website, uid=website_uid, user=request.user)
+        user: User = request.user
+        website = get_object_or_404(Website, uid=website_uid, user=user)
         website.is_removed = valid_data["is_removed"]
         website.save()
         if website.is_removed:
@@ -152,9 +153,26 @@ class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
                 website_slot.is_used = False
                 website_slot.website = None
                 website_slot.save()
+        else:
+            website_slot = UserWebsite.objects.filter(is_used=False).first()
+            unlimited_websites = user.plan.infinite_websites
+            if unlimited_websites:
+                website_slot = UserWebsite(
+                    user=user
+                )
+                website_slot.save()
+            if website_slot:
+                website_slot.website = website
+                website_slot.is_used = True
+                website_slot.save()
+            else:
+                return Response({
+                    "details": "You have no free website slot"
+                }, 403)
         return Response({
             "details": "success"
         })
+    
 
 class ContactSales(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
@@ -273,6 +291,10 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
         source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
+        if website.is_removed:
+            return Response({
+                "details": "Not allowed! You cannot start a search on a paused website"
+            }, 403)
         ai_search = AISearch(
             user=request.user,
             website=website,
