@@ -86,13 +86,35 @@ class LinkRequests(GenericAPIView):
 
     def get(self, request, **args):
         user: User = request.user
+        filter = request.GET.get("filter")
         link_requests = Backlink.objects.annotate(
             can_build=Exists(
                 LinkICanBuild.objects.filter(
                     author=user, domain=OuterRef("search_result__domain")
                 )
-            )
+            ),
+            in_progress=Exists(
+                WorkingLinkRequest.objects.filter(
+                    type=WorkingLinkRequest.TypeEnum.ACCEPTED.value
+                )
+            ),
+            rejected=Exists(
+                WorkingLinkRequest.objects.filter(
+                    type=WorkingLinkRequest.TypeEnum.REJECTED.value
+                )
+            ),
+            built=Exists(
+                WorkingLinkRequest.objects.filter(
+                    type=WorkingLinkRequest.TypeEnum.BUILT.value
+                )
+            ),
         ).filter(can_build=True).order_by("-updated_at")
+        if filter == "In Progress":
+            link_requests = link_requests.filter(in_progress=True)
+        if filter == "Rejected":
+            link_requests = link_requests.filter(rejected=True)
+        if filter == "Built":
+            link_requests = link_requests.filter(built=True)
         page = self.paginate_queryset(link_requests)
         user.last_viewed_link_request = timezone.now()
         user.save(update_fields=["last_viewed_link_request"])
@@ -162,7 +184,7 @@ class AcceptLinkRequest(APIView):
     @transaction.atomic()
     def post(self, request, link_uid, **args):
         backlink = get_object_or_404(Backlink, uid=link_uid)
-        link_i_can_build = LinkICanBuild.objects.filter(author=request.user, domain=backlink.search_result__domain).first()
+        link_i_can_build = LinkICanBuild.objects.filter(author=request.user, domain=backlink.search_result.domain).first()
         if not link_i_can_build:
             return Response({
                     "detail": "Not allowed"

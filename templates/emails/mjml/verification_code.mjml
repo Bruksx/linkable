@@ -8,25 +8,29 @@
   </mj-head>
   <mj-body>
     <mj-section background-color="#f8f9fa" padding="20px">
-      <mj-section background-color="#ffffff" padding="20px">
-        <mj-column>
-          <mj-text font-size="24px" font-weight="bold" color="#333333" padding="10px 0 0 0">
+      <mj-section background-color="#ffffff" padding-left="20px" padding-bottom="0px">
+          <mj-text font-size="24px" font-weight="bold" color="#333333">
             Your Link-able Verification Code
           </mj-text>
-        </mj-column>
       </mj-section>
 
-      <mj-section padding="20px" background-color="#ffffff">
-        <mj-column>
-          <mj-text font-size="16px" color="#333333" padding="10px 0 0 0">
-            Hi {{first_name}},
-          </mj-text>
+      <mj-section padding-left="20px" background-color="#ffffff">
+        <mj-section padding-bottom="10px">
+          <mj-text font-size="16px" color="#333333">
+              Hi {{first_name}},
+            </mj-text>
+        </mj-section>
+        
           <mj-text font-size="16px" color="#333333" padding="10px 0 0 0">
             Thank you for signing up with Link-able! To verify your account, please enter the following code:
           </mj-text>
+        
+        <mj-section padding-bottom="15px" padding-top="10px">
           <mj-text font-size="24px" font-weight="bold" color="#28a745" align="center">
             {{code}}
           </mj-text>
+        </mj-section>
+        
           <mj-text font-size="14px" color="#666666" padding="10px 0 0 0">
             This code will expire in 15 minutes.
           </mj-text>
@@ -36,15 +40,14 @@
           <mj-text font-size="14px" color="#666666" padding="10px 0 0 0">
             If you didn’t request this, you can safely ignore this email.
           </mj-text>
-        </mj-column>
       </mj-section>
 
       <mj-section background-color="#f8f9fa" padding="20px">
-        <mj-column>
+        <mj-section>
           <mj-text font-size="12px" color="#999999" align="center">
             &copy; 2024 Link-able. All rights reserved.
           </mj-text>
-        </mj-column>
+        </mj-section>
       </mj-section>
     </mj-section>
   </mj-body>

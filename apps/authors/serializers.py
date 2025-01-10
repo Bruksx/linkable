@@ -1,4 +1,4 @@
-from .models import LinkICanBuild
+from .models import LinkICanBuild, WorkingLinkRequest
 from rest_framework import serializers
 from core.utils.domain import is_root_domain, get_domain
 from backlinks.models import Backlink
@@ -43,6 +43,7 @@ class LinkRequestSerializer(serializers.ModelSerializer):
     anchor_text = serializers.SerializerMethodField()
     directions = serializers.SerializerMethodField()
     type = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
@@ -69,3 +70,10 @@ class LinkRequestSerializer(serializers.ModelSerializer):
     
     def get_type(self, obj: Backlink):
         return obj.search_result.ai_search.source.link_type
+    
+    def get_status(self, obj: Backlink):
+        user = self.context["request"].user
+        working_link_request = WorkingLinkRequest.objects.filter(user=user, backlink=obj).first()
+        if working_link_request:
+            return working_link_request.type
+        return "Requested"

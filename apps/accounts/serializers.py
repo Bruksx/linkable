@@ -43,13 +43,14 @@ class AuthUserSerializer(serializers.ModelSerializer):
     used_sites = serializers.SerializerMethodField()
     used_searches = serializers.SerializerMethodField()
     next_billing_cycle = serializers.SerializerMethodField()
+    is_setup_stripe_payout = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "type", "stripe_customer_id", "profile_picture", "available_searches",
             "available_backlinks", "available_websites", "available_sites", "available_anchors", "token", "is_onboarded", "has_contacted_sales", "backlink_price",
-            "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle"
+            "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle", "is_setup_stripe_payout"
         ]
 
     def get_token(self, obj):
@@ -106,6 +107,9 @@ class AuthUserSerializer(serializers.ModelSerializer):
             next_month_date = datetime(day=last_plan_date.day, month=next_month.month, year=next_month.year).replace(tzinfo=pytz.UTC)
             remaining_time = next_month_date - timezone.now()
             return remaining_time.days
+    
+    def get_is_setup_stripe_payout(self, obj: User):
+        return obj.stripe_has_capabilities
 
 
 class UserProfileSerializer(AuthUserSerializer):
@@ -122,7 +126,7 @@ class UserProfileSerializer(AuthUserSerializer):
         fields = [
             "first_name", "last_name", "email", "role", "type", "plan", "stripe_customer_id", "profile_picture", "available_searches",
             "available_backlinks", "available_websites", "available_anchors", "available_sites", "is_onboarded", "has_contacted_sales", "backlink_price",
-            "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle"
+            "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle", "is_setup_stripe_payout"
         ]
     
     def get_available_searches(self, obj: User):
