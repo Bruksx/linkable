@@ -109,6 +109,8 @@ class LinkRequests(GenericAPIView):
                 )
             ),
         ).filter(can_build=True).order_by("-updated_at")
+        if not filter:
+            link_requests = link_requests.filter(rejected=False)
         if filter == "In Progress":
             link_requests = link_requests.filter(in_progress=True)
         if filter == "Rejected":
