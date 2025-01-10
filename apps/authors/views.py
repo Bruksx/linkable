@@ -95,22 +95,25 @@ class LinkRequests(GenericAPIView):
             ),
             in_progress=Exists(
                 WorkingLinkRequest.objects.filter(
-                    type=WorkingLinkRequest.TypeEnum.ACCEPTED.value
+                    author=user,
+                    type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
                 )
             ),
             rejected=Exists(
                 WorkingLinkRequest.objects.filter(
+                    author=user,
                     type=WorkingLinkRequest.TypeEnum.REJECTED.value
                 )
             ),
             built=Exists(
                 WorkingLinkRequest.objects.filter(
+                    author=user,
                     type=WorkingLinkRequest.TypeEnum.BUILT.value
                 )
             ),
         ).filter(can_build=True).order_by("-updated_at")
-        """if not filter:
-            link_requests = link_requests.filter(rejected=False)"""
+        if not filter:
+            link_requests = link_requests.filter(rejected=False)
         if filter == "In Progress":
             link_requests = link_requests.filter(in_progress=True)
         if filter == "Rejected":
@@ -245,6 +248,7 @@ class RejectLinkRequest(APIView):
                     "detail": "Not allowed, Backlink has been accepted by another user"
                 }, 403)
         working_link_request = WorkingLinkRequest(
+            author=request.user,
             backlink=backlink,
             type=WorkingLinkRequest.TypeEnum.REJECTED.value,
         )
