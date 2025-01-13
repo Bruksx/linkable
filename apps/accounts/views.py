@@ -381,7 +381,7 @@ class Dashboard(generics.GenericAPIView):
                 "my_websites": my_websites,
                 "my_backlinks": my_backlinks,
                 "backlink_opportunities": backlink_opportunities,
-                "average_cost_per_link": str(average_cost_per_link),
+                "average_cost_per_link": str(round(average_cost_per_link)),
                 "has_website": has_website,
                 "has_linked_list": has_linked_list,
                 "has_ai_search": has_ai_search,
