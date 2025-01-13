@@ -376,6 +376,7 @@ class Dashboard(generics.GenericAPIView):
         recent_searches = AISearch.objects.filter(website__user=user).order_by("-created_at")[:10]
         recent_searches_json = AISearchDashboardSerializer(recent_searches, many=True).data
         average_cost_per_link = average_cost_per_link if average_cost_per_link else 0
+        
         return Response(
             {
                 "my_websites": my_websites,
