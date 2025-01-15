@@ -418,7 +418,7 @@ class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
         for attachment_data in valid_data.get("attachments", []):
             support_attachment = SupportAttatchment(
                 support=support,
-                file=attachment_data.get("file"),
+                file=attachment_data["file"],
             )
             support_attachment.save()
         send_support_email(support)
