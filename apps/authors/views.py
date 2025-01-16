@@ -81,6 +81,38 @@ class LinksICanBuildDetailView(GenericAPIView, ValidateSerializerMixin):
        link_i_can_build."""
 
 
+class DeleteLinkICanBuild(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = BASE_AUTHOR_PERMISSIONS
+    serializer_class = author_serializers.BulkSelectLinkICanBuildSerializer
+
+    def post(self, request, *args):
+        user = request.user
+        valid_data = self.validate_serializer(request)
+        links = LinkICanBuild.objects.filter(author=user, uid__in=valid_data["links_i_can_build"])
+        links.delete()
+        return Response({})
+
+
+class UpdateLinksIcanBuild(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = BASE_AUTHOR_PERMISSIONS
+    serializer_class = author_serializers.BulkUpdateLinkICanBuildSerializer
+
+    def patch(self, request, *args):
+        user = request.user
+        valid_data = self.validate_serializer(request)
+        uids = [i["uid"] for i in valid_data["links_i_can_build"]]
+        links = LinkICanBuild.objects.filter(author=user, uid__in=uids)
+        for link in links:
+            price = None
+            for i in valid_data["links_i_can_build"]:
+                if i["uid"] == link.uid:
+                    price = i.get("price")
+            link.price = price
+        LinkICanBuild.objects.bulk_update(links, fields=["price"])
+        return Response({
+            "details": "Updated"
+        })
+
 class LinkRequests(GenericAPIView):
     permission_classes = BASE_AUTHOR_PERMISSIONS
 

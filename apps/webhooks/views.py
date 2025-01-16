@@ -38,7 +38,6 @@ class StripeConnectWebhook(APIView):
         try:
             event = stripe.Event.construct_from(request.data, stripe.api_key)
             type = event.type
-            print(type)
             if type == "account.updated":
                 handlers.handle_account_update(event)
             if type == 'person.created':
