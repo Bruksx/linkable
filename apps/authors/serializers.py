@@ -102,3 +102,18 @@ class LinkRequestSerializer(serializers.ModelSerializer):
         if working_link_request:
             if working_link_request.type == WorkingLinkRequest.TypeEnum.BUILT.value:
                 return working_link_request.date_built.isoformat()
+
+
+class BulkSelectLinkICanBuildSerializer(serializers.Serializer):
+    links_i_can_build = serializers.ListField(child=serializers.UUIDField())
+
+
+class UpdateLinkICanBuildSerializer(serializers.ModelSerializer):
+    uid = serializers.UUIDField()
+    class Meta:
+        model = LinkICanBuild
+        fields = ["uid", "price"]
+
+
+class BulkUpdateLinkICanBuildSerializer(serializers.Serializer):
+    links_i_can_build = UpdateLinkICanBuildSerializer(many=True)

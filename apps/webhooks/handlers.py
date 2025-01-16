@@ -20,6 +20,7 @@ def handle_charge_succeeded(event_data):
 def handle_subscription_charge_failed(event_data):
     user = User.objects.filter(stripe_customer_id=event_data["customer"]).first()
     user.plan_status = PlanStatus.FAILED.value
+    user.clear_unused_sub_items()
     user.save()
 
 

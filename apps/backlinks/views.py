@@ -19,6 +19,7 @@ from . import enums as backlink_enums
 from accounts.models import CartItem, User
 from core.utils.screenshot import save_screenshot
 from core.pagination import MediumPagination
+from accounts.enums import PlanStatus
 
 
 # Create your views here.
@@ -62,8 +63,13 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
     def post(self, request, **args):
+        user: User = request.user
         valid_data = self.validate_serializer(request)
-        unused_website = UserWebsite.objects.filter(is_used=False, user=request.user).first()
+        unused_website = UserWebsite.objects.filter(is_used=False, user=user).first()
+        if  user.plan_status != PlanStatus.ACTIVE.value:
+            return Response({
+            "details": "It looks like you currently have no active plan. Please update payment to enjoy more website additions."
+        }, 403)
         can_create_websites = unused_website or request.user.plan.infinite_websites
         if not can_create_websites:
             return Response({

@@ -271,7 +271,6 @@ class AttachPaymentMethod(generics.GenericAPIView, ValidateSerializerMixin):
                 "stripe_customer": payment_method
             })
         except Exception as e:
-            print(e)
             return Response({
                 "details": "payment method error",
                 "stripe_customer": {}

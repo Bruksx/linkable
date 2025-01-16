@@ -4,6 +4,8 @@ from . import views
 
 urlpatterns = [
    path("links-i-can-build", views.LinksICanBuildView.as_view()),
+   path("links-i-can-build/update", views.UpdateLinksIcanBuild.as_view()),
+   path("links-i-can-build/delete", views.DeleteLinkICanBuild.as_view()),
    path("links-i-can-build/<link_uid>", views.LinksICanBuildDetailView.as_view()),
    path("link-requests", views.LinkRequests.as_view()),
    path("link-requests/new", views.NewLinkRequestCount.as_view()),
