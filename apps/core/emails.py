@@ -49,7 +49,7 @@ def send_support_email(support: Support):
         "Support",
         plain_text,
         "no-reply@link-able.com",
-        ["contact@link-able.com"]
+        ["support@link-able.com"]
     )
     mail.attach_alternative(html, "text/html")
     for attachment in attachments:
