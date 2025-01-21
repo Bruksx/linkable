@@ -47,7 +47,7 @@ class LinkListMiniSerializer(serializers.ModelSerializer):
 
 
 class SiteSerializer(serializers.ModelSerializer):
-    url = serializers.URLField(required=True)
+    #url = serializers.URLField(required=True)
     cost = serializers.DecimalField(required=False, max_digits=11, decimal_places=2, allow_null=True)
     domain = serializers.CharField(required=False)
 
