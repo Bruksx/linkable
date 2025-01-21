@@ -9,7 +9,7 @@ def modify_website_domains(apps, schema_editor):
     Website = apps.get_model("backlinks", "website")
     all_websites = Website.objects.all()
     for website in all_websites:
-        website.url=get_root_domain(F("url"))
+        website.url=get_root_domain(website.url)
         website.save()
 
 
