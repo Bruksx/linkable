@@ -14,7 +14,7 @@ from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
 import uuid
 from django_q.tasks import async_task
-from core.utils.domain import get_domain
+from core.utils.domain import get_domain, get_root_domain
 from . import enums as backlink_enums
 from accounts.models import CartItem, User
 from core.utils.screenshot import save_screenshot
@@ -76,7 +76,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
         }, 403)
         industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
-        existing_website = Website.objects.filter(user=request.user, url=valid_data["url"]).exists()
+        existing_website = Website.objects.filter(user=request.user, url=get_root_domain(valid_data["url"])).exists()
         if existing_website:
             return Response({
             "details": "Not Allowed! You have previously added this website"
@@ -86,6 +86,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             **valid_data,
             industry=industry,
         )
+        website.url = get_root_domain(valid_data["url"])
         website.save()
         if unused_website:
             unused_website.is_used = True

@@ -6,6 +6,8 @@ import stripe
 from config import settings
 from random import randint
 from core.enums import BaseEnum
+from core.db.fields import DomainField
+
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -24,7 +26,7 @@ class Website(BaseModel):
     industry = models.ForeignKey(Industry, null=True, on_delete=models.SET_NULL)
     company_name = models.CharField(max_length=64)
     is_removed = models.BooleanField(default=False)
-    url = models.URLField(null=True)
+    url = DomainField(null=True)
     state = models.CharField(default=WebsiteState.CONTACT_SALES.value, choices=WebsiteState.choices())
     icon = models.ImageField(null=True, upload_to="media/website-icon", blank=True)
 
@@ -80,7 +82,7 @@ class Site(BaseModel):
         FAILED= "Failed"
     link_list = models.ForeignKey(LinkList, on_delete=models.CASCADE)
     domain = models.ForeignKey(Domain, on_delete=models.DO_NOTHING, null=True)
-    url = models.URLField(null=True)
+    url = DomainField(null=True)
     cost = models.DecimalField(decimal_places=2, max_digits=11, null=True)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
 
