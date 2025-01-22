@@ -85,4 +85,4 @@ def fetch_search_results(search_uid):
                         )
                         sentence.save()
             return r.json()
-        
+    return r.text
