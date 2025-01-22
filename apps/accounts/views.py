@@ -252,7 +252,6 @@ class CreatePaymentMethod(generics.GenericAPIView):
         type = request.data.get("type")
         payment_method = user.create_stripe_payment_method()
         return Response({
-            "details": "created",
             "payment_method": payment_method,
         })
     
@@ -271,6 +270,7 @@ class AttachPaymentMethod(generics.GenericAPIView, ValidateSerializerMixin):
                 "stripe_customer": payment_method
             })
         except Exception as e:
+            print(e)
             return Response({
                 "details": "payment method error",
                 "stripe_customer": {}

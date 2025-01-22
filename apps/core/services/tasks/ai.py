@@ -16,6 +16,7 @@ def scrape_urls(link_list_uid):
         sites = Site.objects.filter(link_list=link_list)
         domains = [site.domain.address for site in sites]
         r = ai_crawler.crawl_sites(domains)
+        print(r.json())
         if r.status_code == 200:
             json = r.json()
             if json.get("message") == "All domains were successfully scraped." or json.get("message") == 'All requested domains have been previously scraped.","domains_scraped':
@@ -60,6 +61,7 @@ def fetch_search_results(search_uid):
         sites = Site.objects.filter(link_list=ai_search.source)
         urls = ",".join([site.url for site in sites])
         r = ai_results_fetcher.get_results(landing_page, topic, urls)
+        print(r.json())
         if r.status_code == 200:
             with transaction.atomic():
                 ai_search.results = r.json()
