@@ -61,7 +61,7 @@ def fetch_search_results(search_uid):
         sites = Site.objects.filter(link_list=ai_search.source)
         urls = ",".join([site.url for site in sites])
         r = ai_results_fetcher.get_results(landing_page, topic, urls)
-        print(r.json())
+        print(r.text)
         if r.status_code == 200:
             with transaction.atomic():
                 ai_search.results = r.json()
