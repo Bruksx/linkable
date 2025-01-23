@@ -32,6 +32,6 @@ class DomainField(models.CharField):
     
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
-        if kwargs.get('max_length') == 255:
+        if kwargs.get('max_length') == 256:
             del kwargs['max_length']
         return name, path, args, kwargs

@@ -1,11 +1,15 @@
 from rest_framework.views import APIView
 from core.services.stripe import stripe
 from core.mixins import ValidateSerializerMixin
+from core.utils.domain import get_domain
 from rest_framework.response import Response
 from rest_framework.generics import GenericAPIView
 from . import handlers
-from backlinks.models import Site, Domain
+from backlinks.models import Site, Domain, AISearch, SearchResult, ResultSentence
+from backlinks.enums import SearchStatus
 from . import serializers
+from django.shortcuts import get_object_or_404
+from django.db import transaction
 
 
 class StripeWebhook(APIView):
@@ -63,6 +67,39 @@ class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
             Site.objects.filter(domain__address=site["domain"]).update(
                 status=Site.StatusEnum.READY.value if site["scraped"] else Domain.StatusEnum.FAILED.value
             )
-        return Response({
-            
+        return Response({   
         })
+
+
+class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin): 
+    permission_classes = []
+
+    @transaction.atomic
+    def post(self, request, ai_search_uid, format=None):
+        valid_data = self.validate_serializer(request)
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        ai_search.status = SearchStatus.BUILT.value
+        ai_search.save()
+        ai_search.status = SearchStatus.BUILT.value
+        result_objs = []
+        sentence_objs = []
+        for result_dict in valid_data["results"]:
+            result = SearchResult(
+                ai_search= ai_search, 
+                url = result_dict.get("url"),
+                site = Site.objects.filter(link_list__user=ai_search.website.user).first(),
+            )
+            domain_url = get_domain(result.url)
+            domain, _ = Domain.objects.get_or_create(address=domain_url)
+            result.domain = domain
+            result_objs.append(result)
+            for sentence_dict in result_dict.get("sentences"):
+                sentence = ResultSentence(
+                    search_result = result,
+                    highlight_link = sentence_dict.get("highlight_link"),
+                    complete_sentence = sentence_dict.get("complete_sentence")
+                )
+                sentence_objs.append(sentence)
+        SearchResult.objects.bulk_create(result_objs)
+        ResultSentence.objects.bulk_create(sentence_objs)
+        return Response({})
