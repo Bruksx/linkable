@@ -11,4 +11,4 @@ class ReceiveScrapedWebsiteSerializer(serializers.Serializer):
 
 
 class SubmitSearchResultsSerializer(serializers.Serializer):
-    results = serializers.JSONField()
+    result = serializers.ListField()
