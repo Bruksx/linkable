@@ -7,7 +7,6 @@ from drf_extra_fields.fields import Base64ImageField
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
     industry_uid = serializers.UUIDField()
-    url = serializers.URLField()
     icon = Base64ImageField(required=False)
 
     class Meta:
