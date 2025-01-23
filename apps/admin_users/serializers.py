@@ -7,14 +7,14 @@ from .models import Subscription
 class UserListSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["uid", "username", "email", "first_name", "last_name", "role", "is_suspended"]
+        fields = ["uid", "username", "email", "first_name", "last_name", "type", "is_suspended"]
 
 
 class UserDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "uid", "username", "email", "first_name", "last_name", "role", "is_suspended", "plan",
+            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
             "profile_picture","last_login"    
         ]
 
