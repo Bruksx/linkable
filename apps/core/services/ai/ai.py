@@ -7,8 +7,10 @@ results_client = ResultClient()
 
 class AICRAWLER():
     def crawl_sites(urls: list):
-        data = {"url": urls}
+        url_string = ",".join(urls)
+        data = {"url": url_string}
         endpoint = "scrape"
+        print(data)
         return crawl_client.post(endpoint, data=data)
 
 class AIResultsFetcher():

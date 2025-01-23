@@ -37,8 +37,10 @@ class LinkICanBuild(BaseModel):
 
 class WorkingLinkRequest(BaseModel):
     class TypeEnum(BaseEnum):
-        ACCEPTED = "accepted"
-        REJECTED = "rejected"
+        ACCEPTED = "Accepted"
+        REJECTED = "Rejected"
+        BUILT = "Built"
     author = models.ForeignKey(User, null=True, on_delete=models.CASCADE)
     backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE)
     type = models.CharField(max_length=32, choices=TypeEnum.choices())
+    date_built = models.DateTimeField(null=True)

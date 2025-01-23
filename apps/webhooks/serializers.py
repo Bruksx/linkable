@@ -8,3 +8,7 @@ class ScrapedSiteSerializer(serializers.Serializer):
 
 class ReceiveScrapedWebsiteSerializer(serializers.Serializer):
     sites = ScrapedSiteSerializer(many=True)
+
+
+class SubmitSearchResultsSerializer(serializers.Serializer):
+    results = serializers.JSONField()

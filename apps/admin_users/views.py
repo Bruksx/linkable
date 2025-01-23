@@ -20,9 +20,9 @@ class UserCounts(APIView):
 
     def get(self, request, **args):
         all = User.objects.all().count()
-        admins = User.objects.filter(role=TypeChoice.ADMIN.value).count()
-        authors = User.objects.filter(role=TypeChoice.AUTHOR.value).count()
-        users = User.objects.filter(role=TypeChoice.USER.value).count()
+        admins = User.objects.filter(type=TypeChoice.ADMIN.value).count()
+        authors = User.objects.filter(type=TypeChoice.AUTHOR.value).count()
+        users = User.objects.filter(type=TypeChoice.USER.value).count()
         return  Response({
             "all": all,
             "admins": admins,

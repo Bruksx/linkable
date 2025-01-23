@@ -1,5 +1,9 @@
-from django.core.mail import send_mail
+from django.core.mail import send_mail, EmailMultiAlternatives
 from django.template.loader import render_to_string
+from admin_users.models import Support, SupportAttatchment
+from config.settings import MEDIA_URL
+import requests
+import os
 
 
 def send_verification_code(otp, receiver_email, first_name):
@@ -10,9 +14,9 @@ def send_verification_code(otp, receiver_email, first_name):
     plain_text = render_to_string("emails/text/verification_code.txt", context)
     html = render_to_string("emails/html/verification_code.html", context)
     send_mail(
-        "Link-able",
+        "Your Link-able Verification Code",
         plain_text,
-        "info@link-able.com",
+        "no-reply@link-able.com",
         [receiver_email],
         html_message=html,
     )
@@ -28,7 +32,39 @@ def send_passoword_reset_email(user, reset_url):
     send_mail(
             "Reset your password",
             plain_text,
-            "info@link-able.com",
+            "no-reply@link-able.com",
             [user.email,],
             html_message=html
         )
+
+
+def send_support_email(support: Support):
+    attachments = SupportAttatchment.objects.filter(support=support)
+    context = {
+        "support": support,
+    }
+    plain_text = render_to_string("emails/text/support.txt", context)
+    html = render_to_string("emails/html/support.html", context)
+    mail = EmailMultiAlternatives(
+        "Support",
+        plain_text,
+        "no-reply@link-able.com",
+        ["support@link-able.com"]
+    )
+    mail.attach_alternative(html, "text/html")
+    for attachment in attachments:
+        attachment = download_attachment(attachment)
+        mail.attach_file(attachment.name)
+        os.remove(attachment.name)
+    mail.send()
+
+
+def download_attachment(attachment: SupportAttatchment):
+    url = f"{MEDIA_URL}{attachment.file.name}"
+    response = requests.get(url)
+    save_path = str(attachment.uid)
+    if response.status_code == 200:
+        with open(save_path, 'wb') as file:
+            for chunk in response.iter_content(chunk_size=8192):
+                file.write(chunk)
+            return file

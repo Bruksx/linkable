@@ -1,0 +1,5 @@
+{{support.subject}}
+
+{{support.body}}
+
+{{support.sender.first_name}} {{support.sender.last_name}}

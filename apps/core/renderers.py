@@ -14,12 +14,13 @@ class CustomRenderer(renderers.JSONRenderer):
             if isinstance(non_field_errors, list) and non_field_errors:
                 # Add the first error to the `message` field
                 message = non_field_errors[0]
-
-        if isinstance(data, dict) and data.get('detail'):
+        details = data.get("details")
+        detail = data.get("detail")
+        if isinstance(data, dict) and (detail or details):
             return super().render({
                 'code': code,
                 'data': None,
-                'message': data['detail']
+                'message': details if details else detail
             }, accepted_media_type, renderer_context)
 
         response = {

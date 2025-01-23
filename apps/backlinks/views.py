@@ -14,11 +14,12 @@ from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
 import uuid
 from django_q.tasks import async_task
-from core.utils.domain import get_domain
+from core.utils.domain import get_domain, get_root_domain
 from . import enums as backlink_enums
 from accounts.models import CartItem, User
 from core.utils.screenshot import save_screenshot
 from core.pagination import MediumPagination
+from accounts.enums import PlanStatus
 
 
 # Create your views here.
@@ -62,19 +63,30 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
     def post(self, request, **args):
+        user: User = request.user
         valid_data = self.validate_serializer(request)
-        unused_website = UserWebsite.objects.filter(is_used=False, user=request.user).first()
+        unused_website = UserWebsite.objects.filter(is_used=False, user=user).first()
+        if  user.plan_status != PlanStatus.ACTIVE.value:
+            return Response({
+            "details": "It looks like you currently have no active plan. Please update payment to enjoy more website additions."
+        }, 403)
         can_create_websites = unused_website or request.user.plan.infinite_websites
         if not can_create_websites:
             return Response({
             "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
         }, 403)
         industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
+        existing_website = Website.objects.filter(user=request.user, url=get_root_domain(valid_data["url"])).exists()
+        if existing_website:
+            return Response({
+            "details": "Not Allowed! You have previously added this website"
+        }, 403)
         website = Website(
             user=request.user,
             **valid_data,
             industry=industry,
         )
+        website.url = get_root_domain(valid_data["url"])
         website.save()
         if unused_website:
             unused_website.is_used = True
@@ -116,10 +128,16 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
             "website": serializers.WebsiteSerializer(website).data
         })
     
+    @transaction.atomic
     def delete(self, request, website_uid, *args):
         website = get_object_or_404(Website, uid=website_uid, user=request.user)
         website.is_removed = True
         website.save()
+        website_slot = UserWebsite.objects.filter(website=website).first()
+        if website_slot:
+            website_slot.is_used = False
+            website_slot.website = None
+            website_slot.save()
         return Response({
             "website": serializers.WebsiteSerializer(website).data
         })
@@ -129,6 +147,44 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
             return serializers.WebsiteSerializer
         return super().get_serializer(*args, **kwargs)
 
+
+class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.PauseWebsiteSerializer
+
+    @transaction.atomic
+    def post(self, request, website_uid, **args):
+        valid_data = self.validate_serializer(request)
+        user: User = request.user
+        website = get_object_or_404(Website, uid=website_uid, user=user)
+        website.is_removed = valid_data["is_removed"]
+        website.save()
+        if website.is_removed:
+            website_slot = UserWebsite.objects.filter(website=website).first()
+            if website_slot:
+                website_slot.is_used = False
+                website_slot.website = None
+                website_slot.save()
+        else:
+            website_slot = UserWebsite.objects.filter(is_used=False).first()
+            unlimited_websites = user.plan.infinite_websites
+            if unlimited_websites:
+                website_slot = UserWebsite(
+                    user=user
+                )
+                website_slot.save()
+            if website_slot:
+                website_slot.website = website
+                website_slot.is_used = True
+                website_slot.save()
+            else:
+                return Response({
+                    "details": "You have no free website slot"
+                }, 403)
+        return Response({
+            "details": "success"
+        })
+    
 
 class ContactSales(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
@@ -247,7 +303,12 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
         source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
+        if website.is_removed:
+            return Response({
+                "details": "Not allowed! You cannot start a search on a paused website"
+            }, 403)
         ai_search = AISearch(
+            user=request.user,
             website=website,
             source=source,
             **valid_data,
@@ -256,7 +317,14 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         available_search.is_used= True
         available_search.ai_search = ai_search
         available_search.save()
-        async_task(fetch_search_results, search_uid=str(ai_search.uid))
+        async_task(
+            fetch_search_results, 
+            search_uid=str(ai_search.uid),
+            q_options={
+                "retry": 60 * 6,
+                "timeout": 60 * 5,
+            }
+        )
         async_task(save_screenshot, str(ai_search.uid))
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data

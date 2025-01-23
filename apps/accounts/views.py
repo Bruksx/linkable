@@ -8,7 +8,7 @@ from core.emails import send_verification_code, send_passoword_reset_email
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, get_list_or_404
 from django.db import transaction
-from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery
+from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery, Transaction
 from config import settings
 from admin_users.models import Subscription, Resource
 from .forms import LoginForm
@@ -20,6 +20,7 @@ from django.db.models import Avg
 from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink, UserSite
 from backlinks.serializers import AISearchDashboardSerializer
 from admin_users.models import Support, SupportAttatchment
+from core.emails import send_support_email
 
 
 def login_view(request):
@@ -251,7 +252,6 @@ class CreatePaymentMethod(generics.GenericAPIView):
         type = request.data.get("type")
         payment_method = user.create_stripe_payment_method()
         return Response({
-            "details": "created",
             "payment_method": payment_method,
         })
     
@@ -368,18 +368,20 @@ class Dashboard(generics.GenericAPIView):
         my_websites = Website.objects.filter(user=user).count()
         my_backlinks = Backlink.objects.filter(user=request.user).count()
         backlink_opportunities = SearchResult.objects.filter(ai_search__website__user=user).count()
-        average_cost_per_link = Backlink.objects.aggregate(Avg("price"))["price__avg"]
+        average_cost_per_link = Backlink.objects.filter(user=user).aggregate(Avg("price"))["price__avg"]
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()
         has_ai_search = AISearch.objects.filter(website__user=user).exists()
         recent_searches = AISearch.objects.filter(website__user=user).order_by("-created_at")[:10]
         recent_searches_json = AISearchDashboardSerializer(recent_searches, many=True).data
+        average_cost_per_link = average_cost_per_link if average_cost_per_link else 0
+        
         return Response(
             {
                 "my_websites": my_websites,
                 "my_backlinks": my_backlinks,
                 "backlink_opportunities": backlink_opportunities,
-                "average_cost_per_link": average_cost_per_link if average_cost_per_link else 0,
+                "average_cost_per_link": str(round(average_cost_per_link)),
                 "has_website": has_website,
                 "has_linked_list": has_linked_list,
                 "has_ai_search": has_ai_search,
@@ -415,9 +417,10 @@ class CreateSupport(generics.GenericAPIView, ValidateSerializerMixin):
         for attachment_data in valid_data.get("attachments", []):
             support_attachment = SupportAttatchment(
                 support=support,
-                file=attachment_data.get("file"),
+                file=attachment_data["file"],
             )
             support_attachment.save()
+        send_support_email(support)
         return Response({
             "detail": "success"
         })
@@ -432,3 +435,12 @@ class ResourceList(generics.GenericAPIView):
         return Response({
             "resources": account_serializers.ResourceSerializer(resources, many=True).data
         })
+
+
+class TransactionList(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, **args):
+        transactions = Transaction.objects.filter(user=request.user)
+        page = self.paginate_queryset(transactions)
+        return self.get_paginated_response(account_serializers.TransactionSerializer(page, many=True).data)

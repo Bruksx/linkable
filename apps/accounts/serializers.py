@@ -1,10 +1,12 @@
 from rest_framework import serializers
-from .models import User, UserInterest, UserPlan
+from .models import User, UserInterest, UserPlan, Transaction
 from admin_users.models import Subscription, Support, SupportAttatchment, Resource
 from drf_extra_fields.fields import Base64ImageField
 from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite
 from core.serializers import NameUIDSerializer
-
+from datetime import datetime, timedelta
+from django.utils import timezone
+import pytz
 
 class EmailInputSerializer(serializers.Serializer):
     email = serializers.CharField()
@@ -38,13 +40,17 @@ class AuthUserSerializer(serializers.ModelSerializer):
     available_anchors = serializers.SerializerMethodField()
     available_sites = serializers.SerializerMethodField()
     last_subscription_timestamp = serializers.SerializerMethodField()
+    used_sites = serializers.SerializerMethodField()
+    used_searches = serializers.SerializerMethodField()
+    next_billing_cycle = serializers.SerializerMethodField()
+    is_setup_stripe_payout = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "first_name", "last_name", "email", "role", "plan", "type", "stripe_customer_id", "profile_picture", "available_searches",
             "available_backlinks", "available_websites", "available_sites", "available_anchors", "token", "is_onboarded", "has_contacted_sales", "backlink_price",
-            "last_subscription_timestamp",
+            "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle", "is_setup_stripe_payout"
         ]
 
     def get_token(self, obj):
@@ -78,6 +84,32 @@ class AuthUserSerializer(serializers.ModelSerializer):
         last_plan = UserPlan.objects.filter(user=obj).last()
         if last_plan:
             return last_plan.created_at.isoformat()
+    
+    def get_used_sites(self, obj: User):
+        if obj.plan:
+            available_sites = UserSite.objects.filter(user=obj, is_used=False).count()
+            plan_sites = obj.plan.sites_on_linked_list
+            return plan_sites - available_sites
+        return 0
+    
+    def get_used_searches(self, obj: User):
+        if obj.plan:
+            available_sites = UserSearch.objects.filter(user=obj, is_used=False).count()
+            plan_searches = obj.plan.searches_per_month
+            return plan_searches - available_sites
+        return 0
+    
+    def get_next_billing_cycle(self, obj: User):
+        last_plan = UserPlan.objects.filter(user=obj).last()
+        if last_plan:
+            last_plan_date = last_plan.created_at
+            next_month = (last_plan_date + timedelta(days=28))
+            next_month_date = datetime(day=last_plan_date.day, month=next_month.month, year=next_month.year).replace(tzinfo=pytz.UTC)
+            remaining_time = next_month_date - timezone.now()
+            return remaining_time.days
+    
+    def get_is_setup_stripe_payout(self, obj: User):
+        return obj.stripe_has_capabilities
 
 
 class UserProfileSerializer(AuthUserSerializer):
@@ -94,7 +126,7 @@ class UserProfileSerializer(AuthUserSerializer):
         fields = [
             "first_name", "last_name", "email", "role", "type", "plan", "stripe_customer_id", "profile_picture", "available_searches",
             "available_backlinks", "available_websites", "available_anchors", "available_sites", "is_onboarded", "has_contacted_sales", "backlink_price",
-            "last_subscription_timestamp",
+            "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle", "is_setup_stripe_payout"
         ]
     
     def get_available_searches(self, obj: User):
@@ -193,7 +225,7 @@ class SupportAttachmentSerializer(serializers.ModelSerializer):
 
 
 class CreateSupportSerializer(serializers.ModelSerializer):
-    attachments = SupportAttachmentSerializer(many=True)
+    attachments = SupportAttachmentSerializer(many=True, required=False)
     class Meta:
         model = Support
         fields = ["subject", "body", "attachments"]
@@ -203,3 +235,9 @@ class ResourceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Resource
         fields = ["uid", "name", "subtitle", "link", "image", "description"]
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Transaction
+        fields  = ["uid", "order_id", "status", "type", "invoice_url", "payment_method", "amount", "created_at"]

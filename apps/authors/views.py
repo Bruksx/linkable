@@ -75,20 +75,87 @@ class LinksICanBuildDetailView(GenericAPIView, ValidateSerializerMixin):
         link_i_can_build = get_object_or_404(LinkICanBuild, uid=link_uid, author=request.user)
         link_i_can_build.delete()
         return Response({})
+    
+    """def patch(self, request, link_uid, **args):
+       link_i_can_build = get_object_or_404(LinkICanBuild, uid=link_uid, author=request.user) 
+       link_i_can_build."""
 
+
+class DeleteLinkICanBuild(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = BASE_AUTHOR_PERMISSIONS
+    serializer_class = author_serializers.BulkSelectLinkICanBuildSerializer
+
+    def post(self, request, *args):
+        user = request.user
+        valid_data = self.validate_serializer(request)
+        links = LinkICanBuild.objects.filter(author=user, uid__in=valid_data["links_i_can_build"])
+        links.delete()
+        return Response({})
+
+
+class UpdateLinksIcanBuild(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = BASE_AUTHOR_PERMISSIONS
+    serializer_class = author_serializers.BulkUpdateLinkICanBuildSerializer
+
+    def patch(self, request, *args):
+        user = request.user
+        valid_data = self.validate_serializer(request)
+        uids = [i["uid"] for i in valid_data["links_i_can_build"]]
+        links = LinkICanBuild.objects.filter(author=user, uid__in=uids)
+        for link in links:
+            price = None
+            for i in valid_data["links_i_can_build"]:
+                if i["uid"] == link.uid:
+                    price = i.get("price")
+            link.price = price
+        LinkICanBuild.objects.bulk_update(links, fields=["price"])
+        return Response({
+            "details": "Updated"
+        })
 
 class LinkRequests(GenericAPIView):
     permission_classes = BASE_AUTHOR_PERMISSIONS
 
     def get(self, request, **args):
         user: User = request.user
+        filter = request.GET.get("filter")
         link_requests = Backlink.objects.annotate(
             can_build=Exists(
                 LinkICanBuild.objects.filter(
-                    author=user, domain=OuterRef("search_result__domain")
+                    author=user, 
+                    domain=OuterRef("search_result__domain")
                 )
-            )
+            ),
+            in_progress=Exists(
+                WorkingLinkRequest.objects.filter(
+                    author=user,
+                    type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
+                    backlink__pk=OuterRef("pk"),
+                )
+            ),
+            rejected=Exists(
+                WorkingLinkRequest.objects.filter(
+                    author=user,
+                    type=WorkingLinkRequest.TypeEnum.REJECTED.value,
+                    backlink__pk=OuterRef("pk"),
+                )
+            ),
+            built=Exists(
+                WorkingLinkRequest.objects.filter(
+                    author=user,
+                    type=WorkingLinkRequest.TypeEnum.BUILT.value,
+                    backlink__pk=OuterRef("pk"),
+                )
+            ),
         ).filter(can_build=True).order_by("-updated_at")
+        if not filter:
+            link_requests = link_requests.filter(rejected=False)
+        if filter == "In Progress":
+            link_requests = link_requests.filter(in_progress=True)
+        if filter == "Rejected":
+            link_requests = link_requests.filter(rejected=True)
+        if filter == "Built":
+            link_requests = link_requests.filter(built=True)
         page = self.paginate_queryset(link_requests)
         user.last_viewed_link_request = timezone.now()
         user.save(update_fields=["last_viewed_link_request"])
@@ -158,7 +225,7 @@ class AcceptLinkRequest(APIView):
     @transaction.atomic()
     def post(self, request, link_uid, **args):
         backlink = get_object_or_404(Backlink, uid=link_uid)
-        link_i_can_build = LinkICanBuild.objects.filter(author=request.user, domain=backlink.search_result__domain).first()
+        link_i_can_build = LinkICanBuild.objects.filter(author=request.user, domain=backlink.search_result.domain).first()
         if not link_i_can_build:
             return Response({
                     "detail": "Not allowed"
@@ -176,20 +243,28 @@ class AcceptLinkRequest(APIView):
                 return Response({
                     "detail": "Backlink has been accepted by another user"
                 }, 403)
+        working_link_request = WorkingLinkRequest.objects.filter(
+            author=request.user,
+            backlink=backlink,
+        ).first()
+        if working_link_request:
+            if working_link_request.type == WorkingLinkRequest.TypeEnum.BUILT.value:
+                return Response({
+                        "detail": "Backlink has been built by you"
+                    }, 403)
         backlink.accepted_by = request.user
         backlink.status = BacklinkStatus.IN_PROGRESS
         backlink.price = link_i_can_build.price
         backlink.save()
-        working_link_request = WorkingLinkRequest(
-            author=request.user,
-            backlink=backlink,
-            type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
-        )
-        WorkingLinkRequest.objects.filter(
-            author=request.user, 
-            backlink=backlink, 
-            type=WorkingLinkRequest.TypeEnum.REJECTED.value
-        ).delete()
+        if working_link_request:
+            working_link_request.type = WorkingLinkRequest.TypeEnum.ACCEPTED.value
+            working_link_request.save()
+        else:
+            working_link_request = WorkingLinkRequest(
+                author=request.user,
+                backlink=backlink,
+                type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
+            )
         working_link_request.save()
         return Response({
             "detail": "accepted"
@@ -217,6 +292,7 @@ class RejectLinkRequest(APIView):
                     "detail": "Not allowed, Backlink has been accepted by another user"
                 }, 403)
         working_link_request = WorkingLinkRequest(
+            author=request.user,
             backlink=backlink,
             type=WorkingLinkRequest.TypeEnum.REJECTED.value,
         )
@@ -249,6 +325,10 @@ class MarkLinkRequestAsBuilt(APIView):
                 return Response({
                     "detail": "not allowed"
                 }, 403)
+        working_link_request = WorkingLinkRequest.objects.filter(author=request.user, backlink=backlink).first()
+        working_link_request.type = WorkingLinkRequest.TypeEnum.BUILT.value
+        working_link_request.date_built = timezone.now()
+        working_link_request.save()
         backlink.status = BacklinkStatus.BUILT.value
         backlink.save()
         return Response({
