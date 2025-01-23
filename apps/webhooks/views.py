@@ -73,6 +73,7 @@ class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
 
 class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin): 
     permission_classes = []
+    serializer_class = serializers.SubmitSearchResultsSerializer
 
     @transaction.atomic
     def post(self, request, ai_search_uid, format=None):
@@ -83,7 +84,7 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         ai_search.status = SearchStatus.BUILT.value
         result_objs = []
         sentence_objs = []
-        for result_dict in valid_data["results"]:
+        for result_dict in valid_data.get("result", []):
             result = SearchResult(
                 ai_search= ai_search, 
                 url = result_dict.get("url"),
