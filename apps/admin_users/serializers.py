@@ -1,21 +1,35 @@
 from rest_framework import serializers
 from accounts.models import User
 from accounts.enums import TypeChoice
+from accounts.serializers import SubScriptionSerializer
+from backlinks.models import Backlink
+from authors.models import WorkingLinkRequest, LinkICanBuild
 from .models import Subscription
 
 
 class UserListSerializer(serializers.ModelSerializer):
+    links_requested = serializers.SerializerMethodField()
+    links_built = serializers.SerializerMethodField()
     class Meta:
         model = User
-        fields = ["uid", "username", "email", "first_name", "last_name", "type", "is_suspended"]
+        fields = [
+            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login"
+        ]
+    
+    def get_links_requested(self, obj: User):
+        return Backlink.objects.filter(user=obj).count()
+    
+    def get_links_built(self, obj: User):
+        return WorkingLinkRequest.objects.filter(author=obj, type=WorkingLinkRequest.TypeEnum.BUILT.value).count()
 
 
-class UserDetailSerializer(serializers.ModelSerializer):
+class UserDetailSerializer(UserListSerializer):
+    plan = SubScriptionSerializer()
     class Meta:
         model = User
         fields = [
             "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
-            "profile_picture","last_login"    
+            "profile_picture","last_login", "links_requested", "links_built",
         ]
 
 
@@ -40,3 +54,26 @@ class SubScriptionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("One of infinite websites and website per month must be set")
         super().validate(attrs)
         return attrs
+
+
+class AuthorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["uid", "first_name", "last_name", "email"]
+
+
+class RelatedLinkSerializer(serializers.ModelSerializer):
+    author = AuthorSerializer()
+    class Meta:
+        model = LinkICanBuild
+        fields = ["uid", "site", "author", "price", "status"]
+
+
+class AuthorSitesSerializer(serializers.Serializer):
+    uid = serializers.UUIDField()
+    site = serializers.CharField()
+    related_links = serializers.SerializerMethodField()
+
+    def get_related_links(self, obj: LinkICanBuild):
+        related_links = LinkICanBuild.objects.filter(domain=obj.domain)
+        return RelatedLinkSerializer(related_links, many=True).data

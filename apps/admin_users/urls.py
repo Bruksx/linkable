@@ -12,4 +12,9 @@ urlpatterns = [
     path("users/<user_uid>/send-password-reset-email", views.SendPasswordResetEmail.as_view()),
     path("subscription/", views.CreateSubscription.as_view()),
     path("subscription/<subscription_uid>", views.SubscriptionDetails.as_view()),
+    path("authors", views.AuthorList.as_view()),
+    path("author-sites", views.AuthorSiteList.as_view()),
+    path("author-sites/accept", views.AcceptAuthorLink.as_view()),
+    path("author-sites/reject", views.RejectAuthorLink.as_view()),
+    path("author-sites/delete", views.DeleteAuthorLink.as_view()),
 ]
