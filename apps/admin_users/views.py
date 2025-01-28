@@ -1,5 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.db import transaction
+from django.db.models import Q, Subquery, OuterRef, Prefetch
 from rest_framework.views import APIView
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
@@ -13,6 +14,7 @@ from core.mixins import ValidateSerializerMixin
 from django.core.mail import send_mail
 from config import settings
 from .models import Subscription
+from authors.models import LinkICanBuild
 
 
 class UserCounts(APIView):
@@ -36,6 +38,20 @@ class UserList(GenericAPIView):
 
     def get(self, request, **args):
         users = User.objects.order_by("updated_at")
+        search = request.GET.get("search")
+        type_ = request.GET.get("filter_type")
+        if search:
+            users = users.filter(
+                Q(first_name__icontains=search) |
+                Q(last_name__icontains=search) |
+                Q(email__icontains=search)
+            )
+        if type_ == "all":
+            type_ = ""
+        if type_:
+            users = users.filter(
+                type=type_,
+            )
         page = self.paginate_queryset(users)
         response = self.get_paginated_response(serializers.UserListSerializer(page, many=True).data)
         return response
@@ -172,4 +188,67 @@ class SubscriptionDetails(GenericAPIView, ValidateSerializerMixin):
         })
 
 
-"""class AddAndListResources()"""
+class AuthorSiteList(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, **args):
+        links = LinkICanBuild.objects.distinct("domain")
+        search = request.GET.get("search")
+        filter_author = request.GET.get("filter_author")
+        if search:
+            links = links.filter(
+                site__icontains=search
+            )
+        if filter_author:
+            author = get_object_or_404(User, type=TypeChoice.AUTHOR.value, uid=filter_author)
+            links = links.filter(author=author)
+        page = self.paginate_queryset(links)
+        return Response({
+            "links": serializers.AuthorSitesSerializer(page, many=True).data
+        })
+    
+
+class AuthorList(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, **args):
+        authors = User.objects.filter(type=TypeChoice.AUTHOR.value)
+        return Response({
+            "authors": serializers.AuthorSerializer(authors, many=True).data
+        })
+
+
+class AcceptAuthorLink(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, **args):
+        author_link_uids = request.data.get("author_link_uids", [])
+        links = LinkICanBuild.objects.filter(uid__in=author_link_uids)
+        links.update(status=LinkICanBuild.StatusEnum.ACCEPTED.value)
+        return Response({
+            "details": "accepted"
+        })
+
+
+class RejectAuthorLink(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, **args):
+        author_link_uids = request.data.get("author_link_uids", [])
+        links = LinkICanBuild.objects.filter(uid__in=author_link_uids)
+        links.update(status=LinkICanBuild.StatusEnum.REJECTED.value)
+        return Response({
+            "details": "rejected"
+        })
+
+
+class DeleteAuthorLink(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, **args):
+        author_link_uids = request.data.get("author_link_uids", [])
+        links = LinkICanBuild.objects.filter(uid__in=author_link_uids)
+        links.delete()
+        return Response({
+            "details": "deleted"
+        })
