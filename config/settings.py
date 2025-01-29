@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'admin_users',
     'backlinks',
     'authors',
+    'webhooks',
 
     #3rd party
     'storages',
