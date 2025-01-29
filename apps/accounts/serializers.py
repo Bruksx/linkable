@@ -104,7 +104,10 @@ class AuthUserSerializer(serializers.ModelSerializer):
         if last_plan:
             last_plan_date = last_plan.created_at
             next_month = (last_plan_date + timedelta(days=28))
-            next_month_date = datetime(day=last_plan_date.day, month=next_month.month, year=next_month.year).replace(tzinfo=pytz.UTC)
+            try:
+                next_month_date = datetime(day=last_plan_date.day, month=next_month.month, year=next_month.year).replace(tzinfo=pytz.UTC)
+            except ValueError:
+                next_month_date = datetime(day=1, month=next_month.month + 1, year=next_month.year).replace(tzinfo=pytz.UTC)
             remaining_time = next_month_date - timezone.now()
             return remaining_time.days
     
