@@ -60,28 +60,6 @@ def fetch_search_results(search_uid):
         topic = ai_search.primary_keyword
         sites = Site.objects.filter(link_list=ai_search.source)
         urls = ",".join([site.url for site in sites])
-        r = ai_results_fetcher.get_results(landing_page, topic, urls)
-        if r.status_code == 200:
-            with transaction.atomic():
-                ai_search.results = r.json()
-                ai_search.status = SearchStatus.BUILT.value
-                ai_search.save()
-                for result_dict in r.json().get("result", []):
-                    result = SearchResult(
-                        ai_search= ai_search, 
-                        url = result_dict.get("url"),
-                        site = Site.objects.filter(link_list__user=ai_search.website.user).first(),
-                    )
-                    domain_url = get_domain(result.url)
-                    domain, _ = Domain.objects.get_or_create(address=domain_url)
-                    result.domain = domain
-                    result.save()
-                    for sentence_dict in result_dict.get("sentences"):
-                        sentence = ResultSentence(
-                            search_result = result,
-                            highlight_link = sentence_dict.get("highlight_link"),
-                            complete_sentence = sentence_dict.get("complete_sentence")
-                        )
-                        sentence.save()
-            return r.json()
+        r = ai_results_fetcher.request_results(landing_page, topic, urls, str(ai_search.uid))
+        return r.json()
     return r.text
