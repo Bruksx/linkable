@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'admin_users',
     'backlinks',
     'authors',
+    'webhooks',
 
     #3rd party
     'storages',
@@ -78,6 +79,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'accounts.middlewares.DisallowSuspendedUsersMiddleware',
     'accounts.middlewares.PingLastLoginMiddleware',
+    'webhooks.middleware.WebhookLoggingMiddleware', 
 ]
 
 CORS_ALLOW_ALL_ORIGINS = True

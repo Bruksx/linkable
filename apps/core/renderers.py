@@ -22,6 +22,10 @@ class CustomRenderer(renderers.JSONRenderer):
                 'data': None,
                 'message': details if details else detail
             }, accepted_media_type, renderer_context)
+        
+        elif isinstance(data, dict) and code != 200:
+            message = extract_error(data)
+            print(message)
 
         response = {
             'code': code,
@@ -30,3 +34,13 @@ class CustomRenderer(renderers.JSONRenderer):
         }
 
         return json.dumps(response)
+
+def extract_error(data: dict):
+    for key, value in data.items():
+        for error in value:
+            if error:
+                if isinstance(error, dict):
+                    first_key = list(error.keys())[0]
+                    return f"{first_key}: {error[first_key][0]}"
+                if isinstance(error, list):
+                    return extract_error(error[0])
