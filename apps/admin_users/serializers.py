@@ -5,6 +5,7 @@ from accounts.serializers import SubScriptionSerializer
 from backlinks.models import Backlink
 from authors.models import WorkingLinkRequest, LinkICanBuild
 from .models import Subscription
+from accounts.enums import TypeChoice
 
 
 class UserListSerializer(serializers.ModelSerializer):
@@ -13,7 +14,8 @@ class UserListSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login"
+            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login",
+            "ip_address"
         ]
     
     def get_links_requested(self, obj: User):
@@ -29,7 +31,7 @@ class UserDetailSerializer(UserListSerializer):
         model = User
         fields = [
             "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
-            "profile_picture","last_login", "links_requested", "links_built",
+            "profile_picture","last_login", "links_requested", "links_built", "ip_address"
         ]
 
 
@@ -77,3 +79,26 @@ class AuthorSitesSerializer(serializers.Serializer):
     def get_related_links(self, obj: LinkICanBuild):
         related_links = LinkICanBuild.objects.filter(domain=obj.domain)
         return RelatedLinkSerializer(related_links, many=True).data
+
+
+class CreateUserSerializer(serializers.ModelSerializer):
+    email = serializers.CharField(required=True)
+    first_name = serializers.CharField(required=True)
+    last_name = serializers.CharField(required=True)
+    type = serializers.ChoiceField(
+        choices=TypeChoice
+    )
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email", "password", "type"]
+
+
+class UpdateUserSerializer(serializers.ModelSerializer):
+    first_name = serializers.CharField(required=True)
+    last_name = serializers.CharField(required=True)
+    type = serializers.ChoiceField(
+        choices=TypeChoice
+    )
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email", "password", "type"]

@@ -15,6 +15,7 @@ from django.core.mail import send_mail
 from config import settings
 from .models import Subscription
 from authors.models import LinkICanBuild
+from core.emails import send_passoword_reset_email
 
 
 class UserCounts(APIView):
@@ -33,8 +34,14 @@ class UserCounts(APIView):
         })
 
 
-class UserList(GenericAPIView):
+class UserList(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get_serializer(self, *args, **kwargs):
+        if self.request.method == "POST":
+            self.serializer_class = serializers.CreateUserSerializer
+            return serializers.CreateUserSerializer
+        return super().get_serializer(*args, **kwargs)  
 
     def get(self, request, **args):
         users = User.objects.order_by("updated_at")
@@ -56,9 +63,34 @@ class UserList(GenericAPIView):
         response = self.get_paginated_response(serializers.UserListSerializer(page, many=True).data)
         return response
     
+    def post(self, request, *args):
+        data = self.validate_serializer(request)
+        password = data.pop("password")
+        if User.objects.filter(
+            email=data["email"]
+        ).exists():
+            return Response({
+                "details": "User with this email already exists"
+            })
+        user = User(
+            **data
+        )
+        user.set_password(password)
+        user.save()
+        send_passoword_reset_email(user)
+        return Response({
+            "user": serializers.UserDetailSerializer(user).data
+        })
+    
 
-class UserDetails(GenericAPIView):
+class UserDetails(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get_serializer(self, *args, **kwargs):
+        if self.request.method == "PATCH":
+            self.serializer_class = serializers.UpdateUserSerializer
+            return serializers.UpdateUserSerializer
+        return super().get_serializer(*args, **kwargs) 
 
     def get(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
@@ -72,6 +104,18 @@ class UserDetails(GenericAPIView):
         return Response({
             "user": serializers.UserDetailSerializer(user).data
         })
+    
+    def patch(self, request, user_uid, **args):
+        data = self.validate_serializer(request)
+        user = get_object_or_404(User, uid=user_uid)
+        for field in data:
+            if hasattr(user, field):
+                setattr(user, field, data[field])
+        user.save()
+        return Response({
+            "user": serializers.UserDetailSerializer(user).data
+        })
+
 
 
 class ChangeRole(GenericAPIView, ValidateSerializerMixin):
@@ -81,7 +125,7 @@ class ChangeRole(GenericAPIView, ValidateSerializerMixin):
     def patch(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
         valid_data = self.validate_serializer(request)
-        user.role = valid_data["role"]
+        user.type = valid_data["role"]
         user.save()
         return Response({
             "user": serializers.UserDetailSerializer(user).data
