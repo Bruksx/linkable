@@ -17,7 +17,6 @@ def scrape_urls(link_list_uid):
         sites = Site.objects.filter(link_list=link_list)
         domains = [site.domain.address for site in sites]
         r = ai_crawler.crawl_sites(domains)
-        print(r.json())
         if r.status_code == 200:
             json = r.json()
             if json.get("message") == "All domains were successfully scraped." or json.get("message") == 'All requested domains have been previously scraped.","domains_scraped':
