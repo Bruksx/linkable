@@ -151,7 +151,7 @@ class ResultSerializer(serializers.ModelSerializer):
 class WebsiteMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = Website
-        fields = ["uid", "name", "company_name"]
+        fields = ["uid", "name", "company_name", "price"]
 
 
 class AISearchSerializer(serializers.ModelSerializer):
@@ -183,13 +183,17 @@ class AISearchSerializer(serializers.ModelSerializer):
 
 class AISearchResultsSerializer(AISearchSerializer):
     results = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
     class Meta:
         model = AISearch
-        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "results"]
+        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "results", "price"]
     
     def get_results(self, obj:AISearch):
         results = SearchResult.objects.filter(ai_search=obj)
-        return ResultSerializer(results, many=True).data        
+        return ResultSerializer(results, many=True).data
+
+    """def get_price(self, obj:AISearch):
+        if  """   
 
 
 class AISearchDashboardSerializer(serializers.ModelSerializer):
