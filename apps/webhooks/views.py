@@ -90,13 +90,10 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         for result in data.result:
             domain_url = get_domain(result.url)
             if ai_search.source:
-                site = Site.objects.filter(
-                        link_list__user=ai_search.website.user,
-                        domain=domain_url,
-                ).first()
+                site = Site.objects.filter(link_list__user=ai_search.user, domain__address=domain_url).first()
             else:
                 site = Site.objects.filter(
-                    domain=domain_url
+                    domain__address=domain_url
                 )
             search_result = SearchResult(
                 ai_search= ai_search, 
@@ -108,7 +105,7 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
             result_objs.append(search_result)
             for sentence in result.sentences:
                 sentence_instance = ResultSentence(
-                    search_result = result,
+                    search_result = search_result,
                     highlight_link = sentence.highlight_link,
                     complete_sentence = sentence.complete_sentence,
                 )
