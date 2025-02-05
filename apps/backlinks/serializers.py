@@ -3,6 +3,7 @@ from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSente
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
+from core.utils.domain import get_domain
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
@@ -137,7 +138,6 @@ class ResultSerializer(serializers.ModelSerializer):
                 ).exists()
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
-        #return obj.backlink_set.filter(search_result__url=obj.url, user=obj.ai_search.source.user).exists()
         return Backlink.objects.filter(
                     user=obj.ai_search.source.user,
                     search_result__url=obj.url,
@@ -151,7 +151,7 @@ class ResultSerializer(serializers.ModelSerializer):
 class WebsiteMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = Website
-        fields = ["uid", "name", "company_name", "price"]
+        fields = ["uid", "name", "company_name"]
 
 
 class AISearchSerializer(serializers.ModelSerializer):
@@ -183,17 +183,14 @@ class AISearchSerializer(serializers.ModelSerializer):
 
 class AISearchResultsSerializer(AISearchSerializer):
     results = serializers.SerializerMethodField()
-    price = serializers.SerializerMethodField()
+
     class Meta:
         model = AISearch
-        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "results", "price"]
+        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "results",]
     
     def get_results(self, obj:AISearch):
         results = SearchResult.objects.filter(ai_search=obj)
         return ResultSerializer(results, many=True).data
-
-    """def get_price(self, obj:AISearch):
-        if  """   
 
 
 class AISearchDashboardSerializer(serializers.ModelSerializer):

@@ -106,13 +106,13 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
             domain, _ = Domain.objects.get_or_create(address=domain_url)
             search_result.domain = domain
             result_objs.append(search_result)
-            for sentence_dict in result.se:
-                sentence = ResultSentence(
+            for sentence in result.sentences:
+                sentence_instance = ResultSentence(
                     search_result = result,
-                    highlight_link = sentence_dict.get("highlight_link"),
-                    complete_sentence = sentence_dict.get("complete_sentence")
+                    highlight_link = sentence.highlight_link,
+                    complete_sentence = sentence.complete_sentence,
                 )
-                sentence_objs.append(sentence)
+                sentence_objs.append(sentence_instance)
         SearchResult.objects.bulk_create(result_objs)
         ResultSentence.objects.bulk_create(sentence_objs)
         return Response({})
