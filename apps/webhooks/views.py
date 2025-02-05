@@ -10,6 +10,8 @@ from backlinks.enums import SearchStatus
 from . import serializers
 from django.shortcuts import get_object_or_404
 from django.db import transaction
+from dacite import from_dict
+from backlinks.dataclasses import Data
 
 
 class StripeWebhook(APIView):
@@ -84,23 +86,33 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         ai_search.status = SearchStatus.BUILT.value
         result_objs = []
         sentence_objs = []
-        for result_dict in valid_data.get("result", []):
-            result = SearchResult(
-                ai_search= ai_search, 
-                url = result_dict.get("url"),
-                site = Site.objects.filter(link_list__user=ai_search.website.user).first(),
-            )
+        data = from_dict(Data, valid_data)
+        for result in data.result:
             domain_url = get_domain(result.url)
-            domain, _ = Domain.objects.get_or_create(address=domain_url)
-            result.domain = domain
-            result_objs.append(result)
-            for sentence_dict in result_dict.get("sentences"):
-                sentence = ResultSentence(
-                    search_result = result,
-                    highlight_link = sentence_dict.get("highlight_link"),
-                    complete_sentence = sentence_dict.get("complete_sentence")
+            if ai_search.source:
+                site = Site.objects.filter(
+                        link_list__user=ai_search.website.user,
+                        domain=domain_url,
+                ).first()
+            else:
+                site = Site.objects.filter(
+                    domain=domain_url
                 )
-                sentence_objs.append(sentence)
+            search_result = SearchResult(
+                ai_search= ai_search, 
+                url = result.url,
+                site = site,
+            )
+            domain, _ = Domain.objects.get_or_create(address=domain_url)
+            search_result.domain = domain
+            result_objs.append(search_result)
+            for sentence in result.sentences:
+                sentence_instance = ResultSentence(
+                    search_result = result,
+                    highlight_link = sentence.highlight_link,
+                    complete_sentence = sentence.complete_sentence,
+                )
+                sentence_objs.append(sentence_instance)
         SearchResult.objects.bulk_create(result_objs)
         ResultSentence.objects.bulk_create(sentence_objs)
         return Response({})
