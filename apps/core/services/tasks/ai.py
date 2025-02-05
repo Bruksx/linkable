@@ -3,6 +3,7 @@ from backlinks.models import AISearch, Site, SearchResult, LinkList, Domain, Res
 from backlinks.enums import SearchStatus, LinkFinderStatus
 from django.db import transaction
 from core.utils.domain import get_domain
+from requests.exceptions import JSONDecodeError
 
 
 ai_crawler = AICRAWLER
@@ -61,5 +62,8 @@ def fetch_search_results(search_uid):
         sites = Site.objects.filter(link_list=ai_search.source)
         urls = ",".join([site.url for site in sites])
         r = ai_results_fetcher.request_results(landing_page, topic, urls, str(ai_search.uid))
-        return r.json()
+        try: 
+            return r.json()
+        except JSONDecodeError:
+            return r.text
     return r.text
