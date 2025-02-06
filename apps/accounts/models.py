@@ -97,6 +97,7 @@ class User(AbstractUser, BaseModel):
             data = jwt.decode(password_reset_token, settings.SECRET_KEY, algorithms=["HS256"])
             user = User.objects.filter(id=data["id"]).first()
             user.set_password(new_password)
+            user.has_changed_password = True
             user.save()
             return user
         except:
