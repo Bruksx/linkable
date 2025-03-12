@@ -57,7 +57,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
         return obj.get_token()
     
     def get_available_searches(self, obj: User):
-        return UserSearch.objects.filter(user=obj, backlink=None).count()
+        return UserSearch.objects.filter(user=obj, ai_search=None).count()
     
     def get_available_backlinks(self, obj: User):
         return UserBacklink.objects.filter(user=obj, is_used=False).count()
@@ -133,7 +133,7 @@ class UserProfileSerializer(AuthUserSerializer):
         ]
     
     def get_available_searches(self, obj: User):
-        return UserSearch.objects.filter(user=obj, is_used=False).count()
+        return UserSearch.objects.filter(user=obj, ai_search=None).count()
     
     def get_available_backlinks(self, obj: User):
         return UserBacklink.objects.filter(user=obj, is_used=False).count()
