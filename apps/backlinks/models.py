@@ -135,7 +135,7 @@ class UserAIAnchor(BaseModel):
 class UserSite(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
-    site = models.ForeignKey(Site, on_delete=models.CASCADE, null=True)
+    site = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
 
     class Meta:
         ordering = ["user", "is_used"]
