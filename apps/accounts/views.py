@@ -192,9 +192,7 @@ class SendPasswordResetLink(generics.GenericAPIView, ValidateSerializerMixin):
             return Response({
                 "message":"an account with this email does not exists"
             }, 400)
-        token = user.get_password_reset_token()
-        url = f"{settings.FRONTEND_BASEURL}reset-password?token={token}"
-        send_passoword_reset_email(user, url)
+        send_passoword_reset_email(user)
         return Response({
             "message":"Password reset link has been sent"
         })

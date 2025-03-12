@@ -56,6 +56,8 @@ class User(AbstractUser, BaseModel):
     type = models.CharField(max_length=16, default=TypeChoice.USER.value, choices=TypeChoice.choices())
     role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
     objects = CustomUserManager()
+    ip_address = models.GenericIPAddressField(null=True)
+    has_changed_password = models.BooleanField(default=True)
 
     discovery = models.ForeignKey("Discovery", on_delete=models.SET_NULL, null=True)
 
@@ -95,6 +97,7 @@ class User(AbstractUser, BaseModel):
             data = jwt.decode(password_reset_token, settings.SECRET_KEY, algorithms=["HS256"])
             user = User.objects.filter(id=data["id"]).first()
             user.set_password(new_password)
+            user.has_changed_password = True
             user.save()
             return user
         except:

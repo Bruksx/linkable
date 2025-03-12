@@ -13,9 +13,9 @@ class Result:
 
 @dataclass
 class Data:
-    topic: str
-    result: List[Result]
-    domain_list: List[str]
-    landing_page: str
-    domain_not_found: List[str]
-    generated_phrases: List[str]
+    topic: Optional[str]
+    result: Optional[List[Result]]
+    domain_list: Optional[List[str]]
+    landing_page: Optional[str]
+    domain_not_found: Optional[List[str]]
+    generated_phrases: Optional[List[str]]

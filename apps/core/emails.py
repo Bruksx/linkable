@@ -1,9 +1,10 @@
 from django.core.mail import send_mail, EmailMultiAlternatives
 from django.template.loader import render_to_string
 from admin_users.models import Support, SupportAttatchment
-from config.settings import MEDIA_URL
+from config.settings import MEDIA_URL, FRONTEND_BASEURL
 import requests
 import os
+from accounts.models import User
 
 
 def send_verification_code(otp, receiver_email, first_name):
@@ -22,7 +23,9 @@ def send_verification_code(otp, receiver_email, first_name):
     )
 
 
-def send_passoword_reset_email(user, reset_url):
+def send_passoword_reset_email(user: User):
+    token = user.get_token()
+    reset_url = f"{FRONTEND_BASEURL}reset-password?token={token}"
     context = {
         "reset_url": reset_url,
         "user": user,
@@ -30,12 +33,12 @@ def send_passoword_reset_email(user, reset_url):
     plain_text = render_to_string("emails/text/password_reset.txt", context)
     html = render_to_string("emails/html/password_reset.html", context)
     send_mail(
-            "Reset your password",
-            plain_text,
-            "no-reply@link-able.com",
-            [user.email,],
-            html_message=html
-        )
+        "Reset your password",
+        plain_text,
+        "no-reply@link-able.com",
+        [user.email,],
+        html_message=html
+    )
 
 
 def send_support_email(support: Support):

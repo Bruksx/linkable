@@ -79,7 +79,8 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'accounts.middlewares.DisallowSuspendedUsersMiddleware',
     'accounts.middlewares.PingLastLoginMiddleware',
-    'webhooks.middleware.WebhookLoggingMiddleware', 
+    'webhooks.middleware.WebhookLoggingMiddleware',
+    'accounts.middlewares.SaveUserIPMiddleware',
 ]
 
 CORS_ALLOW_ALL_ORIGINS = True
