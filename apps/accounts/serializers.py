@@ -57,7 +57,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
         return obj.get_token()
     
     def get_available_searches(self, obj: User):
-        return UserSearch.objects.filter(user=obj, is_used=False).count()
+        return UserSearch.objects.filter(user=obj, backlink=None).count()
     
     def get_available_backlinks(self, obj: User):
         return UserBacklink.objects.filter(user=obj, is_used=False).count()
@@ -78,7 +78,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
         return UserAIAnchor.objects.filter(user=obj, is_used=False).count()
     
     def get_available_sites(self, obj: User):
-        return UserSite.objects.filter(user=obj, is_used=False).count()
+        return UserSite.objects.filter(user=obj, site=None).count()
     
     def get_last_subscription_timestamp(self, obj: User):
         last_plan = UserPlan.objects.filter(user=obj).last()
@@ -154,7 +154,7 @@ class UserProfileSerializer(AuthUserSerializer):
         return UserAIAnchor.objects.filter(user=obj, is_used=False).count()
     
     def get_available_sites(self, obj: User):
-        return UserSite.objects.filter(user=obj, is_used=False).count()
+        return UserSite.objects.filter(user=obj, site=None).count()
     
     def get_last_subscription_timestamp(self, obj: User):
         last_plan = UserPlan.objects.filter(user=obj).last()
