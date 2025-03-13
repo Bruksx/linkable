@@ -54,12 +54,12 @@ class Role(BaseModel):
 # Create your models here.
 class User(AbstractUser, BaseModel):
     type = models.CharField(max_length=16, default=TypeChoice.USER.value, choices=TypeChoice.choices())
-    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
+    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, blank=True)
     objects = CustomUserManager()
-    ip_address = models.GenericIPAddressField(null=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
     has_changed_password = models.BooleanField(default=True)
 
-    discovery = models.ForeignKey("Discovery", on_delete=models.SET_NULL, null=True)
+    discovery = models.ForeignKey("Discovery", on_delete=models.SET_NULL, null=True, blank=True)
 
 
     plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True, blank=True)
