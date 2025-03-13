@@ -128,7 +128,7 @@ class ChangeRole(GenericAPIView, ValidateSerializerMixin):
         user.type = valid_data["role"]
         user.save()
         return Response({
-            "user": serializers.UserDetailSerializer(user).data
+            "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
 
 
