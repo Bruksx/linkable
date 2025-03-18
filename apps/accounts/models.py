@@ -1,5 +1,6 @@
 from django.db import models
 import stripe.error
+from datetime import datetime
 from core.models import BaseModel
 from django.contrib.auth.models import BaseUserManager, AbstractUser
 from django_softdelete.managers import SoftDeleteManager
@@ -95,12 +96,15 @@ class User(AbstractUser, BaseModel):
     def reset_password_from_token(cls, password_reset_token, new_password):
         try:
             data = jwt.decode(password_reset_token, settings.SECRET_KEY, algorithms=["HS256"])
-            user = User.objects.filter(id=data["id"]).first()
-            user.set_password(new_password)
-            user.has_changed_password = True
-            user.save()
-            return user
-        except:
+            user = User.objects.filter(id=data["user_id"]).first()
+            timestamp = datetime.fromisoformat(data["timestamp"])
+            expires_at = timestamp + timedelta(minutes=15)
+            if timezone.now() < expires_at:
+                user.set_password(new_password)
+                user.has_changed_password = True
+                user.save()
+                return user
+        except Exception as e:
             return False
     
     def create_stripe_customer(self):
