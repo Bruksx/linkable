@@ -183,14 +183,21 @@ class AISearchSerializer(serializers.ModelSerializer):
 
 class AISearchResultsSerializer(AISearchSerializer):
     results = serializers.SerializerMethodField()
+    generated_phrases = serializers.SerializerMethodField()
 
     class Meta:
         model = AISearch
-        fields = ["uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "results",]
+        fields = ["uid", "primary_keyword", "generated_phrases", "page_url", "status", "created_at", "source", "website", "results",]
     
     def get_results(self, obj:AISearch):
         results = SearchResult.objects.filter(ai_search=obj)
         return ResultSerializer(results, many=True).data
+    
+    def get_generated_phrases(self, obj:AISearch):
+        results = obj.results
+        if results:
+            return results.get("generated_phrases")
+    
 
 
 class AISearchDashboardSerializer(serializers.ModelSerializer):
