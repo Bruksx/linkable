@@ -8,6 +8,7 @@ from core.emails import send_verification_code, send_passoword_reset_email
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, get_list_or_404
 from django.db import transaction
+from django_q.tasks import async_task
 from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery, Transaction
 from config import settings
 from admin_users.models import Subscription, Resource
@@ -335,7 +336,7 @@ class SetPlan(generics.GenericAPIView):
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
             url = user.get_latest_subscription_invoice_url()
-            user.add_subscription_items()
+            async_task(user.add_subscription_items())
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
             user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
