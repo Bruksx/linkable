@@ -336,7 +336,7 @@ class SetPlan(generics.GenericAPIView):
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
             url = user.get_latest_subscription_invoice_url()
-            async_task(user.add_subscription_items())
+            async_task(user.add_subscription_items)
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
             user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
