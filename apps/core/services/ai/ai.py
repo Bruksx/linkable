@@ -10,7 +10,6 @@ class AICRAWLER():
         url_string = ",".join(urls)
         data = {"url": url_string}
         endpoint = "scrape"
-        print(data)
         return crawl_client.post(endpoint, data=data)
 
 class AIResultsFetcher():
