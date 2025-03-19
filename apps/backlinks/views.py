@@ -435,6 +435,8 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.filter(is_interested=True)
         elif type_ == backlink_enums.SearchType.NOT_INTERESTED.value:
             results = results.filter(is_interested=False)
+        elif type_ == backlink_enums.SearchType.OPPORTUNITIES.value:
+            results = results.filter(is_interested=None)
 
         existing_backlinks = request.GET.get("existing_backlinks")
         if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
