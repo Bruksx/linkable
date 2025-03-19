@@ -199,10 +199,10 @@ class User(AbstractUser, BaseModel):
     def clear_unused_sub_items(self):
         from backlinks.models import UserSearch, UserWebsite, UserSite, UserAIAnchor
 
-        UserSearch.objects.filter(user=self, is_used=False).delete()
-        UserWebsite.objects.filter(user=self, is_used=False).delete()
-        UserSite.objects.filter(user=self, is_used=False).delete()
-        UserAIAnchor.objects.filter(user=self, is_used=False).delete()
+        UserSearch.objects.filter(user=self, ai_search=None).delete()
+        UserWebsite.objects.filter(user=self, website=None).delete()
+        UserSite.objects.filter(user=self, site=None).delete()
+        UserAIAnchor.objects.filter(user=self, search_result=None).delete()
     
     def add_subscription_items(self):
         from backlinks.models import UserSearch, UserWebsite, UserSite, UserAIAnchor
