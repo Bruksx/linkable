@@ -565,7 +565,7 @@ class AISearchResultsStats(GenericAPIView):
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
         intersted = results.filter(is_interested=True).count()
         not_interested = results.filter(is_interested=False).count()
-        opportunities = results.count()
+        opportunities = results.filter(is_interested=None).count()
         return  Response({
             "opportunities": opportunities,
             "interested": intersted,
