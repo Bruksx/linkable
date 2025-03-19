@@ -82,8 +82,9 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
         ai_search.status = SearchStatus.BUILT.value
-        ai_search.save()
+        ai_search.results = data.result
         ai_search.status = SearchStatus.BUILT.value
+        ai_search.save()
         result_objs = []
         sentence_objs = []
         data = from_dict(Data, valid_data)
