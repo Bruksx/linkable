@@ -161,15 +161,17 @@ class AISearchSerializer(serializers.ModelSerializer):
     interests = serializers.SerializerMethodField()
     interested = serializers.SerializerMethodField()
     not_interested = serializers.SerializerMethodField()
+    generated_phrases = serializers.SerializerMethodField()
+
     class Meta:
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
-            "interests", "interested", "not_interested", "created_at", "state", "screenshot",
+            "interests", "interested", "not_interested", "created_at", "state", "screenshot", "generated_phrases"
         ]
     
     def get_opportunities(self, obj):
-        return SearchResult.objects.filter(ai_search=obj).count()
+        return SearchResult.objects.filter(ai_search=obj, is_interested=None).count()
     
     def get_interests(self, obj):
         return SearchResult.objects.filter(ai_search=obj, is_interested=True).count()
@@ -179,6 +181,11 @@ class AISearchSerializer(serializers.ModelSerializer):
     
     def get_not_interested(self, obj):
         return SearchResult.objects.filter(ai_search=obj, is_interested=False).count()
+    
+    def get_generated_phrases(self, obj:AISearch):
+        results = obj.results
+        if results:
+            return results.get("generated_phrases")
     
 
 class AISearchResultsSerializer(AISearchSerializer):
