@@ -83,7 +83,7 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
         ai_search.status = SearchStatus.BUILT.value
         data = from_dict(Data, valid_data)
-        ai_search.results = data.result
+        ai_search.results = valid_data["result"]
         ai_search.status = SearchStatus.BUILT.value
         ai_search.save()
         result_objs = []
@@ -95,7 +95,7 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
             else:
                 site = Site.objects.filter(
                     domain__address=domain_url
-                )
+                ).first()
             search_result = SearchResult(
                 ai_search= ai_search, 
                 url = result.url,
