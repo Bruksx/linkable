@@ -5,15 +5,19 @@ from .models import (
 )
 
 class UserSiteAdmin(admin.ModelAdmin):
-    list_display = ("user", "site", "is_used")  # Adding extra columns
+    list_display = ("user", "site", "is_used")
 
     def full_name(self, obj):
         return obj.full_name()
 
+class AISearchAdmin(admin.ModelAdmin):
+    list_display = ("user", "primary_keyword", "status")
+    ordering = ("user",)
+
 
 # Register your models here.
 admin.site.register(Domain)
-admin.site.register(AISearch)
+admin.site.register(AISearch, AISearchAdmin)
 admin.site.register(Website)
 admin.site.register(SearchResult)
 admin.site.register(Backlink)
