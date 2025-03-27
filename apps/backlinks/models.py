@@ -57,6 +57,7 @@ class AISearch(BaseModel):
     results = models.JSONField(null=True)
     state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
     screenshot = models.ImageField(null=True, upload_to='media/screenshots')
+    generated_phrases = models.JSONField(null=True)
 
     def __str__(self) -> str:
         return f"{self.page_url}"
