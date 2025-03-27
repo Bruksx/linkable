@@ -161,7 +161,6 @@ class AISearchSerializer(serializers.ModelSerializer):
     interests = serializers.SerializerMethodField()
     interested = serializers.SerializerMethodField()
     not_interested = serializers.SerializerMethodField()
-    generated_phrases = serializers.SerializerMethodField()
 
     class Meta:
         model = AISearch
@@ -181,11 +180,6 @@ class AISearchSerializer(serializers.ModelSerializer):
     
     def get_not_interested(self, obj):
         return SearchResult.objects.filter(ai_search=obj, is_interested=False).count()
-    
-    def get_generated_phrases(self, obj:AISearch):
-        results = obj.results
-        if results:
-            return results.get("generated_phrases")
     
 
 class AISearchResultsSerializer(AISearchSerializer):

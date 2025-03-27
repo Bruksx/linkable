@@ -335,7 +335,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_source_uid = request.GET.get("filter_source_uid")
         filter = request.GET.get("filter")
-        ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
+        ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
         if search:
             ai_searches = ai_searches.filter(
                 Q(page_url__icontains=search) |
