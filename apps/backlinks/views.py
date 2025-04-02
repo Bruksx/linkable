@@ -501,6 +501,25 @@ class RetrieveAIsearch(GenericAPIView):
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
+
+
+class RerunSearch(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, *args):
+        user: User = request.user
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
+        async_task(
+            fetch_search_results, 
+            search_uid=str(ai_search.uid),
+            q_options={
+                "retry": 60 * 6,
+                "timeout": 60 * 5,
+            }
+        )
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
     
 
 class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
