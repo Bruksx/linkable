@@ -2,8 +2,9 @@ from urllib.parse import urlparse
 import tldextract
 
 def get_domain(url):
-    parsed_url = urlparse(url)
-    return parsed_url.netloc
+    result = tldextract.extract(url)
+    dot = "." if result.subdomain else ""
+    return f"{result.subdomain}{dot}{result.registered_domain}"
 
 def is_root_domain(url):
     extracted = tldextract.extract(url)

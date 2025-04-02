@@ -2,7 +2,8 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
-    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
+    RootDomain,
 )
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
@@ -265,9 +266,18 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
         for s in valid_data.get("sites", []):
-            domain = get_domain(s["url"])
-            domain_instance, _ = Domain.objects.get_or_create(address=domain)
-            site, created = Site.objects.get_or_create(link_list=link_list, url=s["url"], domain=domain_instance)
+            domain_address = get_domain(s["url"])
+            root_domain_address = get_root_domain(s["url"])
+            domain, domain_is_created = Domain.objects.get_or_create(address=domain_address)
+            if not domain_is_created:
+                root_domain = RootDomain(
+                    address=root_domain_address
+                )
+                root_domain.save()
+                domain.root = root_domain
+                domain.save()
+            site, created = Site.objects.get_or_create(link_list=link_list, domain=domain)
+            site.url = s["url"]
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()

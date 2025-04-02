@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, UserWebsite,
-    UserSite
+    UserSite, RootDomain
 )
 
 class UserSiteAdmin(admin.ModelAdmin):
@@ -15,8 +15,12 @@ class AISearchAdmin(admin.ModelAdmin):
     ordering = ("user",)
 
 
+class DomainAdmin(admin.ModelAdmin):
+    list_display = ("root", "address")
+
+
 # Register your models here.
-admin.site.register(Domain)
+admin.site.register(Domain, DomainAdmin)
 admin.site.register(AISearch, AISearchAdmin)
 admin.site.register(Website)
 admin.site.register(SearchResult)
@@ -28,3 +32,4 @@ admin.site.register(UserWebsite)
 admin.site.register(UserSearch)
 admin.site.register(UserBacklink)
 admin.site.register(UserSite, UserSiteAdmin)
+admin.site.register(RootDomain)
