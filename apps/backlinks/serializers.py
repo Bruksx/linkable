@@ -3,7 +3,7 @@ from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSente
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
-from core.utils.domain import get_domain
+from core.utils.domain import get_domain, get_root_domain
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
@@ -144,8 +144,14 @@ class ResultSerializer(serializers.ModelSerializer):
                 ).exists()
     
     def get_price(self, obj: SearchResult):
-        if obj.site:
-            return str(obj.site.cost)
+        if obj.url:
+            root_address = get_root_domain(obj.url)
+            site = Site.objects.filter(domain__root__address=root_address, link_list=obj.ai_search.source).first()
+            if site:
+                if site.cost:
+                    return str(site.cost)
+        """if obj.site:
+            return str(obj.site.cost)"""
 
 
 class WebsiteMiniSerializer(serializers.ModelSerializer):

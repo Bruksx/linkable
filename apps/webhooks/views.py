@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from core.services.stripe import stripe
 from core.mixins import ValidateSerializerMixin
-from core.utils.domain import get_domain
+from core.utils.domain import get_domain, get_root_domain
 from rest_framework.response import Response
 from rest_framework.generics import GenericAPIView
 from . import handlers
@@ -91,12 +91,10 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         sentence_objs = []
         for result in data.result:
             domain_url = get_domain(result.url)
+            root_domain = get_root_domain(result.url)
+            print(root_domain)
             if ai_search.source:
-                site = Site.objects.filter(link_list__user=ai_search.user, domain__address=domain_url).first()
-            else:
-                site = Site.objects.filter(
-                    domain__address=domain_url
-                ).first()
+                site = Site.objects.filter(link_list__user=ai_search.user, domain__root__address=root_domain).first()
             search_result = SearchResult(
                 ai_search= ai_search, 
                 url = result.url,
