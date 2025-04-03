@@ -340,6 +340,11 @@ class SetPlan(generics.GenericAPIView):
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
             user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
+            user_plan = UserPlan(
+                user=user,
+                plan=plan
+            )
+            user_plan.save()
             return Response({
                         "url": url,
                         "user": account_serializers.UserProfileSerializer(user).data
