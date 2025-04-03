@@ -4,6 +4,7 @@ from backlinks.models import Backlink
 from backlinks.enums import BacklinkStatus
 from django.db import transaction
 from core.services.stripe import stripe
+from django_q.tasks import async_task
 
 
 def handle_charge_succeeded(event_data):
@@ -14,7 +15,7 @@ def handle_charge_succeeded(event_data):
                 plan=user.plan,
         )
         user_plan.save()
-        user.add_subscription_items()
+        async_task(user.add_subscription_items)
 
 
 def handle_subscription_charge_failed(event_data):

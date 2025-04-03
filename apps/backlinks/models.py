@@ -57,9 +57,17 @@ class AISearch(BaseModel):
     results = models.JSONField(null=True)
     state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
     screenshot = models.ImageField(null=True, upload_to='media/screenshots')
+    generated_phrases = models.JSONField(null=True)
 
     def __str__(self) -> str:
         return f"{self.page_url}"
+
+
+class RootDomain(BaseModel):
+    address = models.CharField(max_length=256)
+
+    def __str__(self):
+        return self.address
 
 
 class Domain(BaseModel):
@@ -67,7 +75,8 @@ class Domain(BaseModel):
         PENDING = "Pending"
         READY = "Ready"
         FAILED= "Failed"
-    address = models.CharField(max_length=128)
+    root = models.ForeignKey(RootDomain, on_delete=models.SET_NULL, null=True)
+    address = models.CharField(max_length=256)
     is_scraped = models.BooleanField(default=False)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
 

@@ -2,7 +2,8 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
-    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
+    RootDomain,
 )
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
@@ -265,9 +266,18 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
         for s in valid_data.get("sites", []):
-            domain = get_domain(s["url"])
-            domain_instance, _ = Domain.objects.get_or_create(address=domain)
-            site, created = Site.objects.get_or_create(link_list=link_list, url=s["url"], domain=domain_instance)
+            domain_address = get_domain(s["url"])
+            root_domain_address = get_root_domain(s["url"])
+            domain, domain_is_created = Domain.objects.get_or_create(address=domain_address)
+            if not domain_is_created:
+                root_domain = RootDomain(
+                    address=root_domain_address
+                )
+                root_domain.save()
+                domain.root = root_domain
+                domain.save()
+            site, created = Site.objects.get_or_create(link_list=link_list, domain=domain)
+            site.url = s["url"]
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
@@ -335,7 +345,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_source_uid = request.GET.get("filter_source_uid")
         filter = request.GET.get("filter")
-        ai_searches = AISearch.objects.filter(website__user=request.user).order_by("-updated_at")
+        ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
         if search:
             ai_searches = ai_searches.filter(
                 Q(page_url__icontains=search) |
@@ -435,6 +445,8 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.filter(is_interested=True)
         elif type_ == backlink_enums.SearchType.NOT_INTERESTED.value:
             results = results.filter(is_interested=False)
+        elif type_ == backlink_enums.SearchType.OPPORTUNITIES.value:
+            results = results.filter(is_interested=None)
 
         existing_backlinks = request.GET.get("existing_backlinks")
         if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
@@ -486,6 +498,27 @@ class RetrieveAIsearch(GenericAPIView):
 
     def get(self, request, ai_search_uid, **args):
         ai_search = AISearch.objects.filter(uid=ai_search_uid).first()
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search).data
+        })
+
+
+class RerunSearch(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, *args):
+        user: User = request.user
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
+        ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
+        ai_search.save()
+        async_task(
+            fetch_search_results, 
+            search_uid=str(ai_search.uid),
+            q_options={
+                "retry": 60 * 6,
+                "timeout": 60 * 5,
+            }
+        )
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search).data
         })
@@ -563,7 +596,7 @@ class AISearchResultsStats(GenericAPIView):
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
         intersted = results.filter(is_interested=True).count()
         not_interested = results.filter(is_interested=False).count()
-        opportunities = results.count()
+        opportunities = results.filter(is_interested=None).count()
         return  Response({
             "opportunities": opportunities,
             "interested": intersted,

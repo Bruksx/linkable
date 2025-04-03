@@ -95,14 +95,14 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
     def get(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
         return Response({
-            "user": serializers.UserDetailSerializer(user).data
+            "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
     
     def delete(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
         user.delete()
         return Response({
-            "user": serializers.UserDetailSerializer(user).data
+            "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
     
     def patch(self, request, user_uid, **args):
@@ -113,7 +113,7 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
                 setattr(user, field, data[field])
         user.save()
         return Response({
-            "user": serializers.UserDetailSerializer(user).data
+            "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
 
 
@@ -128,7 +128,7 @@ class ChangeRole(GenericAPIView, ValidateSerializerMixin):
         user.type = valid_data["role"]
         user.save()
         return Response({
-            "user": serializers.UserDetailSerializer(user).data
+            "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
 
 

@@ -1,10 +1,12 @@
 from django.core.mail import send_mail, EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.utils import timezone
 from admin_users.models import Support, SupportAttatchment
-from config.settings import MEDIA_URL, FRONTEND_BASEURL
+from config.settings import MEDIA_URL, FRONTEND_BASEURL, SECRET_KEY
 import requests
 import os
 from accounts.models import User
+import jwt
 
 
 def send_verification_code(otp, receiver_email, first_name):
@@ -24,7 +26,11 @@ def send_verification_code(otp, receiver_email, first_name):
 
 
 def send_passoword_reset_email(user: User):
-    token = user.get_token()
+    payload = {
+        "user_id": user.id,
+        "timestamp": str(timezone.now()),
+    }
+    token = jwt.encode(payload, SECRET_KEY)
     reset_url = f"{FRONTEND_BASEURL}reset-password?token={token}"
     context = {
         "reset_url": reset_url,

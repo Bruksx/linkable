@@ -8,6 +8,7 @@ from core.emails import send_verification_code, send_passoword_reset_email
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, get_list_or_404
 from django.db import transaction
+from django_q.tasks import async_task
 from .models import VerificationCode, User, UserPlan, Role, UserInterest, Interest, Discovery, Transaction
 from config import settings
 from admin_users.models import Subscription, Resource
@@ -335,10 +336,15 @@ class SetPlan(generics.GenericAPIView):
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
             url = user.get_latest_subscription_invoice_url()
-            user.add_subscription_items()
+            async_task(user.add_subscription_items)
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
             user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
+            user_plan = UserPlan(
+                user=user,
+                plan=plan
+            )
+            user_plan.save()
             return Response({
                         "url": url,
                         "user": account_serializers.UserProfileSerializer(user).data
@@ -365,12 +371,12 @@ class Dashboard(generics.GenericAPIView):
         user: User = request.user
         my_websites = Website.objects.filter(user=user).count()
         my_backlinks = Backlink.objects.filter(user=request.user).count()
-        backlink_opportunities = SearchResult.objects.filter(ai_search__website__user=user).count()
+        backlink_opportunities = SearchResult.objects.filter(ai_search__user=user).count()
         average_cost_per_link = Backlink.objects.filter(user=user).aggregate(Avg("price"))["price__avg"]
         has_website = True if my_websites else False
         has_linked_list = LinkList.objects.filter(user=user).exists()
-        has_ai_search = AISearch.objects.filter(website__user=user).exists()
-        recent_searches = AISearch.objects.filter(website__user=user).order_by("-created_at")[:10]
+        has_ai_search = AISearch.objects.filter(user=user).exists()
+        recent_searches = AISearch.objects.filter(user=user).order_by("-created_at")[:10]
         recent_searches_json = AISearchDashboardSerializer(recent_searches, many=True).data
         average_cost_per_link = average_cost_per_link if average_cost_per_link else 0
         

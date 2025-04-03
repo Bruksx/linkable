@@ -57,7 +57,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
         return obj.get_token()
     
     def get_available_searches(self, obj: User):
-        return UserSearch.objects.filter(user=obj, backlink=None).count()
+        return UserSearch.objects.filter(user=obj, ai_search=None).count()
     
     def get_available_backlinks(self, obj: User):
         return UserBacklink.objects.filter(user=obj, is_used=False).count()
@@ -87,14 +87,14 @@ class AuthUserSerializer(serializers.ModelSerializer):
     
     def get_used_sites(self, obj: User):
         if obj.plan:
-            available_sites = UserSite.objects.filter(user=obj, is_used=False).count()
+            available_sites = UserSite.objects.filter(user=obj, site=None).count()
             plan_sites = obj.plan.sites_on_linked_list
             return plan_sites - available_sites
         return 0
     
     def get_used_searches(self, obj: User):
         if obj.plan:
-            available_sites = UserSearch.objects.filter(user=obj, is_used=False).count()
+            available_sites = UserSearch.objects.filter(user=obj, ai_search=None).count()
             plan_searches = obj.plan.searches_per_month
             return plan_searches - available_sites
         return 0
@@ -133,7 +133,7 @@ class UserProfileSerializer(AuthUserSerializer):
         ]
     
     def get_available_searches(self, obj: User):
-        return UserSearch.objects.filter(user=obj, is_used=False).count()
+        return UserSearch.objects.filter(user=obj, ai_search=None).count()
     
     def get_available_backlinks(self, obj: User):
         return UserBacklink.objects.filter(user=obj, is_used=False).count()

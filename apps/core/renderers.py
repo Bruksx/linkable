@@ -25,7 +25,6 @@ class CustomRenderer(renderers.JSONRenderer):
         
         elif isinstance(data, dict) and code != 200:
             message = extract_error(data)
-            print(message)
 
         response = {
             'code': code,

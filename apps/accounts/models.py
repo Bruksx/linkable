@@ -1,5 +1,6 @@
 from django.db import models
 import stripe.error
+from datetime import datetime
 from core.models import BaseModel
 from django.contrib.auth.models import BaseUserManager, AbstractUser
 from django_softdelete.managers import SoftDeleteManager
@@ -54,12 +55,12 @@ class Role(BaseModel):
 # Create your models here.
 class User(AbstractUser, BaseModel):
     type = models.CharField(max_length=16, default=TypeChoice.USER.value, choices=TypeChoice.choices())
-    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
+    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, blank=True)
     objects = CustomUserManager()
-    ip_address = models.GenericIPAddressField(null=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
     has_changed_password = models.BooleanField(default=True)
 
-    discovery = models.ForeignKey("Discovery", on_delete=models.SET_NULL, null=True)
+    discovery = models.ForeignKey("Discovery", on_delete=models.SET_NULL, null=True, blank=True)
 
 
     plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING, null=True, blank=True)
@@ -95,12 +96,15 @@ class User(AbstractUser, BaseModel):
     def reset_password_from_token(cls, password_reset_token, new_password):
         try:
             data = jwt.decode(password_reset_token, settings.SECRET_KEY, algorithms=["HS256"])
-            user = User.objects.filter(id=data["id"]).first()
-            user.set_password(new_password)
-            user.has_changed_password = True
-            user.save()
-            return user
-        except:
+            user = User.objects.filter(id=data["user_id"]).first()
+            timestamp = datetime.fromisoformat(data["timestamp"])
+            expires_at = timestamp + timedelta(minutes=15)
+            if timezone.now() < expires_at:
+                user.set_password(new_password)
+                user.has_changed_password = True
+                user.save()
+                return user
+        except Exception as e:
             return False
     
     def create_stripe_customer(self):
@@ -195,10 +199,10 @@ class User(AbstractUser, BaseModel):
     def clear_unused_sub_items(self):
         from backlinks.models import UserSearch, UserWebsite, UserSite, UserAIAnchor
 
-        UserSearch.objects.filter(user=self, is_used=False).delete()
-        UserWebsite.objects.filter(user=self, is_used=False).delete()
-        UserSite.objects.filter(user=self, is_used=False).delete()
-        UserAIAnchor.objects.filter(user=self, is_used=False).delete()
+        UserSearch.objects.filter(user=self, ai_search=None).delete()
+        UserWebsite.objects.filter(user=self, website=None).delete()
+        UserSite.objects.filter(user=self, site=None).delete()
+        UserAIAnchor.objects.filter(user=self, search_result=None).delete()
     
     def add_subscription_items(self):
         from backlinks.models import UserSearch, UserWebsite, UserSite, UserAIAnchor
