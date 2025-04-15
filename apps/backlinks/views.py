@@ -430,6 +430,18 @@ class BulkSaveSearch(APIView):
         })
 
 
+class UndoSearch(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, format=None):
+        ai_search_uids = request.data.get("ai_search_uids", [])
+        ai_searches = AISearch.objects.filter(uid__in=ai_search_uids, user=request.user)
+        ai_searches.update(state=None)
+        return Response({
+            "detail": "success"
+        })
+
+
 class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AISearchFilterSerializer
@@ -511,17 +523,22 @@ class RerunSearch(GenericAPIView):
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.save()
-        async_task(
-            fetch_search_results, 
-            search_uid=str(ai_search.uid),
-            q_options={
-                "retry": 60 * 6,
-                "timeout": 60 * 5,
-            }
-        )
-        return Response({
-            "ai_search": serializers.AISearchSerializer(ai_search).data
-        })
+        user_search = UserSearch.objects.filter(user=user, ai_search=None, is_used=False).first()
+        if user_search:
+            user_search.ai_search = ai_search
+            user_search.is_used = True
+            user_search.save()
+            async_task(
+                fetch_search_results, 
+                search_uid=str(ai_search.uid),
+                q_options={
+                    "retry": 60 * 6,
+                    "timeout": 60 * 5,
+                }
+            )
+            return Response({
+                "ai_search": serializers.AISearchSerializer(ai_search).data
+            })
     
 
 class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
