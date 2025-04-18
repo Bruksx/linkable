@@ -359,7 +359,10 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             source = get_object_or_404(LinkList, uid=filter_source_uid)
             ai_searches = ai_searches.filter(source=source)
         if not filter:
-            ai_searches = ai_searches.exclude(state=backlink_enums.AISearchState.HIDDEN.value)
+            ai_searches = ai_searches.exclude(
+                Q(state=backlink_enums.AISearchState.HIDDEN.value) | 
+                Q(state=backlink_enums.AISearchState.SAVED.value)
+            )
         if filter == "saved":
             ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.SAVED.value)
         if filter == "hidden":
@@ -411,7 +414,7 @@ class SaveSearch(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, ai_search_uid, format=None):
-        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, website__user=request.user)
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=request.user)
         ai_search.state = backlink_enums.AISearchState.SAVED.value
         ai_search.save()
         return Response({
