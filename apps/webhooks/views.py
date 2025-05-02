@@ -62,11 +62,11 @@ class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         sites = valid_data["sites"]
         for site in sites:
-            Domain.objects.filter(address=site["domain"]).update(
+            Domain.objects.filter(address__iexact=site["domain"]).update(
                 is_scraped=True,
                 status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value
             )
-            Site.objects.filter(domain__address=site["domain"]).update(
+            Site.objects.filter(domain__address__iexact=site["domain"]).update(
                 status=Site.StatusEnum.READY.value if site["scraped"] else Domain.StatusEnum.FAILED.value
             )
         return Response({   
@@ -92,7 +92,6 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         for result in data.result:
             domain_url = get_domain(result.url)
             root_domain = get_root_domain(result.url)
-            print(root_domain)
             if ai_search.source:
                 site = Site.objects.filter(link_list__user=ai_search.user, domain__root__address=root_domain).first()
             search_result = SearchResult(
