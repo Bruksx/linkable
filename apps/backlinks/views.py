@@ -253,7 +253,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
     def put(self, request, link_list_uid:uuid.UUID, **args):
         link_list = get_object_or_404(LinkList, uid=link_list_uid, user=request.user)
         valid_data = self.validate_serializer(request)
-        site_urls = [i["url"] for i in valid_data.get("sites", [])]
+        site_urls = [i["url"].lower() for i in valid_data.get("sites", [])]
         if valid_data.get("sites"):
             old_sites = Site.objects.filter(url__in=site_urls, link_list=link_list)
             new_sites = len(valid_data["sites"]) - old_sites.count()
@@ -266,8 +266,8 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
         for s in valid_data.get("sites", []):
-            domain_address = get_domain(s["url"])
-            root_domain_address = get_root_domain(s["url"])
+            domain_address = get_domain(s["url"].lower())
+            root_domain_address = get_root_domain(s["url"].lower())
             domain, domain_is_created = Domain.objects.get_or_create(address=domain_address)
             if not domain_is_created:
                 root_domain = RootDomain(
@@ -277,7 +277,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
                 domain.root = root_domain
                 domain.save()
             site, created = Site.objects.get_or_create(link_list=link_list, domain=domain)
-            site.url = s["url"]
+            site.url = s["url"].lower()
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
