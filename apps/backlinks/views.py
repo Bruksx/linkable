@@ -5,6 +5,7 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain,
 )
+from .service import create_search_result_csv, create_search_result_csv_response
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -13,6 +14,7 @@ from core.mixins import ValidateSerializerMixin
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
+from django.http import FileResponse
 import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain, get_root_domain
@@ -696,3 +698,12 @@ class GenerateCheckOutUrl(APIView):
         return Response({
             "url": session["url"]
         })
+
+
+class ExportAISearchToCSV(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, ai_search_uid, *args):
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        file = create_search_result_csv_response(ai_search)
+        return FileResponse(file, as_attachment=True, filename=f"{ai_search.primary_keyword}.csv")
