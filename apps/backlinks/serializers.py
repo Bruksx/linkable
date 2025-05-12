@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink
+from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
@@ -94,9 +94,10 @@ class LinkedListSerializer(serializers.ModelSerializer):
 class CreateAISearchSerializer(serializers.ModelSerializer):
     website_uid = serializers.UUIDField()
     source_uid = serializers.UUIDField()
+    generated_phrases = serializers.ListField(required=True)
     class Meta:
         model = AISearch
-        fields = ["uid", "website_uid", "source_uid", "primary_keyword", "page_url"]
+        fields = ["uid", "website_uid", "source_uid", "page_url", "generated_phrases"]
 
 
 class SentenceSerializer(serializers.ModelSerializer):
@@ -266,3 +267,17 @@ class UpdateSearchResultsSerializer(serializers.Serializer):
 
 class PauseWebsiteSerializer(serializers.Serializer):
     is_removed = serializers.BooleanField()
+
+
+class FolderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Folder
+        fields = ["uid", "name"]
+    
+
+class DeleteFolderSerializer(serializers.Serializer):
+    folder_uids = serializers.ListField(child=serializers.UUIDField())
+
+
+class FolderContentSerializer(serializers.Serializer):
+    ai_search_uids = serializers.ListField(child=serializers.UUIDField())

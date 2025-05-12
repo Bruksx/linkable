@@ -32,4 +32,8 @@ urlpatterns = [
     path("site/delete", views.DeleteSites.as_view()),
     path("", views.BacklinkViews.as_view()),
     path("<backlink_uid>/checkout", views.GenerateCheckOutUrl.as_view()),
+    path("folder/", views.FolderViews.as_view()),
+    path("folder/delete", views.DeleteFolder.as_view()),
+    path("folder/<folder_uid>/add", views.AddToFolder.as_view()),
+    path("folder/<folder_uid>/remove", views.RemoveFromFolder.as_view()),
 ]
