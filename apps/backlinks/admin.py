@@ -19,13 +19,17 @@ class DomainAdmin(admin.ModelAdmin):
     list_display = ("root", "address")
 
 
+class SiteAdmin(admin.ModelAdmin):
+    list_filter = ("link_list__user", "created_at")
+
+
 # Register your models here.
 admin.site.register(Domain, DomainAdmin)
 admin.site.register(AISearch, AISearchAdmin)
 admin.site.register(Website)
 admin.site.register(SearchResult)
 admin.site.register(Backlink)
-admin.site.register(Site)
+admin.site.register(Site, SiteAdmin)
 admin.site.register(LinkList)
 admin.site.register(ResultSentence)
 admin.site.register(UserWebsite)
