@@ -45,22 +45,35 @@ class LinkList(BaseModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Collaborator(BaseModel):
+    email = models.EmailField()
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    ai_search = models.ForeignKey("AISearch", on_delete=models.CASCADE)
     
 
 class AISearch(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     website = models.ForeignKey(Website, on_delete=models.DO_NOTHING)
     page_url = models.URLField()
-    primary_keyword = models.CharField(max_length=32)
+    primary_keyword = models.CharField(max_length=32, null=True)
     source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
     results = models.JSONField(null=True)
     state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
     screenshot = models.ImageField(null=True, upload_to='media/screenshots')
     generated_phrases = models.JSONField(null=True)
+    folder = models.ForeignKey("Folder", on_delete=models.SET_NULL, null=True)
+    collaborators = models.ManyToManyField(User, through=Collaborator, related_name="collab_search")
 
     def __str__(self) -> str:
         return f"{self.page_url}"
+
+
+class StarredSearch(BaseModel):
+    collaborator = models.ForeignKey(Collaborator, on_delete=models.CASCADE)
+    ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
 
 
 class RootDomain(BaseModel):
@@ -224,19 +237,26 @@ class Backlink(BaseModel):
         )
         self.payment_link_id = payment_link.id
         self.save()
-        """session = stripe.checkout.Session.create(
-            success_url="https://example.com/success",
-            line_items=[{"price": self.stripe_price_id, "quantity": 1}],
-            mode="payment",
-            customer=self.user.stripe_customer_id,
-            metadata={
-                "backlink_uid": str(self.uid),
-            },
-            payment_intent_data={
-                "metadata":{
-                    "backlink_uid": str(self.uid),
-                },
-            }
-
-        )"""
         return payment_link
+
+
+class Folder(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    name = models.CharField(max_length=32)
+
+    def __str__(self):
+        return self.name
+
+
+class Comment(BaseModel):
+    class CommentTypeEnum(BaseEnum):
+        TEXT = "text"
+        INTEREST = "interest"
+    ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE, null=True)
+    backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
+    text = models.TextField(null=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+
+
+class Attachment(BaseModel):
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE)

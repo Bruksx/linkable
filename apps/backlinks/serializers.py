@@ -1,5 +1,7 @@
 from rest_framework import serializers
-from .models import Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink
+from .models import (
+    Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder, Collaborator,
+)
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
@@ -7,7 +9,7 @@ from core.utils.domain import get_domain, get_root_domain
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
-    industry_uid = serializers.UUIDField()
+    industry_uid = serializers.UUIDField(required=False)
     icon = Base64ImageField(required=False)
 
     class Meta:
@@ -94,9 +96,10 @@ class LinkedListSerializer(serializers.ModelSerializer):
 class CreateAISearchSerializer(serializers.ModelSerializer):
     website_uid = serializers.UUIDField()
     source_uid = serializers.UUIDField()
+    generated_phrases = serializers.ListField(required=True)
     class Meta:
         model = AISearch
-        fields = ["uid", "website_uid", "source_uid", "primary_keyword", "page_url"]
+        fields = ["uid", "website_uid", "source_uid", "page_url", "generated_phrases"]
 
 
 class SentenceSerializer(serializers.ModelSerializer):
@@ -160,6 +163,13 @@ class WebsiteMiniSerializer(serializers.ModelSerializer):
         fields = ["uid", "name", "company_name"]
 
 
+class CollaboratorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Collaborator
+        fields = ["uid", "email"]
+
+
+
 class AISearchSerializer(serializers.ModelSerializer):
     source = NameUIDSerializer()
     website = WebsiteMiniSerializer()
@@ -167,12 +177,14 @@ class AISearchSerializer(serializers.ModelSerializer):
     interests = serializers.SerializerMethodField()
     interested = serializers.SerializerMethodField()
     not_interested = serializers.SerializerMethodField()
+    collaborators = CollaboratorSerializer(many=True)
 
     class Meta:
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
-            "interests", "interested", "not_interested", "created_at", "state", "screenshot", "generated_phrases"
+            "interests", "interested", "not_interested", "created_at", "state", "screenshot", "generated_phrases",
+            "collaborators"
         ]
     
     def get_opportunities(self, obj):
@@ -266,3 +278,21 @@ class UpdateSearchResultsSerializer(serializers.Serializer):
 
 class PauseWebsiteSerializer(serializers.Serializer):
     is_removed = serializers.BooleanField()
+
+
+class FolderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Folder
+        fields = ["uid", "name"]
+    
+
+class DeleteFolderSerializer(serializers.Serializer):
+    folder_uids = serializers.ListField(child=serializers.UUIDField())
+
+
+class FolderContentSerializer(serializers.Serializer):
+    ai_search_uids = serializers.ListField(child=serializers.UUIDField())
+
+
+class MutateAISearchesSerializer(serializers.Serializer):
+    ai_search_uids = serializers.ListField(child=serializers.UUIDField())

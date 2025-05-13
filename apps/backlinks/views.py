@@ -3,8 +3,9 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain,
+    RootDomain, Folder, StarredSearch
 )
+from .service import create_search_result_csv, create_search_result_csv_response
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -13,6 +14,8 @@ from core.mixins import ValidateSerializerMixin
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
+from django.http import FileResponse
+from django.db.models.expressions import RawSQL
 import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain, get_root_domain
@@ -76,7 +79,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             return Response({
             "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
         }, 403)
-        industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
+        #industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
         existing_website = Website.objects.filter(user=request.user, url=get_root_domain(valid_data["url"])).exists()
         if existing_website:
             return Response({
@@ -85,7 +88,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         website = Website(
             user=request.user,
             **valid_data,
-            industry=industry,
+            #industry=industry,
         )
         website.url = get_root_domain(valid_data["url"])
         website.save()
@@ -119,9 +122,9 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
 
     def put(self, request, website_uid ,**args):
         valid_data = self.validate_serializer(request)
-        industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
+        #industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
         website = Website.objects.filter(user=request.user, uid=website_uid).first()
-        website.industry = industry
+        #website.industry = industry
         for attr in dict(**valid_data):
             setattr(website, attr, dict(**valid_data).get(attr))
         website.save()
@@ -344,13 +347,24 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_source_uid = request.GET.get("filter_source_uid")
+        filter_folder_uid = request.GET.get("filter_folder_uid")
         filter = request.GET.get("filter")
         ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
+        query = """
+            EXISTS (
+                SELECT 1 FROM jsonb_array_elements_text(generated_phrases) AS elem
+                WHERE elem ILIKE %s
+            )
+        """
         if search:
-            ai_searches = ai_searches.filter(
+            ai_searches = ai_searches.annotate(
+                match=RawSQL(query, [f'%{search}%'])
+            ).filter(
                 Q(page_url__icontains=search) |
                 Q(website__name__icontains=search) |
-                Q(source__name__icontains=search)
+                Q(source__name__icontains=search) |
+                Q(primary_keyword__icontains=search) |
+                Q(match=True)
             )
         if filter_website_uid:
             website = get_object_or_404(Website, uid=filter_website_uid)
@@ -358,6 +372,9 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         if filter_source_uid:
             source = get_object_or_404(LinkList, uid=filter_source_uid)
             ai_searches = ai_searches.filter(source=source)
+        if filter_folder_uid:
+            folder = get_object_or_404(Folder, uid=filter_folder_uid)
+            ai_searches = ai_searches.filter(folder=folder)
         if not filter:
             ai_searches = ai_searches.exclude(
                 Q(state=backlink_enums.AISearchState.HIDDEN.value) | 
@@ -443,6 +460,22 @@ class UndoSearch(APIView):
         return Response({
             "detail": "success"
         })
+
+
+"""class StarSearch(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.MutateAISearchesSerializer
+
+    def post(self, request, *args):
+        valid_data = self.validate_serializer(request)
+        user: User = request.user
+        ai_searches = AISearch.objects.filter(user=user, uid__in=valid_data["ai_search_uids"])
+        for ai_search in ai_search:
+            collaborator = 
+            starred_search = StarredSearch(
+                collaborator = 
+            )"""
+
 
 
 class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
@@ -695,4 +728,75 @@ class GenerateCheckOutUrl(APIView):
         session = backlink.create_checkout_session()
         return Response({
             "url": session["url"]
+        })
+
+
+class ExportAISearchToCSV(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, ai_search_uid, *args):
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        file = create_search_result_csv_response(ai_search)
+        return FileResponse(file, as_attachment=True, filename=f"{ai_search.primary_keyword}.csv")
+    
+
+class FolderViews(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.FolderSerializer
+
+    def post(self, request, *args):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        folder = Folder(name=valid_data["name"], user=user)
+        folder.save()
+        return Response({
+            "folder": serializers.FolderSerializer(folder).data
+        })
+    
+    def get(self, request, *args):
+        user: User = request.user
+        folders = Folder.objects.filter(user=user)
+        folder_jsons = serializers.FolderSerializer(folders, many=True).data
+        return Response({
+            "folders": folder_jsons
+        })
+    
+
+class DeleteFolder(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.DeleteFolderSerializer
+
+    def post(self, request, *args):
+        valid_data = self.validate_serializer(request)
+        Folder.objects.filter(user=request.user, uid__in=valid_data["folder_uids"]).delete()
+        return Response({
+            "detail": "deleted"
+        })
+
+
+class AddToFolder(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.FolderContentSerializer
+
+    def post(self, request, folder_uid, *args):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        folder = get_object_or_404(Folder, user=user, uid=folder_uid)
+        AISearch.objects.filter(user=user, uid__in=valid_data["ai_search_uids"]).update(folder=folder)
+        return Response({
+            "detail": "added"
+        })
+
+
+class RemoveFromFolder(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.FolderContentSerializer
+
+    def post(self, request, folder_uid, *args):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        folder = get_object_or_404(Folder, user=user, uid=folder_uid)
+        AISearch.objects.filter(user=user, uid__in=valid_data["ai_search_uids"], folder=folder).update(folder=None)
+        return Response({
+            "detail": "removed"
         })
