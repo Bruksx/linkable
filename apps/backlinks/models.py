@@ -49,7 +49,7 @@ class LinkList(BaseModel):
 
 class Collaborator(BaseModel):
     email = models.EmailField()
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     ai_search = models.ForeignKey("AISearch", on_delete=models.CASCADE)
     
 

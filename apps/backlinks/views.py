@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain, Folder, StarredSearch
+    RootDomain, Folder, StarredSearch, Collaborator
 )
 from .service import create_search_result_csv, create_search_result_csv_response
 from core.serializers import NameUIDSerializer
@@ -327,6 +327,11 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             **valid_data,
         )
         ai_search.save()
+        collaborator = Collaborator(
+            user=request.user,
+            ai_search=ai_search
+        )
+        collaborator.save()
         available_search.is_used= True
         available_search.ai_search = ai_search
         available_search.save()
@@ -340,7 +345,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         )
         async_task(save_screenshot, str(ai_search.uid))
         return Response({
-            "ai_search": serializers.AISearchSerializer(ai_search).data
+            "ai_search": serializers.AISearchSerializer(ai_search, context={"request": request}).data
         })
     
     def get(self, request, **args):
@@ -385,7 +390,8 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         if filter == "hidden":
             ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.HIDDEN.value)
         page = self.paginate_queryset(ai_searches)
-        return self.get_paginated_response(serializers.AISearchSerializer(page, many=True).data)
+        context = {"request": request}
+        return self.get_paginated_response(serializers.AISearchSerializer(page, many=True, context=context).data)
 
 
 class AISearchStats(APIView):
@@ -462,7 +468,7 @@ class UndoSearch(APIView):
         })
 
 
-"""class StarSearch(GenericAPIView, ValidateSerializerMixin):
+class StarSearch(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.MutateAISearchesSerializer
 
@@ -470,11 +476,35 @@ class UndoSearch(APIView):
         valid_data = self.validate_serializer(request)
         user: User = request.user
         ai_searches = AISearch.objects.filter(user=user, uid__in=valid_data["ai_search_uids"])
-        for ai_search in ai_search:
-            collaborator = 
-            starred_search = StarredSearch(
-                collaborator = 
-            )"""
+        for ai_search in ai_searches:
+            collaborator = Collaborator.objects.filter(user=user, ai_search=ai_search).first()
+            starred_search = StarredSearch.objects.get_or_create(
+                collaborator=collaborator,
+                ai_search=ai_search
+            )
+            print(starred_search)
+        return Response({
+            "detail": "success"
+        })
+
+
+class UnStarSearch(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.MutateAISearchesSerializer
+
+    def post(self, request, *args):
+        valid_data = self.validate_serializer(request)
+        user: User = request.user
+        ai_searches = AISearch.objects.filter(user=user, uid__in=valid_data["ai_search_uids"])
+        for ai_search in ai_searches:
+            collaborator = Collaborator.objects.filter(user=user, ai_search=ai_search).first()
+            StarredSearch.objects.filter(
+                collaborator=collaborator,
+                ai_search=ai_search
+            ).delete()
+        return Response({
+            "detail": "success"
+        })
 
 
 
@@ -797,6 +827,59 @@ class RemoveFromFolder(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         folder = get_object_or_404(Folder, user=user, uid=folder_uid)
         AISearch.objects.filter(user=user, uid__in=valid_data["ai_search_uids"], folder=folder).update(folder=None)
+        return Response({
+            "detail": "removed"
+        })
+
+
+class CollaboratorList(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, *args):
+        user: User = request.user
+        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("email", "user")
+        return Response({
+            "collaborators": serializers.CollaboratorSerializer(collaborators, many=True).data
+        })
+
+
+class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddCollabouratorSerializer
+
+    def post(self, request, ai_search_uid):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        ai_search = get_object_or_404(AISearch, user=user, uid=ai_search_uid)
+        collaborator, _ = Collaborator.objects.get_or_create(
+            email=valid_data["email"],
+            ai_search=ai_search
+        )
+        collaborator.user = User.objects.filter(email=valid_data["email"]).first()
+        collaborator.save()
+        return Response({
+            "detail": "added"
+        })
+
+
+class RemoveCollaborator(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddCollabouratorSerializer
+
+    def post(self, request, ai_search_uid):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        ai_search = get_object_or_404(AISearch, user=user, uid=ai_search_uid)
+        collaborator= get_object_or_404(
+            Collaborator, 
+            email=valid_data["email"],
+            ai_search=ai_search
+        )
+        if collaborator.user == user:
+            return Response({
+                "detail": "not allowed"
+            }, 403)
+        collaborator.delete()
         return Response({
             "detail": "removed"
         })
