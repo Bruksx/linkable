@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, UserWebsite,
-    UserSite, RootDomain
+    UserSite, RootDomain, StarredSearch, Collaborator
 )
 
 class UserSiteAdmin(admin.ModelAdmin):
@@ -33,3 +33,5 @@ admin.site.register(UserSearch)
 admin.site.register(UserBacklink)
 admin.site.register(UserSite, UserSiteAdmin)
 admin.site.register(RootDomain)
+admin.site.register(StarredSearch)
+admin.site.register(Collaborator)

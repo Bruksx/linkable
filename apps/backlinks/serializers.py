@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import (
-    Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder, Collaborator,
+    Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder, Collaborator, StarredSearch
 )
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
@@ -178,13 +178,14 @@ class AISearchSerializer(serializers.ModelSerializer):
     interested = serializers.SerializerMethodField()
     not_interested = serializers.SerializerMethodField()
     collaborators = CollaboratorSerializer(many=True)
+    is_starred = serializers.SerializerMethodField()
 
     class Meta:
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
             "interests", "interested", "not_interested", "created_at", "state", "screenshot", "generated_phrases",
-            "collaborators"
+            "collaborators", "is_starred"
         ]
     
     def get_opportunities(self, obj):
@@ -198,6 +199,13 @@ class AISearchSerializer(serializers.ModelSerializer):
     
     def get_not_interested(self, obj):
         return SearchResult.objects.filter(ai_search=obj, is_interested=False).count()
+    
+    def get_is_starred(self, obj:AISearch):
+        s = StarredSearch.objects.first()
+        request = self.context["request"]
+        user = request.user
+        collaborator = Collaborator.objects.filter(user=user, ai_search=obj).first()
+        return StarredSearch.objects.filter(collaborator=collaborator, ai_search=obj).exists()
     
 
 class AISearchResultsSerializer(AISearchSerializer):
@@ -281,9 +289,14 @@ class PauseWebsiteSerializer(serializers.Serializer):
 
 
 class FolderSerializer(serializers.ModelSerializer):
+    search_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Folder
-        fields = ["uid", "name"]
+        fields = ["uid", "name", "search_count"]
+    
+    def get_search_count(self, obj):
+        return AISearch.objects.filter(folder=obj).count()
     
 
 class DeleteFolderSerializer(serializers.Serializer):
@@ -296,3 +309,7 @@ class FolderContentSerializer(serializers.Serializer):
 
 class MutateAISearchesSerializer(serializers.Serializer):
     ai_search_uids = serializers.ListField(child=serializers.UUIDField())
+
+
+class AddCollabouratorSerializer(serializers.Serializer):
+    email = serializers.EmailField()
