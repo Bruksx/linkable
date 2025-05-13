@@ -289,9 +289,14 @@ class PauseWebsiteSerializer(serializers.Serializer):
 
 
 class FolderSerializer(serializers.ModelSerializer):
+    search_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Folder
-        fields = ["uid", "name"]
+        fields = ["uid", "name", "search_count"]
+    
+    def get_search_count(self, obj):
+        return AISearch.objects.filter(folder=obj).count()
     
 
 class DeleteFolderSerializer(serializers.Serializer):
