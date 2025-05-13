@@ -66,10 +66,14 @@ class AISearch(BaseModel):
     generated_phrases = models.JSONField(null=True)
     folder = models.ForeignKey("Folder", on_delete=models.SET_NULL, null=True)
     collaborators = models.ManyToManyField(User, through=Collaborator, related_name="collab_search")
-    is_starred = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return f"{self.page_url}"
+
+
+class StarredSearch(BaseModel):
+    collaborator = models.ForeignKey(Collaborator, on_delete=models.CASCADE)
+    ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
 
 
 class RootDomain(BaseModel):

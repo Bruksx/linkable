@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain, Folder
+    RootDomain, Folder, StarredSearch
 )
 from .service import create_search_result_csv, create_search_result_csv_response
 from core.serializers import NameUIDSerializer
@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
 from django.http import FileResponse
+from django.db.models.expressions import RawSQL
 import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain, get_root_domain
@@ -346,13 +347,24 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_source_uid = request.GET.get("filter_source_uid")
+        filter_folder_uid = request.GET.get("filter_folder_uid")
         filter = request.GET.get("filter")
         ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
+        query = """
+            EXISTS (
+                SELECT 1 FROM jsonb_array_elements_text(generated_phrases) AS elem
+                WHERE elem ILIKE %s
+            )
+        """
         if search:
-            ai_searches = ai_searches.filter(
+            ai_searches = ai_searches.annotate(
+                match=RawSQL(query, [f'%{search}%'])
+            ).filter(
                 Q(page_url__icontains=search) |
                 Q(website__name__icontains=search) |
-                Q(source__name__icontains=search)
+                Q(source__name__icontains=search) |
+                Q(primary_keyword__icontains=search) |
+                Q(match=True)
             )
         if filter_website_uid:
             website = get_object_or_404(Website, uid=filter_website_uid)
@@ -360,6 +372,9 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         if filter_source_uid:
             source = get_object_or_404(LinkList, uid=filter_source_uid)
             ai_searches = ai_searches.filter(source=source)
+        if filter_folder_uid:
+            folder = get_object_or_404(Folder, uid=filter_folder_uid)
+            ai_searches = ai_searches.filter(folder=folder)
         if not filter:
             ai_searches = ai_searches.exclude(
                 Q(state=backlink_enums.AISearchState.HIDDEN.value) | 
@@ -445,6 +460,22 @@ class UndoSearch(APIView):
         return Response({
             "detail": "success"
         })
+
+
+"""class StarSearch(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.MutateAISearchesSerializer
+
+    def post(self, request, *args):
+        valid_data = self.validate_serializer(request)
+        user: User = request.user
+        ai_searches = AISearch.objects.filter(user=user, uid__in=valid_data["ai_search_uids"])
+        for ai_search in ai_search:
+            collaborator = 
+            starred_search = StarredSearch(
+                collaborator = 
+            )"""
+
 
 
 class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
