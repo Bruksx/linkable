@@ -20,7 +20,7 @@ class DomainAdmin(admin.ModelAdmin):
 
 
 class SiteAdmin(admin.ModelAdmin):
-    list_display = ("link_list_user", "domain", "created_at")
+    list_display = ("link_list__user", "domain", "created_at")
     list_filter = ("link_list__user", "created_at")
 
 
