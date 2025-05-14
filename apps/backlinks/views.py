@@ -357,6 +357,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         source_uids = request.data.get("source_uids")
         collaborator_uids = request.data.get("collaborator_uids")
         filter = request.GET.get("filter")
+        status = request.GET.get("status")
         ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
         query = """
             EXISTS (
@@ -406,6 +407,18 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.SAVED.value)
         if filter == "hidden":
             ai_searches = ai_searches.filter(state=backlink_enums.AISearchState.HIDDEN.value)
+        
+        if status:
+            ai_searches = ai_searches.annotate(
+                is_starred=Exists(
+                    StarredSearch.objects.filter(collaborator__user=request.user, ai_search__pk=OuterRef("pk"))
+                )
+            )
+            if status == "Starred":
+                ai_searches = ai_searches.filter(is_starred=True)
+            if status == "Not Starred":
+                ai_searches = ai_searches.filter(is_starred=False)
+
         page = self.paginate_queryset(ai_searches)
         context = {"request": request}
         return self.get_paginated_response(serializers.AISearchSerializer(page, many=True, context=context).data)
