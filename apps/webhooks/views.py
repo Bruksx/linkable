@@ -99,7 +99,12 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
                 url = result.url,
                 site = site,
             )
-            domain, _ = Domain.objects.get_or_create(address=domain_url)
+            domain = Domain.objects.filter(address=domain_url).first()
+            if not domain:
+                domain = Domain(
+                    address=domain_url
+                )
+                domain.save()
             search_result.domain = domain
             result_objs.append(search_result)
             for sentence in result.sentences:
