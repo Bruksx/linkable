@@ -251,8 +251,8 @@ class AISearchFilterSerializer(serializers.Serializer):
     shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
     type = serializers.ChoiceField(choices=SearchType.choices())
     status = serializers.ChoiceField(
-        choices=["All", "Starred", "Not Starred"]
-        required=False
+        choices=["All", "Starred", "Not Starred"],
+        required=False,
     )
 
 
