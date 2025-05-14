@@ -250,10 +250,10 @@ class AISearchFilterSerializer(serializers.Serializer):
     existing_backlinks = serializers.ChoiceField(choices=ExistingBacklinkTypes.choices())
     shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
     type = serializers.ChoiceField(choices=SearchType.choices())
-    status = serializers.ChoiceField(
+    """status = serializers.ChoiceField(
         choices=["All", "Starred", "Not Starred"],
         required=False,
-    )
+    )"""
 
 
 class AddToCartSerializer(serializers.Serializer):
