@@ -177,7 +177,7 @@ class AISearchSerializer(serializers.ModelSerializer):
     interests = serializers.SerializerMethodField()
     interested = serializers.SerializerMethodField()
     not_interested = serializers.SerializerMethodField()
-    collaborators = CollaboratorSerializer(many=True)
+    collaborators = serializers.SerializerMethodField()
     is_starred = serializers.SerializerMethodField()
 
     class Meta:
@@ -201,11 +201,14 @@ class AISearchSerializer(serializers.ModelSerializer):
         return SearchResult.objects.filter(ai_search=obj, is_interested=False).count()
     
     def get_is_starred(self, obj:AISearch):
-        s = StarredSearch.objects.first()
         request = self.context["request"]
         user = request.user
         collaborator = Collaborator.objects.filter(user=user, ai_search=obj).first()
         return StarredSearch.objects.filter(collaborator=collaborator, ai_search=obj).exists()
+    
+    def get_collaborators(self, obj:AISearch):
+        collaborators = Collaborator.objects.filter(ai_search=obj)
+        return CollaboratorSerializer(collaborators, many=True).data
     
 
 class AISearchResultsSerializer(AISearchSerializer):

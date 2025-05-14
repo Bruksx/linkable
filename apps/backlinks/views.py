@@ -353,6 +353,9 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_source_uid = request.GET.get("filter_source_uid")
         filter_folder_uid = request.GET.get("filter_folder_uid")
+        website_uids = request.data.get("website_uids")
+        source_uids = request.data.get("source_uids")
+        collaborator_uids = request.data.get("collaborator_uids")
         filter = request.GET.get("filter")
         ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
         query = """
@@ -380,6 +383,20 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         if filter_folder_uid:
             folder = get_object_or_404(Folder, uid=filter_folder_uid)
             ai_searches = ai_searches.filter(folder=folder)
+        if website_uids:
+            websites = Website.objects.filter(user=request.user, uid__in=website_uids)
+            ai_searches = ai_searches.filter(website__in=websites)
+        if source_uids:
+            sources = LinkList.objects.filter(user=request.user, uid__in=source_uids)
+            ai_searches = ai_searches.filter(source__in=sources)
+        if collaborator_uids:
+            ai_searches = ai_searches.annotate(
+                is_collaboration=Exists(
+                    Collaborator.objects.filter(uid__in=collaborator_uids, ai_search__pk=OuterRef("pk"))
+                )
+            )
+            ai_searches = ai_searches.filter(is_collaboration=True)
+
         if not filter:
             ai_searches = ai_searches.exclude(
                 Q(state=backlink_enums.AISearchState.HIDDEN.value) | 
@@ -416,8 +433,9 @@ class HideSearch(APIView):
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, website__user=request.user)
         ai_search.state = backlink_enums.AISearchState.HIDDEN.value
         ai_search.save()
+        context = {"request": request}
         return Response({
-            "ai_search": serializers.AISearchSerializer(ai_search).data
+            "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
         })
 
 
@@ -440,8 +458,9 @@ class SaveSearch(APIView):
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=request.user)
         ai_search.state = backlink_enums.AISearchState.SAVED.value
         ai_search.save()
+        context = {"request": request}
         return Response({
-            "ai_search": serializers.AISearchSerializer(ai_search).data
+            "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
         })
 
 class BulkSaveSearch(APIView):
@@ -576,8 +595,9 @@ class RetrieveAIsearch(GenericAPIView):
 
     def get(self, request, ai_search_uid, **args):
         ai_search = AISearch.objects.filter(uid=ai_search_uid).first()
+        context = {"request": request}
         return Response({
-            "ai_search": serializers.AISearchSerializer(ai_search).data
+            "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
         })
 
 
@@ -602,8 +622,9 @@ class RerunSearch(GenericAPIView):
                     "timeout": 60 * 5,
                 }
             )
+            context = {"context": context}
             return Response({
-                "ai_search": serializers.AISearchSerializer(ai_search).data
+                "ai_search": serializers.AISearchSerializer(ai_search, context).data
             })
     
 
