@@ -168,6 +168,11 @@ class CollaboratorSerializer(serializers.ModelSerializer):
         model = Collaborator
         fields = ["uid", "email"]
 
+class FolderMinSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Folder
+        fields = ["uid", "name"]
 
 
 class AISearchSerializer(serializers.ModelSerializer):
@@ -179,13 +184,14 @@ class AISearchSerializer(serializers.ModelSerializer):
     not_interested = serializers.SerializerMethodField()
     collaborators = serializers.SerializerMethodField()
     is_starred = serializers.SerializerMethodField()
+    folder = FolderMinSerializer()
 
     class Meta:
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
             "interests", "interested", "not_interested", "created_at", "state", "screenshot", "generated_phrases",
-            "collaborators", "is_starred"
+            "collaborators", "is_starred", "folder"
         ]
     
     def get_opportunities(self, obj):
@@ -244,6 +250,9 @@ class AISearchFilterSerializer(serializers.Serializer):
     existing_backlinks = serializers.ChoiceField(choices=ExistingBacklinkTypes.choices())
     shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
     type = serializers.ChoiceField(choices=SearchType.choices())
+    status = serializers.ChoiceField(
+        choices=["All", "Starred", "Not Starred"]
+    )
 
 
 class AddToCartSerializer(serializers.Serializer):
