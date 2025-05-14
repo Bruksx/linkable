@@ -252,6 +252,7 @@ class AISearchFilterSerializer(serializers.Serializer):
     type = serializers.ChoiceField(choices=SearchType.choices())
     status = serializers.ChoiceField(
         choices=["All", "Starred", "Not Starred"]
+        required=False
     )
 
 
