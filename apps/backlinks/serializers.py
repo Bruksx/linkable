@@ -254,6 +254,10 @@ class AISearchFilterSerializer(serializers.Serializer):
         choices=["All", "Starred", "Not Starred"],
         required=False,
     )"""
+    sort_by = serializers.ChoiceField(
+        choices=["newest to oldest", "oldest to newest", "last modified"],
+        required=False,
+    )
 
 
 class AddToCartSerializer(serializers.Serializer):

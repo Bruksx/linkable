@@ -353,11 +353,13 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_source_uid = request.GET.get("filter_source_uid")
         filter_folder_uid = request.GET.get("filter_folder_uid")
-        website_uids = request.data.get("website_uids")
-        source_uids = request.data.get("source_uids")
-        collaborator_uids = request.data.get("collaborator_uids")
+        website_uids = request.GET.get("website_uids", "").split(",")
+        source_uids = request.GET.get("source_uids", "").split(",")
+        collaborator_uids = request.GET.get("collaborator_uids", "").split(",")
         filter = request.GET.get("filter")
         status = request.GET.get("status")
+        sort_by = request.GET.get("sort_by")
+
         ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
         query = """
             EXISTS (
@@ -418,6 +420,13 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
                 ai_searches = ai_searches.filter(is_starred=True)
             if status == "Not Starred":
                 ai_searches = ai_searches.filter(is_starred=False)
+
+        if sort_by == "newest to oldest":
+            ai_searches = ai_searches.order_by("-created_at")
+        if sort_by == "oldest to newest":
+            ai_searches = ai_searches.order_by("created_at")
+        if sort_by == "last modified":
+            ai_searches = ai_searches.order_by("-updated_at")
 
         page = self.paginate_queryset(ai_searches)
         context = {"request": request}
