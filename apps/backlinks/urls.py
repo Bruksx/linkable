@@ -13,6 +13,7 @@ urlpatterns = [
     path("linked-list/<link_list_uid>", views.MyLinkedListActions.as_view()),
     path("ai-search", views.AISearchViews.as_view()),
     path("ai-search/stats", views.AISearchStats.as_view()),
+    path("ai-search/delete", views.DeleteAISearch.as_view()),
     path("ai-search/<ai_search_uid>/", views.AISearchDetails.as_view()),
     path("ai-search/<ai_search_uid>/stats", views.AISearchResultsStats.as_view()),
     path("ai-search/<ai_search_uid>/save", views.SaveSearch.as_view()),
