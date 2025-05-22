@@ -9,12 +9,12 @@ from core.utils.domain import get_domain, get_root_domain
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
-    industry_uid = serializers.UUIDField(required=False)
+    #industry_uid = serializers.UUIDField(required=False)
     icon = Base64ImageField(required=False)
 
     class Meta:
         model = Website
-        fields = ["url", "name", "industry_uid", "company_name", "icon"]
+        fields = ["url", "name", "company_name", "icon"]
 
 
 class UpdateWebsiteSerializer(serializers.ModelSerializer):

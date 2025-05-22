@@ -93,6 +93,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             #industry=industry,
         )
         website.url = get_root_domain(valid_data["url"])
+        unused_website = UserWebsite.objects.filter(user=user, is_used=False).first()
         website.save()
         if unused_website:
             unused_website.is_used = True
