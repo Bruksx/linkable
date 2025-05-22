@@ -69,16 +69,18 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
     def post(self, request, **args):
         user: User = request.user
         valid_data = self.validate_serializer(request)
-        unused_website = UserWebsite.objects.filter(is_used=False, user=user).first()
+
         if  user.plan_status != PlanStatus.ACTIVE.value:
             return Response({
             "details": "It looks like you currently have no active plan. Please update payment to enjoy more website additions."
         }, 403)
-        can_create_websites = unused_website or request.user.plan.infinite_websites
-        if not can_create_websites:
+
+        active_sites = Website.objects.filter(user=user, is_removed=False)
+        if active_sites.count() >= user.plan.websites_per_month:
             return Response({
             "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
         }, 403)
+
         #industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
         existing_website = Website.objects.filter(user=request.user, url=get_root_domain(valid_data["url"])).exists()
         if existing_website:
@@ -271,10 +273,13 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         for s in valid_data.get("sites", []):
             domain_address = get_domain(s["url"].lower())
             root_domain_address = get_root_domain(s["url"].lower())
-            domain, domain_is_created = Domain.objects.get_or_create(address=domain_address)
-            if not domain_is_created:
+            domain = Domain.objects.filter(address=domain_address).first()
+            if not domain:
                 root_domain = RootDomain(
                     address=root_domain_address
+                )
+                domain = Domain.objects.create(
+                    address=domain_address
                 )
                 root_domain.save()
                 domain.root = root_domain
@@ -645,6 +650,7 @@ class RerunSearch(GenericAPIView):
             async_task(
                 fetch_search_results, 
                 search_uid=str(ai_search.uid),
+                is_rerun=True,
                 q_options={
                     "retry": 60 * 6,
                     "timeout": 60 * 5,
