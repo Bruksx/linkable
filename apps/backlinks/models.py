@@ -261,3 +261,8 @@ class Comment(BaseModel):
 
 class Attachment(BaseModel):
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE)
+
+
+class AIUsage(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    keyword = models.CharField(max_length=128)

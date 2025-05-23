@@ -22,3 +22,12 @@ class AIResultsFetcher():
             "domain_list_input": domain_list_input,
         }
         return results_client.post(endpoint, data=data)
+    
+    def generate_seed_keys(topics, user_uid, landing_page):
+        endpoint = "generate_seedkeys"
+        data = {
+            "topic": topics, 
+            "landing_page": landing_page, 
+            "search_result_uid": user_uid
+        }
+        return results_client.post(endpoint, data=data)

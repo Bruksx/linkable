@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain, Folder, StarredSearch, Collaborator
+    RootDomain, Folder, StarredSearch, Collaborator, AIUsage
 )
 from .service import create_search_result_csv, create_search_result_csv_response
 from core.serializers import NameUIDSerializer
@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
 from django.http import FileResponse
 from django.db.models.expressions import RawSQL
+from django.utils import timezone
 import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain, get_root_domain
@@ -24,6 +25,8 @@ from accounts.models import CartItem, User
 from core.utils.screenshot import save_screenshot
 from core.pagination import MediumPagination
 from accounts.enums import PlanStatus
+from datetime import timedelta
+from core.services.ai import ai_results_fetcher
 
 
 # Create your views here.
@@ -256,14 +259,17 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             "linked_list": serializers.LinkedListSerializer(link_list).data,
         })
     
+    @transaction.atomic
     def put(self, request, link_list_uid:uuid.UUID, **args):
+        user: User = request.user
         link_list = get_object_or_404(LinkList, uid=link_list_uid, user=request.user)
         valid_data = self.validate_serializer(request)
         site_urls = [i["url"].lower() for i in valid_data.get("sites", [])]
+        addresses = [get_domain(i) for i in site_urls]
         if valid_data.get("sites"):
-            old_sites = Site.objects.filter(url__in=site_urls, link_list=link_list)
+            old_sites = Site.objects.filter(domain__address__in=addresses, link_list=link_list)
             new_sites = len(valid_data["sites"]) - old_sites.count()
-            site_slots = UserSite.objects.filter(user=request.user, is_used=False).count()
+            site_slots = user.plan.sites_on_linked_list
             if site_slots < new_sites:
                 return Response({
                 "detail": f"Unable to add sites, you have {site_slots} sites left",
@@ -271,6 +277,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
+
         for s in valid_data.get("sites", []):
             domain_address = get_domain(s["url"].lower())
             root_domain_address = get_root_domain(s["url"].lower())
@@ -290,11 +297,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
-            if created:
-                user_site = UserSite.objects.filter(user=request.user, is_used=False).first()
-                user_site.site = site
-                user_site.is_used = True
-                user_site.save()
+
         async_task(
             scrape_urls, 
             link_list_uid=str(link_list.uid),
@@ -952,3 +955,26 @@ class RemoveCollaborator(GenericAPIView, ValidateSerializerMixin):
         return Response({
             "detail": "removed"
         })
+
+
+class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.GeneratePhraseSerializer
+
+    def post(self, request, format=None):
+        valid_data = self.validate_serializer(request)
+        user: User = request.user
+        last_24_hours = timezone.now() - timedelta(days=1)
+        used = AIUsage.objects.filter(user=user, created_at__gte=last_24_hours).count()
+        if used > 30:
+            last_use = AIUsage.objects.filter(user=user).last()
+            return Response({
+                "detail": "not allowed!"
+            })
+        res = ai_results_fetcher.generate_seed_keys(
+            valid_data["primary_keyword"],
+            str(user.uid),
+            valid_data["landing_page"],
+        )
+        return Response(res.json())
+        

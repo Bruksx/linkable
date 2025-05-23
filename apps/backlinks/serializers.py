@@ -96,7 +96,7 @@ class LinkedListSerializer(serializers.ModelSerializer):
 class CreateAISearchSerializer(serializers.ModelSerializer):
     website_uid = serializers.UUIDField()
     source_uid = serializers.UUIDField()
-    #generated_phrases = serializers.ListField(required=True)
+    generated_phrases = serializers.ListField(required=False)
     class Meta:
         model = AISearch
         fields = ["uid", "website_uid", "source_uid", "page_url", "generated_phrases", "primary_keyword", "generated_phrases"]
@@ -341,3 +341,8 @@ class MutateAISearchesSerializer(serializers.Serializer):
 
 class AddCollabouratorSerializer(serializers.Serializer):
     email = serializers.EmailField()
+
+
+class GeneratePhraseSerializer(serializers.Serializer):
+    primary_keyword = serializers.CharField()
+    landing_page = serializers.CharField()
