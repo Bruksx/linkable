@@ -86,7 +86,8 @@ class AuthUserSerializer(serializers.ModelSerializer):
             return last_plan.created_at.isoformat()
     
     def get_used_sites(self, obj: User):
-        return Site.objects.filter(link_list__user=obj).count()
+        return 2
+        #return Site.objects.filter(link_list__user=obj).count()
     
     def get_used_searches(self, obj: User):
         if obj.plan:
