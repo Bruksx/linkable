@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import User, UserInterest, UserPlan, Transaction
 from admin_users.models import Subscription, Support, SupportAttatchment, Resource
 from drf_extra_fields.fields import Base64ImageField
-from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite
+from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite, Site
 from core.serializers import NameUIDSerializer
 from datetime import datetime, timedelta
 from django.utils import timezone
@@ -86,11 +86,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
             return last_plan.created_at.isoformat()
     
     def get_used_sites(self, obj: User):
-        if obj.plan:
-            available_sites = UserSite.objects.filter(user=obj, site=None).count()
-            plan_sites = obj.plan.sites_on_linked_list
-            return plan_sites - available_sites
-        return 0
+        return Site.objects.filter(link_list__user=obj).count()
     
     def get_used_searches(self, obj: User):
         if obj.plan:

@@ -164,9 +164,20 @@ class WebsiteMiniSerializer(serializers.ModelSerializer):
 
 
 class CollaboratorSerializer(serializers.ModelSerializer):
+    first_name = serializers.SerializerMethodField()
+    last_name = serializers.SerializerMethodField()
+    
     class Meta:
         model = Collaborator
-        fields = ["uid", "email"]
+        fields = ["uid", "email", "is_accepted", "first_name", "last_name"]
+
+    def get_first_name(self, obj: Collaborator):
+        if obj.user:
+            return obj.user.first_name
+    
+    def get_last_name(self, obj: Collaborator):
+        if obj.user:
+            return obj.user.last_name
 
 class FolderMinSerializer(serializers.ModelSerializer):
 
