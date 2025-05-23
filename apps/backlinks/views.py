@@ -335,7 +335,8 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         ai_search.save()
         collaborator = Collaborator(
             user=request.user,
-            ai_search=ai_search
+            ai_search=ai_search,
+            is_accepted=True,
         )
         collaborator.save()
         available_search.is_used= True

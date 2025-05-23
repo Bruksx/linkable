@@ -51,6 +51,7 @@ class Collaborator(BaseModel):
     email = models.EmailField()
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     ai_search = models.ForeignKey("AISearch", on_delete=models.CASCADE)
+    is_accepted = models.BooleanField(default=False)
     
 
 class AISearch(BaseModel):

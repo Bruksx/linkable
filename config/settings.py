@@ -243,7 +243,7 @@ Q_CLUSTER = {
     'cpu_affinity': 1,
     'label': 'Django Q2',
     'orm': 'default',
-    'max_attempts': 8,
+    'max_attempts': 5,
     'ALT_CLUSTERS': {
         'ai': {
             'timeout': 1000,
