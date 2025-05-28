@@ -33,6 +33,7 @@ urlpatterns = [
     path("ai-search/result/interested", views.SearchResultInterested.as_view()),
     path("ai-search/result/not-interested", views.SearchResultNotInterested.as_view()),
     path("ai-search/retrieve/<ai_search_uid>/", views.RetrieveAIsearch.as_view()),
+    path("ai-search/result/<result_uid>/comment", views.CommentViews.as_view()),
     path("ai-search/<ai_search_uid>/csv", views.ExportAISearchToCSV.as_view()),
     path("site", views.MySites.as_view()),
     path("site/<site_uid>/", views.MySiteDetails.as_view()),

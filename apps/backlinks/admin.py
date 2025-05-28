@@ -11,7 +11,7 @@ class UserSiteAdmin(admin.ModelAdmin):
         return obj.full_name()
 
 class AISearchAdmin(admin.ModelAdmin):
-    list_display = ("user", "primary_keyword", "status")
+    list_display = ("user", "primary_keyword", "status", "page_url")
     ordering = ("user",)
 
 
