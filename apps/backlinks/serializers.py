@@ -1,7 +1,9 @@
 from rest_framework import serializers
 from .models import (
-    Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder, Collaborator, StarredSearch
+    Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder, Collaborator, StarredSearch,
+    Attachment, Comment
 )
+from accounts.models import User
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
@@ -346,3 +348,28 @@ class AddCollabouratorSerializer(serializers.Serializer):
 class GeneratePhraseSerializer(serializers.Serializer):
     primary_keyword = serializers.CharField()
     landing_page = serializers.CharField()
+
+
+class CreateCommentSerializer(serializers.Serializer):
+    text = serializers.CharField()
+    attachments = serializers.ListField(child=Base64ImageField())
+
+
+class AttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Attachment
+        fields = ['uid', 'image']
+
+class CommentUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["uid", "email", "first_name", "last_name"]
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    attachments = AttachmentSerializer(many=True, source="attachment_set")
+    user = CommentUserSerializer()
+
+    class Meta:
+        model = Comment
+        fields = ["uid", "type", "text", "attachments", "created_at", "user"]

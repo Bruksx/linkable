@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain, Folder, StarredSearch, Collaborator, AIUsage
+    RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment
 )
 from .service import create_search_result_csv, create_search_result_csv_response
 from core.serializers import NameUIDSerializer
@@ -970,11 +970,57 @@ class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
             last_use = AIUsage.objects.filter(user=user).last()
             return Response({
                 "detail": "not allowed!"
-            })
+            }, 403)
         res = ai_results_fetcher.generate_seed_keys(
             valid_data["primary_keyword"],
             str(user.uid),
             valid_data["landing_page"],
         )
         return Response(res.json())
+
+
+class CommentViews(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.CreateCommentSerializer
+
+    @transaction.atomic
+    def post(self, request, result_uid, format=None):
+        user: User = request.user
+        valid_data = self.validate_serializer(request)
+        search_result = get_object_or_404(SearchResult, uid=result_uid)
+        collaborator = Collaborator.objects.filter(ai_search=search_result.ai_search, user=user).first()
+        if not collaborator:
+            return Response({
+                "detail": "not allowed! You are not a collaborator"
+            }, 403)
+        comment = Comment(
+            user=user,
+            text=valid_data["text"],
+            type=Comment.CommentTypeEnum.TEXT.value,
+            search_result=search_result,
+        )
+        comment.save()
+        for attch in valid_data["attachments"]:
+            attachment = Attachment(
+                comment=comment,
+                image=attch,
+            )
+            attachment.save()
+        return Response({
+                "detail": "comment sent!"
+        })
+    
+    def get(self, request, result_uid, format=None):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=result_uid)
+        collaborator = Collaborator.objects.filter(ai_search=search_result.ai_search, user=user).first()
+        if not collaborator:
+            return Response({
+                "detail": "not allowed! You are not a collaborator"
+            }, 403)
+        comments = Comment.objects.filter(search_result=search_result)
+        page = self.paginate_queryset(comments)
+        comments_json = serializers.CommentSerializer(page, many=True).data
+        response = self.get_paginated_response(comments_json)
+        return response
         

@@ -253,14 +253,17 @@ class Comment(BaseModel):
     class CommentTypeEnum(BaseEnum):
         TEXT = "text"
         INTEREST = "interest"
-    ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE, null=True)
+
     backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
+    search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
     text = models.TextField(null=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
+    type = models.CharField(choices=CommentTypeEnum.choices(), null=True)
 
 
 class Attachment(BaseModel):
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE)
+    image = models.ImageField(upload_to="media/attachments/", null=True)
 
 
 class AIUsage(BaseModel):

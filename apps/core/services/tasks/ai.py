@@ -59,12 +59,12 @@ def fetch_search_results(search_uid, *, is_rerun=False):
     last_search_timestamp = last_search.created_at
     if ai_search:
         landing_page = ai_search.website.url
-        topic = ai_search.primary_keyword
+        topics = ai_search.generated_phrases
         sites = Site.objects.filter(link_list=ai_search.source)
         if is_rerun:
             sites = sites.filter(created_at__gte=last_search_timestamp)
         urls = ",".join([site.url for site in sites])
-        r = ai_results_fetcher.request_results(landing_page, topic, urls, str(ai_search.uid))
+        r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
         try: 
             return r.json()
         except JSONDecodeError:

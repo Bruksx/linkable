@@ -9,7 +9,7 @@ from .permissions import IsAuthor, HasSetupPayouts
 from .models import LinkICanBuild, WorkingLinkRequest
 from core.utils.domain import get_domain
 from django.shortcuts import get_object_or_404
-from backlinks.models import Domain, Backlink
+from backlinks.models import Domain, Backlink, Comment
 from backlinks.enums import BacklinkStatus
 from accounts.models import User
 from django.db import transaction
@@ -75,10 +75,6 @@ class LinksICanBuildDetailView(GenericAPIView, ValidateSerializerMixin):
         link_i_can_build = get_object_or_404(LinkICanBuild, uid=link_uid, author=request.user)
         link_i_can_build.delete()
         return Response({})
-    
-    """def patch(self, request, link_uid, **args):
-       link_i_can_build = get_object_or_404(LinkICanBuild, uid=link_uid, author=request.user) 
-       link_i_can_build."""
 
 
 class DeleteLinkICanBuild(GenericAPIView, ValidateSerializerMixin):
@@ -265,6 +261,13 @@ class AcceptLinkRequest(APIView):
                 backlink=backlink,
                 type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
             )
+        comment = Comment(
+            user=request.user,
+            text="interested in this link opportunity",
+            type=Comment.CommentTypeEnum.INTEREST.value,
+            search_result=backlink.search_result,
+        )
+        comment.save()
         working_link_request.save()
         return Response({
             "detail": "accepted"
