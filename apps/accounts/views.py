@@ -291,10 +291,10 @@ class SetPlan(generics.GenericAPIView):
         plan = get_object_or_404(Subscription, uid=request.data.get("subscription_uid"))
         user: User = request.user
         stripe_customer = user.retrieve_stripe_customer()
-        """if user.plan == plan:
+        if user.plan == plan:
             return Response({
                     "details": "You are already on this plan" 
-                }, 400)"""
+                }, 400)
         if stripe_customer:
             if not stripe_customer["invoice_settings"].get("default_payment_method"):
                 return Response({
@@ -344,11 +344,11 @@ class SetPlan(generics.GenericAPIView):
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
-            #url = user.get_latest_subscription_invoice_url()
+            url = user.get_latest_subscription_invoice_url()
             async_task(user.add_subscription_items)
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
-            #user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
+            user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
             user_plan = UserPlan(
                 user=user,
                 plan=plan
