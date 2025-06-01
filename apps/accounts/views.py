@@ -19,10 +19,10 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.db.models import Avg
 from backlinks.models import (
-    Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink, UserSite, Collaborator
+    Website, LinkList, AISearch, UserSearch, UserWebsite, SearchResult, Backlink, UserSite, Collaborator
 )
 from backlinks.serializers import AISearchDashboardSerializer
-from backlinks.service import update_site_statuses
+from backlinks.service import update_site_statuses, update_website_statuses
 from admin_users.models import Support, SupportAttatchment
 from core.emails import send_support_email
 
@@ -332,6 +332,7 @@ class SetPlan(generics.GenericAPIView):
             )
             user_plan.save()
             update_site_statuses(user)
+            update_website_statuses(user)
             return Response({
                         "client_secret": client_secret,
                         "url":url,
@@ -354,8 +355,9 @@ class SetPlan(generics.GenericAPIView):
             )
             user_plan.save()
             update_site_statuses(user)
+            update_website_statuses(user)
             return Response({
-                        "url": url,
+                        "url": "",
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
 
