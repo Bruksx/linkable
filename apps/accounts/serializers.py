@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import User, UserInterest, UserPlan, Transaction
 from admin_users.models import Subscription, Support, SupportAttatchment, Resource
 from drf_extra_fields.fields import Base64ImageField
-from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite, Site
+from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite, Site, Website
 from core.serializers import NameUIDSerializer
 from datetime import datetime, timedelta
 from django.utils import timezone
@@ -44,6 +44,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
     used_searches = serializers.SerializerMethodField()
     next_billing_cycle = serializers.SerializerMethodField()
     is_setup_stripe_payout = serializers.SerializerMethodField()
+    used_websites = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -51,6 +52,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
             "first_name", "last_name", "email", "role", "plan", "type", "stripe_customer_id", "profile_picture", "available_searches",
             "available_backlinks", "available_websites", "available_sites", "available_anchors", "token", "is_onboarded", "has_contacted_sales", "backlink_price",
             "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle", "is_setup_stripe_payout"
+            "used_websites",
         ]
 
     def get_token(self, obj):
@@ -99,16 +101,23 @@ class AuthUserSerializer(serializers.ModelSerializer):
         last_plan = UserPlan.objects.filter(user=obj).last()
         if last_plan:
             last_plan_date = last_plan.created_at
-            next_month = (last_plan_date + timedelta(days=28))
+            next_month = last_plan_date.month + 1
+            next_month = 1 if next_month > 12 else next_month
+            year = last_plan_date.year
+            year = year + 1 if next_month == 1 else year
             try:
-                next_month_date = datetime(day=last_plan_date.day, month=next_month.month, year=next_month.year).replace(tzinfo=pytz.UTC)
+                next_month_date = datetime(day=last_plan_date.day, month=next_month, year=year).replace(tzinfo=pytz.UTC)
             except ValueError:
                 next_month_date = datetime(day=1, month=next_month.month + 1, year=next_month.year).replace(tzinfo=pytz.UTC)
             remaining_time = next_month_date - timezone.now()
-            return remaining_time.days
+            print(next_month_date)
+            return remaining_time.days 
     
     def get_is_setup_stripe_payout(self, obj: User):
         return obj.stripe_has_capabilities
+    
+    def get_used_websites(self, obj: User):
+        return Website.objects.filter(user=obj, is_removed=False).count()
 
 
 class UserProfileSerializer(AuthUserSerializer):

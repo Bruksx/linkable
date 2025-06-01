@@ -41,22 +41,25 @@ def create_search_result_csv_response(ai_search: AISearch):
 def update_site_statuses(user: User):
     plan: Subscription = user.plan
     if plan:
-        allowed_sites = plan.searches_per_month
+        allowed_sites = plan.sites_on_linked_list
         user_sites = Site.objects.filter(link_list__user=user).order_by("-updated_at")
         active_site_count = user_sites.filter(is_active=True).count()
+        print(active_site_count, allowed_sites)
         if allowed_sites:
             if active_site_count > allowed_sites:
                 deactivate_count = active_site_count - allowed_sites
+                print(deactivate_count)
                 sites = user_sites.filter(is_active=True)[:deactivate_count]
                 for site in sites:
-                    site.is_active = True
+                    site.is_active = False
                     site.save()
+                    print(site.is_active)
 
             if allowed_sites > active_site_count:
                 activate_count = allowed_sites - active_site_count
                 sites = user_sites.filter(is_active=False)[:activate_count]
                 for site in sites:
-                    site.is_active = False
+                    site.is_active = True
                     site.save()
                 
 

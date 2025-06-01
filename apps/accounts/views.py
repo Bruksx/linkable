@@ -19,10 +19,10 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.db.models import Avg
 from backlinks.models import (
-    Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink, UserSite, Collaborator
+    Website, LinkList, AISearch, UserSearch, UserWebsite, SearchResult, Backlink, UserSite, Collaborator
 )
 from backlinks.serializers import AISearchDashboardSerializer
-from backlinks.service import update_site_statuses
+from backlinks.service import update_site_statuses, update_website_statuses
 from admin_users.models import Support, SupportAttatchment
 from core.emails import send_support_email
 
@@ -291,10 +291,10 @@ class SetPlan(generics.GenericAPIView):
         plan = get_object_or_404(Subscription, uid=request.data.get("subscription_uid"))
         user: User = request.user
         stripe_customer = user.retrieve_stripe_customer()
-        if user.plan == plan:
+        """if user.plan == plan:
             return Response({
                     "details": "You are already on this plan" 
-                }, 400)
+                }, 400)"""
         if stripe_customer:
             if not stripe_customer["invoice_settings"].get("default_payment_method"):
                 return Response({
@@ -332,6 +332,7 @@ class SetPlan(generics.GenericAPIView):
             )
             user_plan.save()
             update_site_statuses(user)
+            update_website_statuses(user)
             return Response({
                         "client_secret": client_secret,
                         "url":url,
@@ -343,19 +344,20 @@ class SetPlan(generics.GenericAPIView):
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
-            url = user.get_latest_subscription_invoice_url()
+            #url = user.get_latest_subscription_invoice_url()
             async_task(user.add_subscription_items)
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
-            user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
+            #user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
             user_plan = UserPlan(
                 user=user,
                 plan=plan
             )
             user_plan.save()
             update_site_statuses(user)
+            update_website_statuses(user)
             return Response({
-                        "url": url,
+                        "url": "",
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
 
