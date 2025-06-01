@@ -42,7 +42,7 @@ def update_site_statuses(user: User):
     plan: Subscription = user.plan
     if plan:
         allowed_sites = plan.sites_on_linked_list
-        user_sites = Site.objects.filter(link_list__user=user).order_by("-updated_at")
+        user_sites = Site.objects.filter(link_list__user=user).order_by("created_at")
         active_site_count = user_sites.filter(is_active=True).count()
         print(active_site_count, allowed_sites)
         if allowed_sites:
@@ -68,7 +68,7 @@ def update_website_statuses(user: User):
     plan: Subscription = user.plan
     if plan:
         allowed_websites = plan.websites_per_month
-        user_websites = Website.objects.filter(user=user).order_by("-updated_at")
+        user_websites = Website.objects.filter(user=user).order_by("created_at")
         active_website_count = user_websites.filter(is_removed=False).count()
         if allowed_websites:
             if active_website_count > allowed_websites:

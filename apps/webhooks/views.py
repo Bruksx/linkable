@@ -62,7 +62,9 @@ class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         sites = valid_data["sites"]
         for site in sites:
-            Domain.objects.filter(address__iexact=site["domain"]).update(
+            domain_url = get_domain(site["domain"])
+            #root_domain = get_root_domain(site["domain"])
+            Domain.objects.filter(address__iexact=domain_url).update(
                 is_scraped=True,
                 status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value
             )
