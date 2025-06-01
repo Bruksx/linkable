@@ -108,6 +108,7 @@ class Site(BaseModel):
     url = DomainField(null=True)
     cost = models.DecimalField(decimal_places=2, max_digits=11, null=True)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
+    is_active = models.BooleanField(default=True)
 
     def __str__(self) -> str:
         return f"{self.url}"
