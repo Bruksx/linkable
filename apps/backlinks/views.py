@@ -270,9 +270,9 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             old_sites = Site.objects.filter(domain__address__in=addresses, link_list=link_list)
             new_sites = len(valid_data["sites"]) - old_sites.count()
             site_slots = user.plan.sites_on_linked_list
-            if site_slots < new_sites:
+            if old_sites.count() + new_sites > user.plan.sites_on_linked_list:
                 return Response({
-                "detail": f"Unable to add sites, you have {site_slots} sites left",
+                "detail": f"Unable to add sites, you have {site_slots - old_sites.count()} sites left",
             }, 400)
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
