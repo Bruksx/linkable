@@ -1,7 +1,8 @@
-from .models import AISearch, SearchResult, ResultSentence
+from .models import AISearch, SearchResult, ResultSentence, Site, Website
 import csv
 import io
 from django.http import HttpResponse
+from accounts.models import User, Subscription
 
 
 def create_search_result_csv(ai_search: AISearch):
@@ -35,3 +36,49 @@ def create_search_result_csv_response(ai_search: AISearch):
         row = [result.url, sentence_texts, "", cost, result.anchor_text, result.directions]
         writer.writerow(row)
     return response
+
+
+def update_site_statuses(user: User):
+    plan: Subscription = user.plan
+    if plan:
+        allowed_sites = plan.searches_per_month
+        user_sites = Site.objects.filter(link_list__user=user).order_by("-updated_at")
+        active_site_count = user_sites.filter(is_active=True).count()
+        if allowed_sites:
+            if active_site_count > allowed_sites:
+                deactivate_count = active_site_count - allowed_sites
+                sites = user_sites.filter(is_active=True)[:deactivate_count]
+                for site in sites:
+                    site.is_active = True
+                    site.save()
+
+            if allowed_sites > active_site_count:
+                activate_count = allowed_sites - active_site_count
+                sites = user_sites.filter(is_active=False)[:activate_count]
+                for site in sites:
+                    site.is_active = False
+                    site.save()
+                
+
+
+def update_website_statuses(user: User):
+    plan: Subscription = user.plan
+    if plan:
+        allowed_websites = plan.websites_per_month
+        user_websites = Website.objects.filter(user=user).order_by("-updated_at")
+        active_website_count = user_websites.filter(is_removed=False).count()
+        if allowed_websites:
+            if active_website_count > allowed_websites:
+                deactivate_count = active_website_count - allowed_websites
+                websites = user_websites.filter(is_removed=True)[:deactivate_count]
+                for website in websites:
+                    website.is_removed = True
+                    website.save()
+
+            if allowed_websites > active_website_count:
+                activate_count = allowed_websites - active_website_count
+                websites = user_websites.filter(is_removed=False)[:activate_count]
+                for website in websites:
+                    website.is_removed = False
+                    website.save()
+                

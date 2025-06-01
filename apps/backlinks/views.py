@@ -5,7 +5,7 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment
 )
-from .service import create_search_result_csv, create_search_result_csv_response
+from .service import create_search_result_csv_response, update_site_statuses
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -292,7 +292,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
                 root_domain.save()
                 domain.root = root_domain
                 domain.save()
-            site, created = Site.objects.get_or_create(link_list=link_list, domain=domain)
+            site, _ = Site.objects.get_or_create(link_list=link_list, domain=domain)
             site.url = s["url"].lower()
             site.cost= s.get("cost")
             site.link_list = link_list
@@ -1018,7 +1018,7 @@ class CommentViews(GenericAPIView, ValidateSerializerMixin):
             return Response({
                 "detail": "not allowed! You are not a collaborator"
             }, 403)
-        comments = Comment.objects.filter(search_result=search_result)
+        comments = Comment.objects.filter(search_result=search_result).order_by("-created_at")
         page = self.paginate_queryset(comments)
         comments_json = serializers.CommentSerializer(page, many=True).data
         response = self.get_paginated_response(comments_json)

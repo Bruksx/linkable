@@ -69,6 +69,8 @@ class SiteDetailSerializer(SiteSerializer):
         fields = ["uid", "url", "cost", "status", "link_list", "domain"]
 
     def get_status(self, obj):
+        if not obj.is_active:
+            return "Plan Limit Reached"
         return obj.domain.status
 
 
