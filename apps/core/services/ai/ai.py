@@ -14,7 +14,7 @@ class AICRAWLER():
 
 class AIResultsFetcher():
     def request_results(landing_page, topic: list, domain_list_input, search_result_uid):
-        endpoint = "search_results"
+        endpoint = "search"
         data = {
             "search_result_uid": search_result_uid,
             "landing_page": landing_page,
