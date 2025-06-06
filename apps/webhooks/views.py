@@ -32,7 +32,7 @@ class StripeWebhook(APIView):
                 handlers.handle_payment_for_backlink(event.data.object, metadata)
             return Response({})
         except ValueError as e:
-            print(e)
+            pass
             return Response({}, 400)
 
 

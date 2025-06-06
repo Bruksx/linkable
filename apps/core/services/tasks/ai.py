@@ -65,6 +65,9 @@ def fetch_search_results(search_uid, *, is_rerun=False):
             sites = sites.filter(created_at__gte=last_search_timestamp)
         urls = ",".join([site.url for site in sites])
         r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
+        if r.status_code != 200:
+            ai_search.status = SearchStatus.FAILED.value
+            ai_search.save()
         try: 
             return r.json()
         except JSONDecodeError:

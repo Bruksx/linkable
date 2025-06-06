@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment
+    RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
 )
 from .service import create_search_result_csv_response, update_site_statuses
 from core.serializers import NameUIDSerializer
@@ -21,7 +21,7 @@ import uuid
 from django_q.tasks import async_task
 from core.utils.domain import get_domain, get_root_domain
 from . import enums as backlink_enums
-from accounts.models import CartItem, User
+from accounts.models import CartItem, User, UserPlan
 from core.utils.screenshot import save_screenshot
 from core.pagination import MediumPagination
 from accounts.enums import PlanStatus
@@ -539,7 +539,6 @@ class StarSearch(GenericAPIView, ValidateSerializerMixin):
                 collaborator=collaborator,
                 ai_search=ai_search
             )
-            print(starred_search)
         return Response({
             "detail": "success"
         })
@@ -695,6 +694,36 @@ class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddToCartSerializer
+
+    def post(self, request, search_result_uid ,**args):
+        valid_data = self.validate_serializer(request)
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
+        search_result.anchor_text = valid_data.get("anchor_text")
+        search_result.directions = valid_data.get("directions")
+        search_result.save()
+        for attch in valid_data.get("attachments", []):
+            attachment = Attachment(
+                image=attch
+            )
+            attachment.save()
+        Backlink.objects.create(
+            user=request.user,
+            search_result=search_result,
+            anchor_text=valid_data.get("anchor_text"),
+            directions = valid_data.get("directions"),
+            backlink_on=search_result.url,
+            linking_to=valid_data("linking_to"),
+            order_id=Backlink.get_new_order_id(),
+        )
+        return Response({
+            "details": "added to backlinks"
+        })
+
+
+
 class AddSearchResultsToCart(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AddManyToCartSerializer
@@ -803,7 +832,7 @@ class BacklinkViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        backlinks = Backlink.objects.filter(user=request.user)
+        backlinks = Backlink.objects.filter(user=request.user).order_by("-created_at")
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_status = request.GET.get("filter_status")
@@ -816,6 +845,41 @@ class BacklinkViews(GenericAPIView):
             backlinks = backlinks.filter(status=filter_status)
         page = self.paginate_queryset(backlinks)
         return self.get_paginated_response(serializers.BacklinkSerializer(page, many=True).data)
+    
+    @transaction.atomic()
+    def post(self, request, *args, **kwargs):
+        user: User = request.user
+        serializer = serializers.CreateBacklinkListSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        last_plan = UserPlan.objects.filter(user=request.user).last()
+        used_backlink_checks = UserBacklink.objects.filter(user=user, user_plan=last_plan).count()
+        if not user.plan.backlink_checks:
+            return  Response({
+            "details": "your subscription plan does not support this feature"
+        }, 400)
+        if used_backlink_checks >= user.plan.backlink_checks:
+            return  Response({
+            "details": "You have no available backlink checks"
+        }, 400)
+        for obj in data["backlinks"]:
+            backlink = Backlink(
+                user=request.user,
+                backlink_on = obj["backlink_on"],
+                linking_to = obj["linking_to"],
+                anchor_text = obj["anchor_text"],
+                order_id=Backlink.get_new_order_id(),
+            )
+            backlink.save()
+            user_backlink = UserBacklink(
+                user=request.user,
+                backlink=backlink,
+                user_plan=UserPlan.objects.filter(user=request.user).last()
+            )
+            user_backlink.save()
+        return Response({
+            "details": "success"
+        })
 
 
 class GenerateCheckOutUrl(APIView):

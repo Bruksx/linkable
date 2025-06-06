@@ -56,7 +56,9 @@ class LinkRequestSerializer(serializers.ModelSerializer):
         ]
     
     def get_backlink_on(self, obj:Backlink):
-        return obj.search_result.url
+        if obj.search_result:
+            return obj.search_result.url
+        return obj.backlink_on
     
     def get_linking_to(self, obj):
         return ""
@@ -66,14 +68,19 @@ class LinkRequestSerializer(serializers.ModelSerializer):
         link = LinkICanBuild.objects.filter(author=user, domain=obj.search_result.domain).first()
         return str(link.price)
     
-    def get_anchor_text(self, obj):
-        return obj.search_result.anchor_text
+    def get_anchor_text(self, obj:Backlink):
+        if obj.search_result:
+            anchor_text = obj.search_result.anchor_text
+        anchor_text = obj.anchor_text
+        return anchor_text
     
-    def get_directions(self, obj):
-        return obj.search_result.directions
+    def get_directions(self, obj: Backlink):
+        if obj.search_result:
+            return obj.search_result.directions
     
     def get_type(self, obj: Backlink):
-        return obj.search_result.ai_search.source.link_type
+        if obj.search_result:
+            return obj.search_result.ai_search.source.link_type
     
     def get_status(self, obj: Backlink):
         user = self.context["request"].user

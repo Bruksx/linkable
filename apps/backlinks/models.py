@@ -1,6 +1,6 @@
 from django.db import models
 from core.models import BaseModel
-from accounts.models import User
+from accounts.models import User, UserPlan
 from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState, AISearchState
 import stripe
 from config import settings
@@ -130,6 +130,7 @@ class UserBacklink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
     backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True, blank=True)
+    user_plan = models.ForeignKey(UserPlan, on_delete=models.SET_NULL, null=True)
 
     class Meta:
         ordering = ["user", "is_used"]
@@ -172,6 +173,7 @@ class UserSite(BaseModel):
 class SearchResult(BaseModel):
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
+    your_link = models.URLField(max_length=512, null=True)
     is_interested = models.BooleanField(null=True)
     is_ordered = models.BooleanField(default=False)
     anchor_text = models.CharField(max_length=64, null=True, blank=True)
@@ -196,13 +198,23 @@ class ResultSentence(BaseModel):
 class Backlink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
-    status = models.CharField(max_length=32, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    status = models.CharField(
+        max_length=32, 
+        default=BacklinkStatus.CHECK_NOT_RUN.value, 
+        choices=BacklinkStatus.choices()
+    )
     accepted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="accepted_backlinks", blank=True)
     stripe_price_id = models.CharField(max_length=32, null=True)
     stripe_product_id = models.CharField(max_length=32, null=True)
     price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
     payment_link_id = models.CharField(null=True, unique=True)
     order_id = models.CharField(unique=True, null=True)
+
+    backlink_on = models.URLField(max_length=512, null=True)
+    linking_to = models.URLField(max_length=512, null=True)
+    anchor_text = models.CharField(max_length=64, null=True, blank=True)
+
+
 
     """def __str__(self) -> str:
         return str(self.search_result.anchor_text)"""
@@ -263,7 +275,8 @@ class Comment(BaseModel):
 
 
 class Attachment(BaseModel):
-    comment = models.ForeignKey(Comment, on_delete=models.CASCADE)
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True)
+    search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
     image = models.ImageField(upload_to="media/attachments/", null=True)
 
 
