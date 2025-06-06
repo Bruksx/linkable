@@ -118,7 +118,6 @@ class ResultSerializer(serializers.ModelSerializer):
     is_requirements_edited = serializers.SerializerMethodField()
     backlink_exists_on_domain = serializers.SerializerMethodField()
     backlink_exists_on_page = serializers.SerializerMethodField()
-    price = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
@@ -235,10 +234,14 @@ class AISearchSerializer(serializers.ModelSerializer):
 class AISearchResultsSerializer(AISearchSerializer):
     results = serializers.SerializerMethodField()
     generated_phrases = serializers.SerializerMethodField()
+    #added_to_backlinks = serializers.SerializerMethodField()
 
     class Meta:
         model = AISearch
-        fields = ["uid", "primary_keyword", "generated_phrases", "page_url", "status", "created_at", "source", "website", "results",]
+        fields = [
+            "uid", "primary_keyword", "generated_phrases", "page_url", "status", "created_at", "source", "website", 
+            "results", "added_to_backlinks",
+        ]
     
     def get_results(self, obj:AISearch):
         results = SearchResult.objects.filter(ai_search=obj)
@@ -248,6 +251,8 @@ class AISearchResultsSerializer(AISearchSerializer):
         results = obj.results
         if results:
             return results.get("generated_phrases")
+    
+    #def get_added_to_backlinks(self, obj:A)
     
 
 
@@ -280,6 +285,12 @@ class AddToCartSerializer(serializers.Serializer):
     directions = serializers.CharField(required=False)
 
 
+class UpdateSearchResultSerializer(serializers.Serializer):
+    anchor_text = serializers.CharField(required=True)
+    directions = serializers.CharField(required=False)
+    attachments = serializers.ListField(child=Base64ImageField(), required=False)
+
+
 class AddManyToCartSerializer(serializers.Serializer):
     search_result_uids = serializers.ListField(child=serializers.UUIDField(), required=True)
     anchor_text = serializers.CharField(required=True)
@@ -297,16 +308,23 @@ class BacklinkSerializer(serializers.ModelSerializer):
         fields = ["uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to"]
 
     def get_anchor_text(self, obj: Backlink):
-        return obj.search_result.anchor_text
+        if obj.search_result:
+            return obj.search_result.anchor_text
+        return obj.anchor_text
     
     def get_directions(self, obj: Backlink):
-        return obj.search_result.directions
+        if obj.search_result:
+            return obj.search_result.directions
     
     def get_backlink_on(self, obj: Backlink):
-        return obj.search_result.url
+        if obj.search_result:
+            return obj.search_result.url
+        return obj.backlink_on
     
     def get_linking_to(self, obj: Backlink):
-        return obj.search_result.ai_search.page_url
+        if obj.search_result:
+            return obj.search_result.ai_search.page_url
+        return obj.linking_to
 
 
 class UpdateSearchResultsSerializer(serializers.Serializer):
@@ -375,3 +393,13 @@ class CommentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comment
         fields = ["uid", "type", "text", "attachments", "created_at", "user"]
+
+
+class CreateBacklinkSerializer(serializers.Serializer):
+    backlink_on = serializers.URLField()
+    linking_to = serializers.URLField()
+    anchor_text = serializers.CharField()
+
+
+class CreateBacklinkListSerializer(serializers.Serializer):
+    backlinks = serializers.ListField(child=CreateBacklinkSerializer())

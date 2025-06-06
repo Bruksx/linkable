@@ -20,6 +20,9 @@ class Subscription(BaseModel):
     infinite_websites = models.BooleanField(default=True)
     websites_per_month = models.IntegerField(null=True, blank=True)
     ai_anchor_per_month = models.IntegerField(null=True, blank=True)
+    backlink_checks = models.IntegerField(null=True)
+    export_link_opportunities = models.BooleanField(default=True)
+
 
     def __str__(self) -> str:
         return self.plan

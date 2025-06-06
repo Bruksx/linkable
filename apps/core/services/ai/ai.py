@@ -18,7 +18,7 @@ class AIResultsFetcher():
         data = {
             "search_result_uid": search_result_uid,
             "landing_page": landing_page,
-            "topic": ",".join(topic),
+            "seedKeys": ",".join(topic),
             "domain_list_input": domain_list_input,
         }
         return results_client.post(endpoint, data=data)

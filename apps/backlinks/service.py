@@ -81,4 +81,3 @@ def update_website_statuses(user: User):
                 for website in websites:
                     website.is_removed = False
                     website.save()
-                

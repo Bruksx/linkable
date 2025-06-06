@@ -26,7 +26,10 @@ class CreateAccountSerializer(serializers.ModelSerializer):
 class UserPlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subscription
-        fields = ["uid", "price_per_month", "searches_per_month", "sites_on_linked_list"]
+        fields = [
+            "uid", "price_per_month", "searches_per_month", "sites_on_linked_list", "backlink_checks", 
+            "export_link_opportunities"
+        ]
     
 
 class AuthUserSerializer(serializers.ModelSerializer):
@@ -45,6 +48,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
     next_billing_cycle = serializers.SerializerMethodField()
     is_setup_stripe_payout = serializers.SerializerMethodField()
     used_websites = serializers.SerializerMethodField()
+    used_backlink_checks = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -53,6 +57,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
             "available_searches", "available_backlinks", "available_websites", "available_sites", "available_anchors", 
             "token", "is_onboarded", "has_contacted_sales", "backlink_price", "last_subscription_timestamp", 
             "used_sites", "used_searches", "next_billing_cycle", "is_setup_stripe_payout", "used_websites",
+            "used_backlink_checks",
         ]
 
     def get_token(self, obj):
@@ -110,7 +115,6 @@ class AuthUserSerializer(serializers.ModelSerializer):
             except ValueError:
                 next_month_date = datetime(day=1, month=next_month.month + 1, year=next_month.year).replace(tzinfo=pytz.UTC)
             remaining_time = next_month_date - timezone.now()
-            print(next_month_date)
             return remaining_time.days 
     
     def get_is_setup_stripe_payout(self, obj: User):
@@ -118,6 +122,10 @@ class AuthUserSerializer(serializers.ModelSerializer):
     
     def get_used_websites(self, obj: User):
         return Website.objects.filter(user=obj, is_removed=False).count()
+    
+    def get_used_backlink_checks(self, obj:User):
+        last_plan = UserPlan.objects.filter(user=obj).last()
+        return UserBacklink.objects.filter(user=obj, user_plan=last_plan).count()
 
 
 class UserProfileSerializer(AuthUserSerializer):
@@ -202,7 +210,10 @@ class SubScriptionSerializer(serializers.ModelSerializer):
     websites_per_month = serializers.SerializerMethodField()
     class Meta:
         model = Subscription
-        fields = ["uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active", "websites_per_month", "ai_anchor_per_month"]
+        fields = [
+            "uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active", 
+            "websites_per_month", "ai_anchor_per_month", "backlink_checks", "export_link_opportunities"
+        ]
     
     def get_is_active(self, obj):
         user = self.context.get("request").user

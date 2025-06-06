@@ -6,6 +6,7 @@ class SearchStatus(BaseEnum):
     BUILT = "Built"
     CANCELLED = "Cancelled"
     READY = "Ready"
+    FAILED = "Failed"
 
 
 class LinkFinderStatus(BaseEnum):
@@ -20,6 +21,9 @@ class BacklinkStatus(BaseEnum):
     BUILT = "Built"
     CANCELLED = "Cancelled"
     PAID = "Paid"
+    LINK_NOT_FOUND = "Link Not Found"
+    LIVE = "Live"
+    CHECK_NOT_RUN = "Check Not Run"
 
 
 class LinkType(BaseEnum):
