@@ -660,9 +660,9 @@ class RerunSearch(GenericAPIView):
                     "timeout": 60 * 5,
                 }
             )
-            context = {"context": context}
+            context = {"request": request}
             return Response({
-                "ai_search": serializers.AISearchSerializer(ai_search, context).data
+                "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
             })
 
 
