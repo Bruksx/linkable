@@ -118,6 +118,7 @@ class ResultSerializer(serializers.ModelSerializer):
     is_requirements_edited = serializers.SerializerMethodField()
     backlink_exists_on_domain = serializers.SerializerMethodField()
     backlink_exists_on_page = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
