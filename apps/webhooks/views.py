@@ -94,6 +94,7 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         result_objs = []
         sentence_objs = []
         for result in data.result:
+            site = None
             domain_url = get_domain(result.url)
             root_domain = get_root_domain(result.url)
             if ai_search.source:
