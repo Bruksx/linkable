@@ -143,7 +143,7 @@ class UserProfileSerializer(AuthUserSerializer):
             "first_name", "last_name", "email", "role", "type", "plan", "stripe_customer_id", "profile_picture", "available_searches",
             "available_backlinks", "available_websites", "available_anchors", "available_sites", "is_onboarded", "has_contacted_sales", "backlink_price",
             "last_subscription_timestamp", "used_sites", "used_searches", "next_billing_cycle", "is_setup_stripe_payout",
-            "used_websites",
+            "used_websites", "used_backlink_checks",
         ]
     
     def get_available_searches(self, obj: User):
