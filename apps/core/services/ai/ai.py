@@ -13,12 +13,21 @@ class AICRAWLER():
         return crawl_client.post(endpoint, data=data)
 
 class AIResultsFetcher():
-    def request_results(landing_page, topic, domain_list_input, search_result_uid):
-        endpoint = "search_results"
+    def request_results(landing_page, topic: list, domain_list_input, search_result_uid):
+        endpoint = "search"
         data = {
             "search_result_uid": search_result_uid,
             "landing_page": landing_page,
-            "topic": topic,
+            "seedkeys": ",".join(topic),
             "domain_list_input": domain_list_input,
+        }
+        return results_client.post(endpoint, data=data)
+    
+    def generate_seed_keys(topics, user_uid, landing_page):
+        endpoint = "generate_seedkeys"
+        data = {
+            "topic": topics, 
+            "landing_page": landing_page, 
+            "search_result_uid": user_uid
         }
         return results_client.post(endpoint, data=data)

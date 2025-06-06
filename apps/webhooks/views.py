@@ -32,7 +32,7 @@ class StripeWebhook(APIView):
                 handlers.handle_payment_for_backlink(event.data.object, metadata)
             return Response({})
         except ValueError as e:
-            print(e)
+            pass
             return Response({}, 400)
 
 
@@ -62,11 +62,15 @@ class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         sites = valid_data["sites"]
         for site in sites:
-            Domain.objects.filter(address=site["domain"]).update(
+            #domain_url = get_domain(site["domain"])
+            root_domain = get_root_domain(site["domain"])
+            domain = Domain.objects.filter(root__address=root_domain)
+            domain.update(
                 is_scraped=True,
                 status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value
             )
-            Site.objects.filter(domain__address=site["domain"]).update(
+            print(domain)
+            Site.objects.filter(domain__address__iexact=site["domain"]).update(
                 status=Site.StatusEnum.READY.value if site["scraped"] else Domain.StatusEnum.FAILED.value
             )
         return Response({   
@@ -92,7 +96,6 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         for result in data.result:
             domain_url = get_domain(result.url)
             root_domain = get_root_domain(result.url)
-            print(root_domain)
             if ai_search.source:
                 site = Site.objects.filter(link_list__user=ai_search.user, domain__root__address=root_domain).first()
             search_result = SearchResult(
@@ -100,7 +103,12 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
                 url = result.url,
                 site = site,
             )
-            domain, _ = Domain.objects.get_or_create(address=domain_url)
+            domain = Domain.objects.filter(address=domain_url).first()
+            if not domain:
+                domain = Domain(
+                    address=domain_url
+                )
+                domain.save()
             search_result.domain = domain
             result_objs.append(search_result)
             for sentence in result.sentences:

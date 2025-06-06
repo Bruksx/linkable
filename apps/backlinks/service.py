@@ -1,0 +1,83 @@
+from .models import AISearch, SearchResult, ResultSentence, Site, Website
+import csv
+import io
+from django.http import HttpResponse
+from accounts.models import User, Subscription
+
+
+def create_search_result_csv(ai_search: AISearch):
+    search_results =  SearchResult.objects.filter(ai_search=ai_search)
+    headings = ["Backlink On", "Preview", "AI Score", "Price", "Anchor Text", "Directions"]
+    file = io.StringIO()
+    writer = csv.writer(file)
+    writer.writerow(headings)
+    for result in search_results:
+        sentences = ResultSentence.objects.filter(search_result=result)
+        sentence_texts = "...".join([i.complete_sentence for i in sentences])
+        cost = result.site.cost if result.site else ""
+        row = [result.url, sentence_texts, "", cost, result.anchor_text, result.directions]
+        writer.writerow(row)
+    file.seek(0)
+    return file
+
+def create_search_result_csv_response(ai_search: AISearch):
+    response = HttpResponse(
+            content_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{ai_search.primary_keyword}.csv"'},
+    )
+    search_results =  SearchResult.objects.filter(ai_search=ai_search)
+    writer = csv.writer(response)
+    headings = ["Backlink On", "Preview", "AI Score", "Price", "Anchor Text", "Directions"]
+    writer.writerow(headings)
+    for result in search_results:
+        sentences = ResultSentence.objects.filter(search_result=result)
+        sentence_texts = "...".join([i.complete_sentence for i in sentences])
+        cost = result.site.cost if result.site else ""
+        row = [result.url, sentence_texts, "", cost, result.anchor_text, result.directions]
+        writer.writerow(row)
+    return response
+
+
+def update_site_statuses(user: User):
+    plan: Subscription = user.plan
+    if plan:
+        allowed_sites = plan.sites_on_linked_list
+        user_sites = Site.objects.filter(link_list__user=user).order_by("-created_at")
+        active_site_count = user_sites.filter(is_active=True).count()
+        if allowed_sites:
+            if active_site_count > allowed_sites:
+                deactivate_count = active_site_count - allowed_sites
+                sites = user_sites.filter(is_active=True)[:deactivate_count]
+                for site in sites:
+                    site.is_active = False
+                    site.save()
+
+            if allowed_sites > active_site_count:
+                activate_count = allowed_sites - active_site_count
+                sites = user_sites.filter(is_active=False)[:activate_count]
+                for site in sites:
+                    site.is_active = True
+                    site.save()
+                
+
+
+def update_website_statuses(user: User):
+    plan: Subscription = user.plan
+    if plan:
+        allowed_websites = plan.websites_per_month
+        user_websites = Website.objects.filter(user=user).order_by("created_at")
+        active_website_count = user_websites.filter(is_removed=False).count()
+        if allowed_websites:
+            if active_website_count > allowed_websites:
+                deactivate_count = active_website_count - allowed_websites
+                websites = user_websites.filter(is_removed=True)[:deactivate_count]
+                for website in websites:
+                    website.is_removed = True
+                    website.save()
+
+            if allowed_websites > active_website_count:
+                activate_count = allowed_websites - active_website_count
+                websites = user_websites.filter(is_removed=False)[:activate_count]
+                for website in websites:
+                    website.is_removed = False
+                    website.save()

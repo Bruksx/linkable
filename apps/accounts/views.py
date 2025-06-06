@@ -18,8 +18,11 @@ from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.db.models import Avg
-from backlinks.models import Website, LinkList, AISearch, UserBacklink, UserSearch, UserWebsite, SearchResult, Backlink, UserSite
+from backlinks.models import (
+    Website, LinkList, AISearch, UserSearch, UserWebsite, SearchResult, Backlink, UserSite, Collaborator
+)
 from backlinks.serializers import AISearchDashboardSerializer
+from backlinks.service import update_site_statuses, update_website_statuses
 from admin_users.models import Support, SupportAttatchment
 from core.emails import send_support_email
 
@@ -137,6 +140,10 @@ class AccountViews(generics.GenericAPIView, ValidateSerializerMixin):
             if verification_code.verify_code(valid_data["otp"]):
                 valid_data.pop("otp")
                 user = User(**valid_data, username=None)
+                collaborations = Collaborator.objects.filter(email=user.email)
+                for collab in collaborations:
+                    collab.user = user
+                    collab.save()
                 user.set_password(valid_data["password"])
                 user.save()
                 user.create_stripe_customer()
@@ -269,7 +276,6 @@ class AttachPaymentMethod(generics.GenericAPIView, ValidateSerializerMixin):
                 "stripe_customer": payment_method
             })
         except Exception as e:
-            print(e)
             return Response({
                 "details": "payment method error",
                 "stripe_customer": {}
@@ -324,6 +330,8 @@ class SetPlan(generics.GenericAPIView):
                 plan=plan
             )
             user_plan.save()
+            update_site_statuses(user)
+            update_website_statuses(user)
             return Response({
                         "client_secret": client_secret,
                         "url":url,
@@ -345,8 +353,10 @@ class SetPlan(generics.GenericAPIView):
                 plan=plan
             )
             user_plan.save()
+            update_site_statuses(user)
+            update_website_statuses(user)
             return Response({
-                        "url": url,
+                        "url": "",
                         "user": account_serializers.UserProfileSerializer(user).data
                     })
 

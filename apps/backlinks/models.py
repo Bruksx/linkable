@@ -1,6 +1,6 @@
 from django.db import models
 from core.models import BaseModel
-from accounts.models import User
+from accounts.models import User, UserPlan
 from .enums import SearchStatus, LinkFinderStatus, BacklinkStatus, LinkType, WebsiteState, AISearchState
 import stripe
 from config import settings
@@ -45,22 +45,36 @@ class LinkList(BaseModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Collaborator(BaseModel):
+    email = models.EmailField()
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    ai_search = models.ForeignKey("AISearch", on_delete=models.CASCADE)
+    is_accepted = models.BooleanField(default=False)
     
 
 class AISearch(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     website = models.ForeignKey(Website, on_delete=models.DO_NOTHING)
     page_url = models.URLField()
-    primary_keyword = models.CharField(max_length=32)
+    primary_keyword = models.CharField(max_length=32, null=True)
     source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
     results = models.JSONField(null=True)
     state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
     screenshot = models.ImageField(null=True, upload_to='media/screenshots')
     generated_phrases = models.JSONField(null=True)
+    folder = models.ForeignKey("Folder", on_delete=models.SET_NULL, null=True)
+    collaborators = models.ManyToManyField(User, through=Collaborator, related_name="collab_search")
 
     def __str__(self) -> str:
         return f"{self.page_url}"
+
+
+class StarredSearch(BaseModel):
+    collaborator = models.ForeignKey(Collaborator, on_delete=models.CASCADE)
+    ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
 
 
 class RootDomain(BaseModel):
@@ -94,6 +108,7 @@ class Site(BaseModel):
     url = DomainField(null=True)
     cost = models.DecimalField(decimal_places=2, max_digits=11, null=True)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
+    is_active = models.BooleanField(default=True)
 
     def __str__(self) -> str:
         return f"{self.url}"
@@ -115,6 +130,7 @@ class UserBacklink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     is_used = models.BooleanField(default=False)
     backlink = models.ForeignKey("Backlink", on_delete=models.DO_NOTHING, null=True, blank=True)
+    user_plan = models.ForeignKey(UserPlan, on_delete=models.SET_NULL, null=True)
 
     class Meta:
         ordering = ["user", "is_used"]
@@ -157,6 +173,7 @@ class UserSite(BaseModel):
 class SearchResult(BaseModel):
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
+    your_link = models.URLField(max_length=512, null=True)
     is_interested = models.BooleanField(null=True)
     is_ordered = models.BooleanField(default=False)
     anchor_text = models.CharField(max_length=64, null=True, blank=True)
@@ -181,13 +198,23 @@ class ResultSentence(BaseModel):
 class Backlink(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
-    status = models.CharField(max_length=32, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
+    status = models.CharField(
+        max_length=32, 
+        default=BacklinkStatus.CHECK_NOT_RUN.value, 
+        choices=BacklinkStatus.choices()
+    )
     accepted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="accepted_backlinks", blank=True)
     stripe_price_id = models.CharField(max_length=32, null=True)
     stripe_product_id = models.CharField(max_length=32, null=True)
     price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
     payment_link_id = models.CharField(null=True, unique=True)
     order_id = models.CharField(unique=True, null=True)
+
+    backlink_on = models.URLField(max_length=512, null=True)
+    linking_to = models.URLField(max_length=512, null=True)
+    anchor_text = models.CharField(max_length=64, null=True, blank=True)
+
+
 
     """def __str__(self) -> str:
         return str(self.search_result.anchor_text)"""
@@ -224,19 +251,35 @@ class Backlink(BaseModel):
         )
         self.payment_link_id = payment_link.id
         self.save()
-        """session = stripe.checkout.Session.create(
-            success_url="https://example.com/success",
-            line_items=[{"price": self.stripe_price_id, "quantity": 1}],
-            mode="payment",
-            customer=self.user.stripe_customer_id,
-            metadata={
-                "backlink_uid": str(self.uid),
-            },
-            payment_intent_data={
-                "metadata":{
-                    "backlink_uid": str(self.uid),
-                },
-            }
-
-        )"""
         return payment_link
+
+
+class Folder(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    name = models.CharField(max_length=32)
+
+    def __str__(self):
+        return self.name
+
+
+class Comment(BaseModel):
+    class CommentTypeEnum(BaseEnum):
+        TEXT = "text"
+        INTEREST = "interest"
+
+    backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
+    search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
+    text = models.TextField(null=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    type = models.CharField(choices=CommentTypeEnum.choices(), null=True)
+
+
+class Attachment(BaseModel):
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True)
+    search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
+    image = models.ImageField(upload_to="media/attachments/", null=True)
+
+
+class AIUsage(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    keyword = models.CharField(max_length=128)
