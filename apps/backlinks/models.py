@@ -266,6 +266,10 @@ class Comment(BaseModel):
     class CommentTypeEnum(BaseEnum):
         TEXT = "text"
         INTEREST = "interest"
+        ACCEPTED = "accepted"
+        DECLINE = "decline"
+        INVITE = "invite"
+        REQUEST = "request"
 
     backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
@@ -277,6 +281,7 @@ class Comment(BaseModel):
 class Attachment(BaseModel):
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
+    backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
     image = models.ImageField(upload_to="media/attachments/", null=True)
 
 
