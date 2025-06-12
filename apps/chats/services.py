@@ -1,0 +1,40 @@
+from backlinks.models import Comment, Backlink
+from accounts.models import User
+
+
+class CommentService:
+    def create_interest_comment(author:User, backlink:Backlink):
+        comment = Comment.objects.create(
+            backlink=backlink,
+            type=Comment.CommentTypeEnum.INTEREST.value,
+            text=f"{author.first_name} {author.last_name} is interested in this link opportunity",
+            user=author
+        )
+        return comment
+
+    def create_requests_comment(user:User, backlink:Backlink):
+        comment = Comment.objects.create(
+            backlink=backlink,
+            type=Comment.CommentTypeEnum.REQUEST.value,
+            text=f"{user.first_name} {user.last_name} sent request to you",
+            user=user
+        )
+        return comment
+
+    def create_accepted_comment(author:User, backlink:Backlink):
+        comment = Comment.objects.create(
+            backlink=backlink,
+            type=Comment.CommentTypeEnum.ACCEPTED.value,
+            text=f"{author.first_name} {author.last_name} accepted request to build link",
+            user=author
+        )
+        return comment
+
+    def create_declined_comment(author:User, backlink:Backlink):
+        comment = Comment.objects.create(
+            backlink=backlink,
+            type=Comment.CommentTypeEnum.DECLINE.value,
+            text=f"{author.first_name} {author.last_name} declined request to build link",
+            user=author,
+        )
+        return comment

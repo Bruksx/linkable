@@ -8,6 +8,7 @@ from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
 from core.utils.domain import get_domain, get_root_domain
+from django.db.models import Q
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
@@ -112,6 +113,13 @@ class SentenceSerializer(serializers.ModelSerializer):
         fields = ["uid", "highlight_link", "complete_sentence"]
 
 
+class AttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Attachment
+        fields = ['uid', 'image']
+
+
+
 class ResultSerializer(serializers.ModelSerializer):
     sentences = serializers.SerializerMethodField()
     is_added_to_cart = serializers.SerializerMethodField()
@@ -119,12 +127,13 @@ class ResultSerializer(serializers.ModelSerializer):
     backlink_exists_on_domain = serializers.SerializerMethodField()
     backlink_exists_on_page = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
+    attachments = AttachmentSerializer(many=True, read_only=True, source='attachment_set')
 
     class Meta:
         model = SearchResult
         fields = [
             "uid", "url", "anchor_text", "directions", "price", "is_added_to_cart", "is_requirements_edited", "backlink_exists_on_domain",
-            "backlink_exists_on_page", "sentences",
+            "backlink_exists_on_page", "sentences", "attachments"
         ]
     
     def get_sentences(self, obj):
@@ -303,10 +312,14 @@ class BacklinkSerializer(serializers.ModelSerializer):
     directions = serializers.SerializerMethodField()
     backlink_on = serializers.SerializerMethodField()
     linking_to = serializers.SerializerMethodField()
+    attachments = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
-        fields = ["uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to"]
+        fields = [
+            "uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to",
+            "attachments"
+        ]
 
     def get_anchor_text(self, obj: Backlink):
         if obj.search_result:
@@ -326,6 +339,17 @@ class BacklinkSerializer(serializers.ModelSerializer):
         if obj.search_result:
             return obj.search_result.ai_search.page_url
         return obj.linking_to
+    
+    def get_attachments(self, obj: Backlink):
+        attachments = Attachment.objects.filter(
+            Q(backlink=obj) |
+            (
+                Q(backlink__search_result=obj.search_result) &
+                ~Q(backlink__search_result=None)
+            )
+        )
+        return AttachmentSerializer(attachments, many=True).data
+
 
 
 class UpdateSearchResultsSerializer(serializers.Serializer):
@@ -376,11 +400,6 @@ class CreateCommentSerializer(serializers.Serializer):
     attachments = serializers.ListField(child=Base64ImageField())
 
 
-class AttachmentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Attachment
-        fields = ['uid', 'image']
-
 class CommentUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -404,3 +423,14 @@ class CreateBacklinkSerializer(serializers.Serializer):
 
 class CreateBacklinkListSerializer(serializers.Serializer):
     backlinks = serializers.ListField(child=CreateBacklinkSerializer())
+
+
+class AddScreenshotsSerializer(serializers.Serializer):
+    screenshots = serializers.ListField(child=Base64ImageField())
+    search_result_uid = serializers.UUIDField(required=False, allow_null=True)
+    backlink_uid = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        if not attrs.get("backlink_uid") and not attrs.get("search_result_uid"):
+            raise serializers.ValidationError("one of 'search_result_uid' or 'backlink_uid' is required")
+        return attrs
