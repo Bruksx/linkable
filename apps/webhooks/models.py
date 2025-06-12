@@ -11,6 +11,3 @@ class WebhookRequest(BaseModel):
 
     def __str__(self):
         return self.endpoint
-    
-    class Meta:
-        ordering = ["-created_at"]
