@@ -3,6 +3,7 @@ from .models import WebhookRequest
 
 class WebhookrequestAdmin(admin.ModelAdmin):
     list_display = ["created_at", "method", "endpoint"]
+    ordering = ["-created_at"]
 
 
 # Register your models here.
