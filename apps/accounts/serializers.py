@@ -17,6 +17,7 @@ class CreateAccountSerializer(serializers.ModelSerializer):
     otp = serializers.CharField()
     first_name = serializers.CharField(required=True)
     last_name = serializers.CharField(required=True)
+    label = "CreateAccount"
 
     class Meta:
         model = User
@@ -97,9 +98,12 @@ class AuthUserSerializer(serializers.ModelSerializer):
     
     def get_used_searches(self, obj: User):
         if obj.plan:
-            available_sites = UserSearch.objects.filter(user=obj, ai_search=None).count()
-            plan_searches = obj.plan.searches_per_month
-            return plan_searches - available_sites
+            last_plan = UserPlan.objects.filter(user=obj).last()
+            used_searches = UserSearch.objects.filter(
+                user=obj, is_used=True, 
+                updated_at__gt=last_plan.created_at
+            ).count()
+            return used_searches
         return 0
     
     def get_next_billing_cycle(self, obj: User):
@@ -188,6 +192,7 @@ class LoginSerializer(serializers.Serializer):
 
 class UpdateAccountSerializer(serializers.ModelSerializer):
     profile_picture = Base64ImageField(required=False)
+    label = "UpdateAccount"
     class Meta:
         model = User
         fields = ["first_name", "last_name", "profile_picture"]
@@ -214,6 +219,7 @@ class SubScriptionSerializer(serializers.ModelSerializer):
             "uid", "plan", "price_per_month", "searches_per_month", "sites_on_linked_list", "is_active", 
             "websites_per_month", "ai_anchor_per_month", "backlink_checks", "export_link_opportunities"
         ]
+        ref_name = "AccountSubscription"
     
     def get_is_active(self, obj):
         user = self.context.get("request").user
