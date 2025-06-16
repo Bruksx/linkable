@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'backlinks',
     'authors',
     'webhooks',
+    'core',
 
     #3rd party
     'storages',
