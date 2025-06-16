@@ -64,6 +64,7 @@ jobs:
     - name: Run Tests
       run: |
         python manage.py test accounts
+        python manage.py test backlinks
 
     - name: Deploy to AWS EC2
       run: |
