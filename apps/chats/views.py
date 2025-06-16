@@ -3,21 +3,23 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 
 from accounts.models import User
-from .serializers import CreateCommentSerializer
+from . import serializers
 from backlinks.models import SearchResult, Collaborator, Comment, Attachment, Backlink
+from backlinks.serializers import CommentSerializer
+from .services import save_attachments
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
 
-class CommentViews(GenericAPIView):
+class CreateCommentView(GenericAPIView):
     permission_classes = [IsAuthenticated]
-    serializer_class = CreateCommentSerializer
+    serializer_class = serializers.CreateCommentSerializer
 
     @transaction.atomic
     def post(self, request,  format=None):
         user: User = request.user
-        serializer = CreateCommentSerializer(data=request.data)
+        serializer = serializers.CreateCommentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         valid_data = serializer.validated_data
         search_result_uid = valid_data.get("search_result_uid")
@@ -48,5 +50,28 @@ class CommentViews(GenericAPIView):
             )
             attachment.save()
         return Response({
-                "detail": "comment sent!"
+            "detail": "comment sent!"
+        })
+
+
+class UpdateComment(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, comment_uid, *args, **kwargs):
+        serializer = serializers.PatchCommentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user: User = request.user
+        comment = get_object_or_404(Comment, uid=comment_uid)
+        if not comment.user == user:
+            return Response({
+                "detail": "not allowed!"
+            }, 403)
+        data = serializer.validated_data
+        if data.get("text"):
+            comment.text = data.get("text")
+        if data.get("attachments"):
+            save_attachments(comment, data["attachments"])
+        comment.save()
+        return Response({
+            "comment": CommentSerializer(comment).data
         })

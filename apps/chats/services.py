@@ -1,5 +1,6 @@
 from backlinks.models import Comment, Backlink
 from accounts.models import User
+from backlinks.models import Attachment
 
 
 class CommentService:
@@ -38,3 +39,12 @@ class CommentService:
             user=author,
         )
         return comment
+
+
+def save_attachments(comment, attachment_data):
+    for attch in attachment_data["attachments"]:
+        attachment = Attachment(
+            comment=comment,
+            image=attch,
+        )
+        attachment.save()
