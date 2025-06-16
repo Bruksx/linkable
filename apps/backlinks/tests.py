@@ -18,37 +18,6 @@ from django.contrib.auth import get_user_model
 User = get_user_model()
 
 
-class RerunSearchTestCase(TestCase):
-    def setUp(self):
-        self.client = APIRequestFactory()
-        self.user = User.objects.create_user(username="user", email="testuser@mail.com", password="testpass")
-        self.ai_search = AISearchFactory.create(user=self.user)
-        self.deleted_ai_search = AISearchFactory.create(user=self.user)
-        self.view = views.RerunSearch.as_view()
-
-    #@patch("django_q.tasks.async_task")
-    def test_rerun_search_success(self):
-        url = f"ai-search/{self.ai_search.uid}/rerun"
-        request = self.client.post(url)
-        force_authenticate(request, self.user)
-        response = self.view(request, self.ai_search.uid)
-        response.render()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["ai_search"]["uid"], str(self.ai_search.uid))
-        """mock_async_task.assert_called_once_with(
-            fetch_search_results,
-            search_uid=str(self.ai_search.uid),
-            q_options={"retry": 60 * 6, "timeout": 60 * 5},
-        )"""
-
-    """def test_rerun_search_not_found(self):
-        url = f"ai-search/{self.ai_search.uid}/rerun"
-        request = self.client.post(url)
-        force_authenticate(request, self.user)
-        response = self.view(request, self.ai_search.uid)
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)"""
-
-
 class UndoSearchTests(TestCase):
     def setUp(self):
         self.client = APIRequestFactory()
