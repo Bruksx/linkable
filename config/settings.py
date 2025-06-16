@@ -64,8 +64,8 @@ INSTALLED_APPS = [
     'storages',
     'rest_framework',
     'corsheaders',
-    'drf_spectacular',
     'django_q',
+    'drf_yasg',
 ]
 
 MIDDLEWARE = [
@@ -251,4 +251,13 @@ Q_CLUSTER = {
             'max_attempts': 10,
         },
     }
+}
+
+SWAGGER_SETTINGS = {
+    'USE_SESSION_AUTH': False,
+    'Bearer': {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Bearer", # or whatever prefix you wish
+    }    
 }
