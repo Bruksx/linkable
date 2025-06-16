@@ -419,6 +419,7 @@ class CreateBacklinkSerializer(serializers.Serializer):
     backlink_on = serializers.URLField()
     linking_to = serializers.URLField()
     anchor_text = serializers.CharField()
+    price = serializers.DecimalField(required=False, max_digits=11, decimal_places=2)
 
 
 class CreateBacklinkListSerializer(serializers.Serializer):
