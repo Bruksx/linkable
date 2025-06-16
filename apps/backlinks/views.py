@@ -875,6 +875,7 @@ class BacklinkViews(GenericAPIView):
                 backlink_on = obj["backlink_on"],
                 linking_to = obj["linking_to"],
                 anchor_text = obj["anchor_text"],
+                price = obj.get("price"),
                 order_id=Backlink.get_new_order_id(),
             )
             backlink.save()
