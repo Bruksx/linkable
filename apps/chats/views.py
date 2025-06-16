@@ -94,7 +94,7 @@ class CreateCommentView(GenericAPIView):
         if search_result_uid:
             search_result = get_object_or_404(SearchResult, uid=search_result_uid)
             ownwer = search_result.ai_search.user == user
-            collaborator = Collaborator.objects.filter(search_result=search_result, user=user)
+            collaborator = Collaborator.objects.filter(ai_search=search_result.ai_search, user=user)
             if not (ownwer or collaborator):
                 return Response({
                     "details": "Not allowed!"
