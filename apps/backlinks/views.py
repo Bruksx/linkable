@@ -5,7 +5,7 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
 )
-from .service import create_search_result_csv_response, update_site_statuses
+from .service import create_search_result_csv_response, update_site_statuses, filter_site_orders
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -807,6 +807,8 @@ class MySites(GenericAPIView):
             link_list = get_object_or_404(LinkList, uid=link_list_uid)
             if link_list:
                 sites = sites.filter(link_list=link_list)
+        orders = filter_site_orders(request)
+        sites = sites.order_by(*orders)
         page = self.paginate_queryset(sites)
         return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
 

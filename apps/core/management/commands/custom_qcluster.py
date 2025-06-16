@@ -23,7 +23,13 @@ REQUIRED_SCHEDULES = [
         "func": "backlinks.schedules.update_long_pending_searches",
         "name": "Update long pending tasks",
         "schedule_type": Schedule.CRON,
-        "cron": "*/2 * * * *", #every 6 hours (i.e., 0:00, 6:00, 12:00, 18:00)
+        "cron": "0 */6 * * *", #every 6 hours (i.e., 0:00, 6:00, 12:00, 18:00)
+    },
+    {
+        "func": "backlinks.schedules.update_pending_sites",
+        "name": "Update Pending Sites",
+        "schedule_type": Schedule.CRON,
+        "cron": "0 0 * * *", #everyday at midnight
     },
 ]
 
@@ -52,11 +58,11 @@ class Command(BaseCommand):
                     if hasattr(schedule, key):
                         setattr(schedule, key, spec[key])
                 schedule.save()
-            if noop:
+            if noop and not schedule:
                 self.stdout.write(
                     self.style.WARNING(f"[NOOP] would create schedule: {spec['name']}")
                 )
-            else:
+            if not noop and not schedule:
                 Schedule.objects.create(**spec)
                 created.append(spec["name"])
         return created
