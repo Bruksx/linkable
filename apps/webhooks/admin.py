@@ -7,4 +7,4 @@ class WebhookrequestAdmin(admin.ModelAdmin):
 
 
 # Register your models here.
-admin.site.register(WebhookRequest, WebhookrequestAdmin)
+admin.site.register(WebhookRequest)
