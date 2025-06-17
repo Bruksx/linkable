@@ -201,7 +201,7 @@ class CollaboratorSerializer(serializers.ModelSerializer):
     
     def get_user_uid(self, obj: Collaborator):
         if obj.user:
-            return obj.user.uid
+            return str(obj.user.uid)
 
 class FolderMinSerializer(serializers.ModelSerializer):
 
