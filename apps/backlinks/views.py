@@ -649,6 +649,7 @@ class RerunSearch(GenericAPIView):
         user: User = request.user
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
         ai_search.state = backlink_enums.SearchStatus.IN_PROGRESS.value
+        ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.save()
         user_search = UserSearch.objects.filter(user=user, ai_search=None, is_used=False).first()
 
