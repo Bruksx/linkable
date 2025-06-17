@@ -5,7 +5,7 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
 )
-from .service import create_search_result_csv_response, update_site_statuses
+from .service import create_search_result_csv_response, update_site_statuses, filter_site_orders
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -377,6 +377,10 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         sort_by = request.GET.get("sort_by")
 
         ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
+        ai_searches = ai_searches.annotate(
+            is_collaborator=Exists(Collaborator.objects.filter(user=request.user))
+        )
+        ai_searches = ai_searches.filter(is_collaborator=True)
         query = """
             EXISTS (
                 SELECT 1 FROM jsonb_array_elements_text(generated_phrases) AS elem
@@ -647,6 +651,7 @@ class RerunSearch(GenericAPIView):
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.save()
         user_search = UserSearch.objects.filter(user=user, ai_search=None, is_used=False).first()
+
         if user_search:
             user_search.ai_search = ai_search
             user_search.is_used = True
@@ -660,9 +665,9 @@ class RerunSearch(GenericAPIView):
                     "timeout": 60 * 5,
                 }
             )
-            context = {"context": context}
+            context = {"request": request}
             return Response({
-                "ai_search": serializers.AISearchSerializer(ai_search, context).data
+                "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
             })
 
 
@@ -802,6 +807,8 @@ class MySites(GenericAPIView):
             link_list = get_object_or_404(LinkList, uid=link_list_uid)
             if link_list:
                 sites = sites.filter(link_list=link_list)
+        orders = filter_site_orders(request)
+        sites = sites.order_by(*orders)
         page = self.paginate_queryset(sites)
         return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
 
@@ -868,6 +875,7 @@ class BacklinkViews(GenericAPIView):
                 backlink_on = obj["backlink_on"],
                 linking_to = obj["linking_to"],
                 anchor_text = obj["anchor_text"],
+                price = obj.get("price"),
                 order_id=Backlink.get_new_order_id(),
             )
             backlink.save()
@@ -1087,4 +1095,40 @@ class CommentViews(GenericAPIView, ValidateSerializerMixin):
         comments_json = serializers.CommentSerializer(page, many=True).data
         response = self.get_paginated_response(comments_json)
         return response
-        
+
+
+class AddScreenShots(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.AddScreenshotsSerializer
+
+    def post(self, request, *args, **kwargs):
+        user: User = request.user
+        serializer = serializers.AddScreenshotsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        search_result_uid = data.get("search_result_uid")
+        backlink_uid = data.get("backlink_uid")
+        backlink = None
+        search_result = None
+        if search_result_uid:
+            search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+            if search_result.ai_search.user != user:
+                return Response({
+                    "details": "Not allowed!"
+                }, 403)
+        if backlink_uid:
+            backlink = get_object_or_404(Backlink, uid=backlink_uid)
+            if backlink.user != user:
+                return Response({
+                    "details": "Not allowed!"
+                }, 403)
+        for img in data["screenshots"]:
+            attachment = Attachment(
+                backlink=backlink,
+                search_result=search_result,
+                image=img,
+            )
+            attachment.save()
+        return Response({
+            "details": "uploaded successfully"
+        })

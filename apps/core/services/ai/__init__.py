@@ -1,4 +1,5 @@
-from .ai import AIResultsFetcher
+from .ai import AIResultsFetcher, AICRAWLER
 
 
 ai_results_fetcher = AIResultsFetcher
+ai_crawler = AICRAWLER()

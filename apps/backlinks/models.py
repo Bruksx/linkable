@@ -35,6 +35,10 @@ class Website(BaseModel):
 
 
 class LinkList(BaseModel):
+    class RestrictionTextChoices(BaseEnum):
+        HOME_PAGE_ONLY = "Home page only"
+        BLOG_POST_ONLY = "Blog post only"
+        NO_RESTRICTIONS = "No restrictions"
     name = models.CharField(max_length=64)
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     status = models.CharField(max_length=32, choices=LinkFinderStatus.choices(), default=LinkFinderStatus.PENDING.value)
@@ -42,6 +46,7 @@ class LinkList(BaseModel):
     home_page_only = models.BooleanField(default=False)
     blog_post_only = models.BooleanField(default=False)
     link_type = models.CharField(default=LinkType.BOTH_TYPES.value, choices=LinkType.choices())
+    restriction_text = models.CharField(null=True, choices=RestrictionTextChoices.choices())
 
     def __str__(self) -> str:
         return self.name
@@ -109,6 +114,7 @@ class Site(BaseModel):
     cost = models.DecimalField(decimal_places=2, max_digits=11, null=True)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
     is_active = models.BooleanField(default=True)
+    status_text = models.CharField(null=True, max_length=32)
 
     def __str__(self) -> str:
         return f"{self.url}"
@@ -266,6 +272,10 @@ class Comment(BaseModel):
     class CommentTypeEnum(BaseEnum):
         TEXT = "text"
         INTEREST = "interest"
+        ACCEPTED = "accepted"
+        DECLINE = "decline"
+        INVITE = "invite"
+        REQUEST = "request"
 
     backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
@@ -277,6 +287,7 @@ class Comment(BaseModel):
 class Attachment(BaseModel):
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)
+    backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
     image = models.ImageField(upload_to="media/attachments/", null=True)
 
 

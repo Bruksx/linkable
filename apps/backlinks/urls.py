@@ -45,4 +45,5 @@ urlpatterns = [
     path("folder/delete", views.DeleteFolder.as_view()),
     path("folder/<folder_uid>/add", views.AddToFolder.as_view()),
     path("folder/<folder_uid>/remove", views.RemoveFromFolder.as_view()),
+    path("screenshots", views.AddScreenShots.as_view()),
 ]
