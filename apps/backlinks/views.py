@@ -340,6 +340,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             user=request.user,
             ai_search=ai_search,
             is_accepted=True,
+            email=request.user.email,
         )
         collaborator.save()
         available_search.is_used= True
@@ -982,7 +983,7 @@ class CollaboratorList(APIView):
 
     def get(self, request, *args):
         user: User = request.user
-        collaborators = Collaborator.objects.filter(ai_search__user=user, is_accepted=True).distinct("user", "email")
+        collaborators = Collaborator.objects.filter(ai_search__user=user).exclude(user=request.user).distinct("user", "email")
         return Response({
             "collaborators": serializers.CollaboratorSerializer(collaborators, many=True).data
         })
