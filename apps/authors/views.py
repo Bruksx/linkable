@@ -30,10 +30,10 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         created_links = []
         user: User = request.user
-        if not user.stripe_has_capabilities:
+        """if not user.stripe_has_capabilities:
             return Response({
                 "detail": "Please complete the Stripe payout setup before proceeding with this action"
-            }, 403)
+            }, 403)"""
         for link in valid_data["links_i_can_build"]:
             existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"]).exists()
             if existing_link:
@@ -42,7 +42,7 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
                 }, 400)
             domain, _ = Domain.objects.get_or_create(address=get_domain(link["site"]))
             link_i_can_build = LinkICanBuild(
-                author = request.user,
+                author = user,
                 site = link["site"],
                 domain = domain,
                 type = valid_data["type"],

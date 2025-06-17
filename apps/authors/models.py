@@ -5,7 +5,6 @@ from core.enums import BaseEnum
 from backlinks.models import Domain, Backlink
 
 
-# Create your models here.
 class LinkICanBuild(BaseModel):
 
     class TypeEnum(BaseEnum):
