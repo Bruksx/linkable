@@ -10,6 +10,7 @@ from .models import LinkICanBuild, WorkingLinkRequest
 from core.utils.domain import get_domain
 from django.shortcuts import get_object_or_404
 from backlinks.models import Domain, Backlink, Comment
+from backlinks.service import create_domain_and_root
 from backlinks.enums import BacklinkStatus
 from accounts.models import User
 from django.db import transaction
@@ -40,7 +41,7 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
                 return Response({
                     "detail": "A link on this domain is already on your sites list"
                 }, 400)
-            domain, _ = Domain.objects.get_or_create(address=get_domain(link["site"]))
+            _, domain = create_domain_and_root(link["site"])
             link_i_can_build = LinkICanBuild(
                 author = user,
                 site = link["site"],
