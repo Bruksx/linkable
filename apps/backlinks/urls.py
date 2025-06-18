@@ -30,6 +30,7 @@ urlpatterns = [
     path("collaborators", views.CollaboratorList.as_view()),
     path("ai-search/result/<search_result_uid>/add-to-backlinks", views.AddSearchResultToBacklinks.as_view()),
     path("ai-search/result/<search_result_uid>/add-to-cart", views.AddSearchResultToCart.as_view()),
+    path("ai-search/result/<search_result_uid>/request-author", views.SendRequestToAuthor.as_view()),
     path("ai-search/result/add-to-cart", views.AddSearchResultsToCart.as_view()),
     path("ai-search/result/interested", views.SearchResultInterested.as_view()),
     path("ai-search/result/not-interested", views.SearchResultNotInterested.as_view()),

@@ -131,6 +131,6 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
             root=root_domain
         )
     else:
-        root_domain = domain.root_domain
+        root_domain = domain.root
 
     return root_domain, domain

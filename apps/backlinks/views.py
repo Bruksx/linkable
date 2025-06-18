@@ -27,6 +27,7 @@ from core.pagination import MediumPagination
 from accounts.enums import PlanStatus
 from datetime import timedelta
 from core.services.ai import ai_results_fetcher
+from authors.models import RequestedLink, LinkICanBuild
 
 
 # Create your views here.
@@ -722,13 +723,44 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
             anchor_text=valid_data.get("anchor_text"),
             directions = valid_data.get("directions"),
             backlink_on=search_result.url,
-            linking_to=valid_data("linking_to"),
+            linking_to=valid_data.get("linking_to"),
             order_id=Backlink.get_new_order_id(),
         )
         return Response({
             "details": "added to backlinks"
         })
 
+
+class SendRequestToAuthor(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "not allowed"
+            }, 403)
+        root_url = get_root_domain(search_result.url)
+        link_i_can_build = LinkICanBuild.objects.filter(
+            domain__root__address=root_url
+        ).exclude(author=user).order_by("created_at").first()
+        if not link_i_can_build:
+            return Response({
+                "details": "no authors available for this link"
+            }, 400)
+        requested_link, created = RequestedLink.objects.get_or_create(
+            search_result=search_result,
+            link_i_can_build=link_i_can_build
+        )
+        if not created:
+            requested_link.delete()
+        action = "sent" if created else "deleted"
+        return Response({
+            "details": f"request {action} successfully"
+        })
+
+        
 
 
 class AddSearchResultsToCart(GenericAPIView, ValidateSerializerMixin):
