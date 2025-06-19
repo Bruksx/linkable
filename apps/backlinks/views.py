@@ -1008,7 +1008,7 @@ class CollaboratorList(APIView):
 
     def get(self, request, *args):
         user: User = request.user
-        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("user", "email")
+        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("email")
         return Response({
             "collaborators": serializers.CollaboratorSerializer(collaborators, many=True).data
         })
