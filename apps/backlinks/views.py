@@ -97,14 +97,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             #industry=industry,
         )
         website.url = get_root_domain(valid_data["url"])
-        unused_website = UserWebsite.objects.filter(user=user, is_used=False).first()
         website.save()
-        if unused_website:
-            unused_website.is_used = True
-            unused_website.website = website
-            unused_website.save()
-        else:
-            UserWebsite.objects.create(user=request.user, website=website, is_used=True)
         return Response({
             "website": serializers.WebsiteSerializer(website).data
         })
@@ -1015,7 +1008,7 @@ class CollaboratorList(APIView):
 
     def get(self, request, *args):
         user: User = request.user
-        collaborators = Collaborator.objects.filter(ai_search__user=user).exclude(user=request.user).distinct("user", "email")
+        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("user", "email")
         return Response({
             "collaborators": serializers.CollaboratorSerializer(collaborators, many=True).data
         })

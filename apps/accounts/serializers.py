@@ -25,12 +25,19 @@ class CreateAccountSerializer(serializers.ModelSerializer):
 
 
 class UserPlanSerializer(serializers.ModelSerializer):
+    websites_per_month = serializers.SerializerMethodField()
+
     class Meta:
         model = Subscription
         fields = [
             "uid", "price_per_month", "searches_per_month", "sites_on_linked_list", "backlink_checks", 
-            "export_link_opportunities"
+            "export_link_opportunities", "websites_per_month"
         ]
+    
+    def get_website_per_mont(self, obj: Subscription):
+        if obj.infinite_websites:
+            return "unlimited"
+        return obj.websites_per_month
     
 
 class AuthUserSerializer(serializers.ModelSerializer):
