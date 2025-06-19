@@ -9,6 +9,7 @@ from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
 from core.utils.domain import get_domain, get_root_domain
 from django.db.models import Q
+from authors.models import LinkICanBuild, RequestedLink
 
 
 class CreateWebsiteSerializer(serializers.ModelSerializer):
@@ -122,18 +123,21 @@ class AttachmentSerializer(serializers.ModelSerializer):
 
 class ResultSerializer(serializers.ModelSerializer):
     sentences = serializers.SerializerMethodField()
-    is_added_to_cart = serializers.SerializerMethodField()
+    #is_added_to_cart = serializers.SerializerMethodField()
     is_requirements_edited = serializers.SerializerMethodField()
-    backlink_exists_on_domain = serializers.SerializerMethodField()
-    backlink_exists_on_page = serializers.SerializerMethodField()
+    available_author = serializers.SerializerMethodField()
+    sent_author_request = serializers.SerializerMethodField()
+    #backlink_exists_on_domain = serializers.SerializerMethodField()
+    #backlink_exists_on_page = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
+    backlink_exists = serializers.SerializerMethodField()
     attachments = AttachmentSerializer(many=True, read_only=True, source='attachment_set')
 
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "anchor_text", "directions", "price", "is_added_to_cart", "is_requirements_edited", "backlink_exists_on_domain",
-            "backlink_exists_on_page", "sentences", "attachments"
+            "uid", "url", "backlink_exists", "available_author", "anchor_text", "directions", "price", 
+            "is_requirements_edited", "sent_author_request", "sentences", "attachments",
         ]
     
     def get_sentences(self, obj):
@@ -168,6 +172,25 @@ class ResultSerializer(serializers.ModelSerializer):
                     return str(site.cost)
         """if obj.site:
             return str(obj.site.cost)"""
+    
+    def get_backlink_exists(self, obj: SearchResult):
+        return Backlink.objects.filter(
+                    user=obj.ai_search.source.user,
+                    search_result__url=obj.url,
+                ).exists()
+    
+    def get_available_author(self, obj: SearchResult):
+        root_domain_url = get_root_domain(obj.url)
+        return LinkICanBuild.objects.exclude(
+                author=obj.ai_search.user
+            ).filter(
+                domain__root__address=root_domain_url
+            ).exists()
+    
+    def get_sent_author_request(self, obj: SearchResult):
+        return RequestedLink.objects.filter(
+            search_result=obj
+        ).exists()
 
 
 class WebsiteMiniSerializer(serializers.ModelSerializer):
@@ -201,7 +224,7 @@ class CollaboratorSerializer(serializers.ModelSerializer):
     
     def get_user_uid(self, obj: Collaborator):
         if obj.user:
-            return obj.user.uid
+            return str(obj.user.uid)
 
 class FolderMinSerializer(serializers.ModelSerializer):
 
@@ -220,13 +243,14 @@ class AISearchSerializer(serializers.ModelSerializer):
     collaborators = serializers.SerializerMethodField()
     is_starred = serializers.SerializerMethodField()
     folder = FolderMinSerializer()
+    is_author_type = serializers.SerializerMethodField()
 
     class Meta:
         model = AISearch
         fields = [
             "uid", "primary_keyword", "page_url", "status", "created_at", "source", "website", "opportunities", 
             "interests", "interested", "not_interested", "created_at", "state", "screenshot", "generated_phrases",
-            "collaborators", "is_starred", "folder"
+            "collaborators", "is_starred", "folder", "is_author_type"
         ]
     
     def get_opportunities(self, obj):
@@ -251,11 +275,13 @@ class AISearchSerializer(serializers.ModelSerializer):
         collaborators = Collaborator.objects.filter(ai_search=obj)
         return CollaboratorSerializer(collaborators, many=True).data
     
+    def get_is_author_type(self, obj:AISearch):
+        return obj.source == None
+    
 
 class AISearchResultsSerializer(AISearchSerializer):
     results = serializers.SerializerMethodField()
     generated_phrases = serializers.SerializerMethodField()
-    #added_to_backlinks = serializers.SerializerMethodField()
 
     class Meta:
         model = AISearch
@@ -272,8 +298,6 @@ class AISearchResultsSerializer(AISearchSerializer):
         results = obj.results
         if results:
             return results.get("generated_phrases")
-    
-    #def get_added_to_backlinks(self, obj:A)
     
 
 

@@ -27,6 +27,7 @@ from core.pagination import MediumPagination
 from accounts.enums import PlanStatus
 from datetime import timedelta
 from core.services.ai import ai_results_fetcher
+from authors.models import RequestedLink, LinkICanBuild
 
 
 # Create your views here.
@@ -96,14 +97,7 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             #industry=industry,
         )
         website.url = get_root_domain(valid_data["url"])
-        unused_website = UserWebsite.objects.filter(user=user, is_used=False).first()
         website.save()
-        if unused_website:
-            unused_website.is_used = True
-            unused_website.website = website
-            unused_website.save()
-        else:
-            UserWebsite.objects.create(user=request.user, website=website, is_used=True)
         return Response({
             "website": serializers.WebsiteSerializer(website).data
         })
@@ -340,6 +334,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             user=request.user,
             ai_search=ai_search,
             is_accepted=True,
+            email=request.user.email,
         )
         collaborator.save()
         available_search.is_used= True
@@ -648,6 +643,7 @@ class RerunSearch(GenericAPIView):
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
+        ai_search.state = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.save()
         user_search = UserSearch.objects.filter(user=user, ai_search=None, is_used=False).first()
@@ -720,13 +716,44 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
             anchor_text=valid_data.get("anchor_text"),
             directions = valid_data.get("directions"),
             backlink_on=search_result.url,
-            linking_to=valid_data("linking_to"),
+            linking_to=valid_data.get("linking_to"),
             order_id=Backlink.get_new_order_id(),
         )
         return Response({
             "details": "added to backlinks"
         })
 
+
+class SendRequestToAuthor(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "not allowed"
+            }, 403)
+        root_url = get_root_domain(search_result.url)
+        link_i_can_build = LinkICanBuild.objects.filter(
+            domain__root__address=root_url
+        ).exclude(author=user).order_by("created_at").first()
+        if not link_i_can_build:
+            return Response({
+                "details": "no authors available for this link"
+            }, 400)
+        requested_link, created = RequestedLink.objects.get_or_create(
+            search_result=search_result,
+            link_i_can_build=link_i_can_build
+        )
+        if not created:
+            requested_link.delete()
+        action = "sent" if created else "deleted"
+        return Response({
+            "details": f"request {action} successfully"
+        })
+
+        
 
 
 class AddSearchResultsToCart(GenericAPIView, ValidateSerializerMixin):
@@ -981,7 +1008,7 @@ class CollaboratorList(APIView):
 
     def get(self, request, *args):
         user: User = request.user
-        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("email", "user")
+        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("email")
         return Response({
             "collaborators": serializers.CollaboratorSerializer(collaborators, many=True).data
         })

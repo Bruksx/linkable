@@ -2,10 +2,9 @@ from django.db import models
 from core.models import BaseModel
 from accounts.models import User
 from core.enums import BaseEnum
-from backlinks.models import Domain, Backlink
+from backlinks.models import Domain, Backlink, SearchResult
 
 
-# Create your models here.
 class LinkICanBuild(BaseModel):
 
     class TypeEnum(BaseEnum):
@@ -44,3 +43,10 @@ class WorkingLinkRequest(BaseModel):
     backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE)
     type = models.CharField(max_length=32, choices=TypeEnum.choices())
     date_built = models.DateTimeField(null=True)
+
+
+class RequestedLink(BaseModel):
+    backlink = models.ForeignKey(Backlink, null=True, on_delete=models.CASCADE)
+    search_result = models.ForeignKey(SearchResult, null=True, on_delete=models.CASCADE)
+    link_i_can_build = models.ForeignKey(LinkICanBuild, on_delete=models.CASCADE)
+    is_new = models.BooleanField(default=True)

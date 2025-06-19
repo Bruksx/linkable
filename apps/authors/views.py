@@ -10,6 +10,7 @@ from .models import LinkICanBuild, WorkingLinkRequest
 from core.utils.domain import get_domain
 from django.shortcuts import get_object_or_404
 from backlinks.models import Domain, Backlink, Comment
+from backlinks.service import create_domain_and_root
 from backlinks.enums import BacklinkStatus
 from accounts.models import User
 from django.db import transaction
@@ -30,19 +31,19 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         created_links = []
         user: User = request.user
-        if not user.stripe_has_capabilities:
+        """if not user.stripe_has_capabilities:
             return Response({
                 "detail": "Please complete the Stripe payout setup before proceeding with this action"
-            }, 403)
+            }, 403)"""
         for link in valid_data["links_i_can_build"]:
             existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"]).exists()
             if existing_link:
                 return Response({
                     "detail": "A link on this domain is already on your sites list"
                 }, 400)
-            domain, _ = Domain.objects.get_or_create(address=get_domain(link["site"]))
+            _, domain = create_domain_and_root(link["site"])
             link_i_can_build = LinkICanBuild(
-                author = request.user,
+                author = user,
                 site = link["site"],
                 domain = domain,
                 type = valid_data["type"],

@@ -1,8 +1,9 @@
-from .models import AISearch, SearchResult, ResultSentence, Site, Website
+from .models import AISearch, SearchResult, ResultSentence, Site, Website, Domain, RootDomain
 import csv
 import io
 from django.http import HttpResponse
 from accounts.models import User, Subscription
+from core.utils.domain import get_domain, get_root_domain
 
 
 def create_search_result_csv(ai_search: AISearch):
@@ -100,3 +101,36 @@ def filter_site_orders(request):
             order = sort_value[request.GET[i]]
             sort_list.append(f"{order}{field_name}")
     return sort_list
+
+
+def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
+    """
+    Given a URL, extract the domain and root domain, ensure both exist in the database,
+    and return them.
+
+    If the domain does not exist, it is created along with the associated root domain 
+    (if necessary).
+
+    Args:
+        url (str): The full URL from which to extract domain and root domain.
+
+    Returns:
+        Tuple[RootDomain, Domain]: A tuple containing the root domain and domain objects.
+    """
+    domain_url = get_domain(url)
+    root_domain_url = get_root_domain(url)
+
+    domain = Domain.objects.filter(address=domain_url).first()
+
+    if not domain:
+        root_domain, _ = RootDomain.objects.get_or_create(
+            address=root_domain_url
+        )
+        domain = Domain.objects.create(
+            address=domain_url,
+            root=root_domain
+        )
+    else:
+        root_domain = domain.root
+
+    return root_domain, domain

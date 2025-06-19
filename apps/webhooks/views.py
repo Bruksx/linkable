@@ -89,6 +89,7 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         data = from_dict(Data, valid_data)
         ai_search.results = valid_data["result"]
         ai_search.status = SearchStatus.BUILT.value
+        ai_search.state = SearchStatus.BUILT.value
         ai_search.generated_phrases = data.generated_phrases
         ai_search.save()
         result_objs = []
@@ -122,3 +123,5 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         SearchResult.objects.bulk_create(result_objs)
         ResultSentence.objects.bulk_create(sentence_objs)
         return Response({})
+
+
