@@ -34,7 +34,7 @@ class UserPlanSerializer(serializers.ModelSerializer):
             "export_link_opportunities", "websites_per_month"
         ]
     
-    def get_websites_per_mont(self, obj: Subscription):
+    def get_websites_per_month(self, obj: Subscription):
         if obj.infinite_websites:
             return "unlimited"
         return obj.websites_per_month
