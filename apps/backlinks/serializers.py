@@ -353,7 +353,7 @@ class BacklinkSerializer(serializers.ModelSerializer):
         model = Backlink
         fields = [
             "uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to",
-            "attachments"
+            "attachments", "created_at"
         ]
 
     def get_anchor_text(self, obj: Backlink):
@@ -454,7 +454,7 @@ class CreateBacklinkSerializer(serializers.Serializer):
     backlink_on = serializers.URLField()
     linking_to = serializers.URLField()
     anchor_text = serializers.CharField()
-    price = serializers.DecimalField(required=False, max_digits=11, decimal_places=2)
+    price = serializers.DecimalField(required=False, max_digits=11, decimal_places=2, allow_null=True)
 
 
 class CreateBacklinkListSerializer(serializers.Serializer):

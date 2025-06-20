@@ -147,7 +147,7 @@ class User(AbstractUser, BaseModel):
             customer=self.stripe_customer_id,
             items=[{"price": self.plan.stripe_price_id}],
             payment_settings={"payment_method_types": ["card"]},
-            expand=['latest_invoice.payment_intent']
+            expand=['latest_invoice.payment_intent'],
         )
         self.stripe_subscription_id = subscription["id"]
         self.save()
@@ -162,8 +162,14 @@ class User(AbstractUser, BaseModel):
             proration_behavior="always_invoice" if invoice_immediately else "none",
             items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}]
         )
-
     
+    def resume_subscription(self):
+        subscription = stripe.Subscription.resume(
+            self.stripe_subscription_id,
+            billing_cycle_anchor="now",
+        )
+        return subscription
+
     def get_latest_subscription_invoice_url(self):
         subcription = stripe.Subscription.retrieve(self.stripe_subscription_id)
         invoice = stripe.Invoice.retrieve(subcription["latest_invoice"])
@@ -238,6 +244,12 @@ class User(AbstractUser, BaseModel):
             sites.append(site)
         UserSite.objects.bulk_create(sites)
         return True
+    
+    @property
+    def available_searches(self):
+        from backlinks.models import UserSearch
+        last_plan = UserPlan.objects.filter(user=self).last()
+        return UserSearch.objects.filter(is_used=True, created_at__gt=last_plan.created_at).count()
 
 
 

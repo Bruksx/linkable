@@ -55,19 +55,22 @@ def scrape_urls(link_list_uid):
 
 def fetch_search_results(search_uid, *, is_rerun=False):
     ai_search = AISearch.objects.filter(uid=search_uid).first()
-    last_search = UserSearch.objects.filter(ai_search=ai_search).last()
-    last_search_timestamp = last_search.created_at
     if ai_search:
         landing_page = ai_search.website.url
         topics = ai_search.generated_phrases + [ai_search.primary_keyword]
         sites = Site.objects.filter(link_list=ai_search.source, is_active=True)
         if is_rerun:
+            last_search = UserSearch.objects.filter(ai_search=ai_search).order_by("-created_at")[1]
+            last_search_timestamp = last_search.created_at
             sites = sites.filter(created_at__gte=last_search_timestamp)
         urls = ",".join([site.url for site in sites])
         r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
         if r.status_code != 200:
             ai_search.status = SearchStatus.FAILED.value
+            ai_search.state = SearchStatus.FAILED.value
             ai_search.save()
+            user_search = UserSearch.objects.filter(ai_search=ai_search, is_used=True).first()
+            user_search.is_used = False
         try: 
             return r.json()
         except JSONDecodeError:
