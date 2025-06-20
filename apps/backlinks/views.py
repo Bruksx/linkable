@@ -311,7 +311,8 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
 
     @transaction.atomic()
     def post(self, request, **args):
-        available_search = UserSearch.objects.filter(user=request.user, is_used=False).first()
+        user: User = request.user
+        available_search = user.available_searches
         if not available_search:
             return Response({
                 "detail": "You have used up all searches, Upgrade plan"
@@ -331,15 +332,17 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         )
         ai_search.save()
         collaborator = Collaborator(
-            user=request.user,
+            user=user,
             ai_search=ai_search,
             is_accepted=True,
-            email=request.user.email,
+            email=user.email,
         )
         collaborator.save()
-        available_search.is_used= True
-        available_search.ai_search = ai_search
-        available_search.save()
+        UserSearch.objects.create(
+            user=request.user,
+            ai_search=ai_search,
+            is_used=True,
+        )
         async_task(
             fetch_search_results, 
             search_uid=str(ai_search.uid),
