@@ -43,7 +43,7 @@ def update_site_statuses(user: User):
     plan: Subscription = user.plan
     if plan:
         allowed_sites = plan.sites_on_linked_list
-        user_sites = Site.objects.filter(link_list__user=user).order_by("-created_at")
+        user_sites = Site.objects.filter(link_list__user=user).order_by("-updated_at")
         active_site_count = user_sites.filter(is_active=True).count()
         if allowed_sites:
             if active_site_count > allowed_sites:
