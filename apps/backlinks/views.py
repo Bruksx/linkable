@@ -264,10 +264,10 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             old_sites = Site.objects.filter(domain__address__in=addresses, link_list=link_list)
             new_sites = len(valid_data["sites"]) - old_sites.count()
             site_slots = user.plan.sites_on_linked_list
-            if old_sites.count() + new_sites > user.plan.sites_on_linked_list:
+            """if old_sites.count() + new_sites > user.plan.sites_on_linked_list:
                 return Response({
                 "detail": f"Unable to add sites, you have {site_slots - old_sites.count()} sites left",
-            }, 400)
+            }, 400)"""
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
@@ -291,7 +291,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
-
+        update_site_statuses(user)
         async_task(
             scrape_urls, 
             link_list_uid=str(link_list.uid),
