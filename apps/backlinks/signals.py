@@ -3,7 +3,8 @@ from django.dispatch import receiver
 from .models import Site
 
 @receiver(post_save, sender=Site)
-def on_blog_post_save(sender, instance: Site, created, **kwargs):
+def site_pre_save(sender, instance: Site, created, **kwargs):
+    print("here")
     if not instance.is_active:
         instance.status_text = "Plan Limit Reached"
     else:
