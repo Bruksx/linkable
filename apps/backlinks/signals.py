@@ -4,7 +4,6 @@ from .models import Site
 
 @receiver(post_save, sender=Site)
 def site_pre_save(sender, instance: Site, created, **kwargs):
-    print("here")
     if not instance.is_active:
         instance.status_text = "Plan Limit Reached"
     else:
