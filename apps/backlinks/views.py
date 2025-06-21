@@ -831,12 +831,15 @@ class MySites(GenericAPIView):
         sites = Site.objects.filter(link_list__user=request.user).order_by("-created_at").select_related("link_list")
         search = request.GET.get("search")
         link_list_uid = request.GET.get("filter_link_list_uid")
+        filter_status = request.GET.get("filter_status")
         if search:
             sites = sites.filter(Q(url__icontains=search) | Q(link_list__name__icontains=search))
         if link_list_uid:
             link_list = get_object_or_404(LinkList, uid=link_list_uid)
             if link_list:
                 sites = sites.filter(link_list=link_list)
+        if filter_status:
+            sites = sites.filter(status_text=filter_status)
         orders = filter_site_orders(request)
         sites = sites.order_by(*orders)
         page = self.paginate_queryset(sites)
@@ -877,7 +880,11 @@ class BacklinkViews(GenericAPIView):
             backlinks = backlinks.filter(search_result__anchor_text__icontains=search)
         if filter_website_uid:
             website = get_object_or_404(Website, uid=filter_website_uid)
-            backlinks = backlinks.filter(search_result__ai_search__website=website)
+            root_domain = get_root_domain(website.url)
+            backlinks = backlinks.filter(
+                Q(search_result__ai_search__website=website) |
+                Q(backlink__on__icontains=root_domain.address)
+            )
         if filter_status:
             backlinks = backlinks.filter(status=filter_status)
         page = self.paginate_queryset(backlinks)
