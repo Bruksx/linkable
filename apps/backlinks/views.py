@@ -890,7 +890,7 @@ class BacklinkViews(GenericAPIView):
             root_domain = get_root_domain(website.url)
             backlinks = backlinks.filter(
                 Q(search_result__ai_search__website=website) |
-                Q(backlink_on__icontains=root_domain)
+                Q(linking_to__icontains=root_domain)
             )
         if filter_status:
             backlinks = backlinks.filter(status=filter_status)
@@ -915,7 +915,7 @@ class BacklinkViews(GenericAPIView):
         }, 400)
         
         for obj in data["backlinks"]:
-            root_domain = get_root_domain(obj["backlink_on"])
+            root_domain = get_root_domain(obj["linking_to"])
             if not Website.objects.filter(url__icontains=root_domain).exists():
                 return Response({
                     "details": f"{root_domain}: You can only add backlinks for websites listed in My Websites." 
