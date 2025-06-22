@@ -865,7 +865,7 @@ class DeleteSites(APIView):
         site_uids = request.data.get("site_uids", [])
         sites = Site.objects.filter(link_list__user=request.user, uid__in=site_uids)
         sites.delete()
-        
+
         return Response({
             "detail": "deleted"
         })
@@ -890,7 +890,7 @@ class BacklinkViews(GenericAPIView):
             root_domain = get_root_domain(website.url)
             backlinks = backlinks.filter(
                 Q(search_result__ai_search__website=website) |
-                Q(backlink__on__icontains=root_domain)
+                Q(backlink_on__icontains=root_domain)
             )
         if filter_status:
             backlinks = backlinks.filter(status=filter_status)
