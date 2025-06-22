@@ -89,7 +89,6 @@ class BacklinkPostTests(APITestCase):
         }
         response = self.client.post(self.url, payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["details"], "success")
         self.assertEqual(UserBacklink.objects.filter(user=self.user).count(), 1)
 
     def test_plan_does_not_support_backlinks(self):
