@@ -340,7 +340,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             email=user.email,
         )
         collaborator.save()
-        UserSearch.objects.create(
+        user_search = UserSearch.objects.create(
             user=request.user,
             ai_search=ai_search,
             is_used=True,
@@ -348,6 +348,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         async_task(
             fetch_search_results, 
             search_uid=str(ai_search.uid),
+            user_search=user_search,
             q_options={
                 "retry": 60 * 6,
                 "timeout": 60 * 5,
@@ -658,6 +659,13 @@ class RerunSearch(GenericAPIView):
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
+        last_search = UserSearch.objects.filter(ai_search=ai_search).order_by("-created_at")[1]
+        last_search_timestamp = last_search.created_at
+        sites = Site.objects.filter(created_at__gte=last_search_timestamp)
+        if not sites.count():
+            return Response({
+                "details": f"No new sites detected on your source: {ai_search.source.name}"
+            }, 400)
         ai_search.state = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.save()
@@ -670,6 +678,7 @@ class RerunSearch(GenericAPIView):
             async_task(
                 fetch_search_results, 
                 search_uid=str(ai_search.uid),
+                user_search=user_search,
                 is_rerun=True,
                 q_options={
                     "retry": 60 * 6,
