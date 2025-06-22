@@ -1,7 +1,7 @@
 from datetime import timedelta
 import math
 
-from .models import AISearch, Site
+from .models import AISearch, Site, UserSearch
 from .enums import SearchStatus
 from core.services.ai import ai_crawler
 
@@ -12,6 +12,10 @@ def update_long_pending_searches():
     threshold = timezone.now() - timedelta(hours=1)
     searches = AISearch.objects.filter(status=SearchStatus.IN_PROGRESS.value, created_at__lte=threshold)
     searches.update(status=SearchStatus.FAILED.value)
+    for i in searches:
+        user_search = UserSearch.objects.filter(ai_search=i).last()
+        user_search.is_used = False
+        user_search.save()
 
 
 def update_pending_sites():
