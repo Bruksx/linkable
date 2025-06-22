@@ -5,7 +5,9 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
 )
-from .service import create_search_result_csv_response, update_site_statuses, filter_site_orders
+from .service import (
+    create_search_result_csv_response, update_site_statuses, filter_site_orders, filter_backlink_orders,
+)
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
@@ -872,7 +874,11 @@ class BacklinkViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        backlinks = Backlink.objects.filter(user=request.user).order_by("-created_at")
+        orders = filter_backlink_orders(request)
+        if orders:
+            backlinks = Backlink.objects.filter(user=request.user).order_by(*orders)
+        else:
+            backlinks = Backlink.objects.filter(user=request.user).order_by("-created_at")
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_status = request.GET.get("filter_status")
@@ -883,7 +889,7 @@ class BacklinkViews(GenericAPIView):
             root_domain = get_root_domain(website.url)
             backlinks = backlinks.filter(
                 Q(search_result__ai_search__website=website) |
-                Q(backlink__on__icontains=root_domain.address)
+                Q(backlink__on__icontains=root_domain)
             )
         if filter_status:
             backlinks = backlinks.filter(status=filter_status)
@@ -923,7 +929,7 @@ class BacklinkViews(GenericAPIView):
             )
             user_backlink.save()
         return Response({
-            "details": "success"
+            "backlink": serializers.BacklinkSerializer(backlink).data
         })
 
 
