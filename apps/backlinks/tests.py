@@ -73,6 +73,11 @@ class BacklinkPostTests(APITestCase):
         plan = UserPlan.objects.create(user=self.user, plan=subscription)
         self.user.plan = subscription
         self.user.save()
+        Website.objects.create(
+            user=self.user,
+            url="mysite.com",
+            company_name="mysite"
+        )
         return plan
 
     def test_successful_backlink_creation(self):
