@@ -220,14 +220,6 @@ class Backlink(BaseModel):
     linking_to = models.URLField(max_length=512, null=True)
     anchor_text = models.CharField(max_length=64, null=True, blank=True)
     directions = models.TextField(null=True)
-
-
-
-    """def __str__(self) -> str:
-        return str(self.search_result.anchor_text)"""
-    
-    
-
     
     def create_stripe_price(self, stripe_account=None):
         price = stripe.Price.create(

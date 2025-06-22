@@ -6,7 +6,7 @@ from core.mixins import ValidateSerializerMixin
 from . import serializers as author_serializers
 from rest_framework.permissions import IsAuthenticated
 from .permissions import IsAuthor, HasSetupPayouts
-from .models import LinkICanBuild, WorkingLinkRequest
+from .models import LinkICanBuild, WorkingLinkRequest, RequestedLink
 from core.utils.domain import get_domain
 from django.shortcuts import get_object_or_404
 from backlinks.models import Domain, Backlink, Comment
@@ -16,6 +16,7 @@ from accounts.models import User
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
+from .services import filter_link_i_can_build_orders
 
 
 BASE_AUTHOR_PERMISSIONS = [IsAuthenticated, IsAuthor]
@@ -55,7 +56,11 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
         return Response(author_serializers.LinkICanBuildSerializer(created_links, many=True).data)
     
     def get(self, request, **args):
-        links_i_can_build = LinkICanBuild.objects.filter(author=request.user).order_by("-updated_at")
+        orders = filter_link_i_can_build_orders(request)
+        if orders:
+            links_i_can_build = LinkICanBuild.objects.filter(author=request.user).order_by(*orders)
+        else:
+            links_i_can_build = LinkICanBuild.objects.filter(author=request.user).order_by("-updated_at")
         search = request.GET.get("search")
         if search:
             links_i_can_build = links_i_can_build.filter(site__icontains=search)
@@ -164,17 +169,7 @@ class NewLinkRequestCount(GenericAPIView):
 
     def get(self, request, **args):
         user: User = request.user
-        if user.last_viewed_link_request:
-            link_requests = Backlink.objects.annotate(
-                can_build=Exists(
-                    LinkICanBuild.objects.filter(
-                        author=user, domain=OuterRef("search_result__domain")
-                    )
-                )
-            ).filter(can_build=True, created_at__gte=user.last_viewed_link_request).order_by("-updated_at")
-            count = link_requests.count()
-        else:
-            count = 0
+        count = RequestedLink.objects.filter(link_i_can_build__author=user, is_new=True).count()
         return Response({
             "count": count
         })
