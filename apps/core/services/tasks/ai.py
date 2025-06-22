@@ -53,7 +53,7 @@ def scrape_urls(link_list_uid):
         return r.text
 
 
-def fetch_search_results(search_uid, *, is_rerun=False):
+def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=None):
     ai_search = AISearch.objects.filter(uid=search_uid).first()
     if ai_search:
         landing_page = ai_search.website.url
@@ -70,15 +70,15 @@ def fetch_search_results(search_uid, *, is_rerun=False):
                 ai_search.status = SearchStatus.FAILED.value
                 ai_search.state = SearchStatus.FAILED.value
                 ai_search.save()
-                user_search = UserSearch.objects.filter(ai_search=ai_search, is_used=True).first()
                 user_search.is_used = False
+                user_search.save()
             try: 
                 return r.json()
             except JSONDecodeError:
                 return r.text
         except ConnectTimeout:
-            user_search = UserSearch.objects.filter(ai_search=ai_search, is_used=True).first()
             user_search.is_used = False
+            user_search.save()
             ai_search.status = SearchStatus.FAILED.value
             ai_search.state = SearchStatus.FAILED.value
             return "timed out"
