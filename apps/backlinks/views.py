@@ -865,6 +865,7 @@ class DeleteSites(APIView):
         site_uids = request.data.get("site_uids", [])
         sites = Site.objects.filter(link_list__user=request.user, uid__in=site_uids)
         sites.delete()
+        
         return Response({
             "detail": "deleted"
         })

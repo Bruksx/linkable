@@ -249,7 +249,9 @@ class User(AbstractUser, BaseModel):
     def available_searches(self):
         from backlinks.models import UserSearch
         last_plan = UserPlan.objects.filter(user=self).last()
-        return UserSearch.objects.filter(is_used=True, created_at__gt=last_plan.created_at).count()
+        if last_plan:
+            used_searches = UserSearch.objects.filter(is_used=True, created_at__gt=last_plan.created_at).count()
+            return last_plan.plan.searches_per_month - used_searches
 
 
 
