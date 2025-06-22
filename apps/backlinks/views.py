@@ -841,7 +841,7 @@ class MySites(GenericAPIView):
             if link_list:
                 sites = sites.filter(link_list=link_list)
         if filter_status:
-            sites = sites.filter(status_text=filter_status)
+            sites = sites.filter(domain__status=filter_status)
         orders = filter_site_orders(request)
         sites = sites.order_by(*orders)
         page = self.paginate_queryset(sites)
