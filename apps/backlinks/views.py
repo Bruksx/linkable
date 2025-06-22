@@ -913,12 +913,13 @@ class BacklinkViews(GenericAPIView):
             return  Response({
             "details": "You have no available backlink checks"
         }, 400)
-        root_domain = get_root_domain(obj["backlink_on"])
-        if not Website.objects.filter(url__icontains=root_domain).exists():
-            return Response({
-                "details": "You can only add backlinks for websites listed in My Websites." 
-            }, 403)
+        
         for obj in data["backlinks"]:
+            root_domain = get_root_domain(obj["backlink_on"])
+            if not Website.objects.filter(url__icontains=root_domain).exists():
+                return Response({
+                    "details": f"{root_domain}: You can only add backlinks for websites listed in My Websites." 
+                }, 403)
             backlink = Backlink(
                 user=request.user,
                 backlink_on = obj["backlink_on"],
