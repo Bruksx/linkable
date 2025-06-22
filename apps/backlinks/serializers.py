@@ -73,7 +73,7 @@ class SiteDetailSerializer(SiteSerializer):
     def get_status(self, obj):
         if not obj.is_active:
             return "Plan Limit Reached"
-        return obj.domain.status
+        return obj.status
 
 
 
