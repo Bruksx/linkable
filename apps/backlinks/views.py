@@ -413,9 +413,19 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             sources = LinkList.objects.filter(user=request.user, uid__in=source_uids)
             ai_searches = ai_searches.filter(source__in=sources)
         if collaborator_uids:
+            collaborators = Collaborator.objects.filter(uid__in=collaborator_uids)
+            users = [c.user for c in collaborators if c.user != None]
+            emails = [c.email for c in collaborators if c.email != None]
             ai_searches = ai_searches.annotate(
                 is_collaboration=Exists(
-                    Collaborator.objects.filter(uid__in=collaborator_uids, ai_search__pk=OuterRef("pk"))
+                    Collaborator.objects.filter(
+                        Q(
+                            Q(uid__in=collaborator_uids) |
+                            Q(email__in=emails) |
+                            Q(users__in=users)
+                        ) & 
+                        Q(ai_search__pk=OuterRef("pk"))
+                    )
                 )
             )
             ai_searches = ai_searches.filter(is_collaboration=True)
