@@ -940,6 +940,19 @@ class BacklinkViews(GenericAPIView):
         })
 
 
+class DeleteBacklinks(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.DeleteBacklinkSerializer
+
+    def post(self, request, *agrs, **kwargs):
+        serializer = serializers.DeleteBacklinkSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        Backlink.objects.filter(uid__in=data["backlink_uids"], user=request.user).delete()
+        return Response({})
+
+
+
 class GenerateCheckOutUrl(APIView):
     permission_classes = [IsAuthenticated]
 

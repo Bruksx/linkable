@@ -73,7 +73,7 @@ class SiteDetailSerializer(SiteSerializer):
     def get_status(self, obj):
         if not obj.is_active:
             return "Plan Limit Reached"
-        return obj.status
+        return obj.domain.status
 
 
 
@@ -348,12 +348,13 @@ class BacklinkSerializer(serializers.ModelSerializer):
     backlink_on = serializers.SerializerMethodField()
     linking_to = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
+    created_by = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
         fields = [
             "uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to",
-            "attachments", "created_at"
+            "attachments", "created_at", "created_by",
         ]
 
     def get_anchor_text(self, obj: Backlink):
@@ -384,6 +385,12 @@ class BacklinkSerializer(serializers.ModelSerializer):
             )
         )
         return AttachmentSerializer(attachments, many=True).data
+    
+    def get_created_by(self, obj:Backlink):
+        if obj.search_result:
+            return "AI Link Finder"
+        else:
+            return "Added By User"
 
 
 
@@ -470,3 +477,7 @@ class AddScreenshotsSerializer(serializers.Serializer):
         if not attrs.get("backlink_uid") and not attrs.get("search_result_uid"):
             raise serializers.ValidationError("one of 'search_result_uid' or 'backlink_uid' is required")
         return attrs
+
+
+class DeleteBacklinkSerializer(serializers.Serializer):
+    backlink_uids = serializers.ListField(child=serializers.UUIDField())
