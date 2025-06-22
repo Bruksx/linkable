@@ -422,7 +422,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
                         Q(
                             Q(uid__in=collaborator_uids) |
                             Q(email__in=emails) |
-                            Q(users__in=users)
+                            Q(user__in=users)
                         ) & 
                         Q(ai_search__pk=OuterRef("pk"))
                     )
