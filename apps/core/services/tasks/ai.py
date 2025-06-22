@@ -3,7 +3,7 @@ from backlinks.models import AISearch, Site, SearchResult, LinkList, Domain, Res
 from backlinks.enums import SearchStatus, LinkFinderStatus
 from django.db import transaction
 from core.utils.domain import get_domain
-from requests.exceptions import JSONDecodeError
+from requests.exceptions import JSONDecodeError, ConnectTimeout
 
 
 ai_crawler = AICRAWLER
@@ -64,15 +64,22 @@ def fetch_search_results(search_uid, *, is_rerun=False):
             last_search_timestamp = last_search.created_at
             sites = sites.filter(created_at__gte=last_search_timestamp)
         urls = ",".join([site.url for site in sites])
-        r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
-        if r.status_code != 200:
-            ai_search.status = SearchStatus.FAILED.value
-            ai_search.state = SearchStatus.FAILED.value
-            ai_search.save()
+        try:
+            r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
+            if r.status_code != 200:
+                ai_search.status = SearchStatus.FAILED.value
+                ai_search.state = SearchStatus.FAILED.value
+                ai_search.save()
+                user_search = UserSearch.objects.filter(ai_search=ai_search, is_used=True).first()
+                user_search.is_used = False
+            try: 
+                return r.json()
+            except JSONDecodeError:
+                return r.text
+        except ConnectTimeout:
             user_search = UserSearch.objects.filter(ai_search=ai_search, is_used=True).first()
             user_search.is_used = False
-        try: 
-            return r.json()
-        except JSONDecodeError:
-            return r.text
+            ai_search.status = SearchStatus.FAILED.value
+            ai_search.state = SearchStatus.FAILED.value
+            return "timed out"
     return r.text
