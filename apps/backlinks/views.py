@@ -664,7 +664,7 @@ class RerunSearch(GenericAPIView):
         sites = Site.objects.filter(created_at__gte=last_search_timestamp)
         if not sites.count():
             return Response({
-                "details": f"No new sites detected on your source: {ai_search.source.name}"
+                "details": f"No new sites detected on your source: {ai_search.source.name}, please add new sites to rerun search"
             }, 400)
         ai_search.state = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
