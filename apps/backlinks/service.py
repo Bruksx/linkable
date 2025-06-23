@@ -89,7 +89,7 @@ def update_website_statuses(user: User):
 def filter_site_orders(request):
     sort_dict = {
         "sort_link_list": "link_list__name",
-        "sort_status": "domain__status",
+        "sort_status": "computed_status",
         "sort_cost": "cost",
         "sort_restrictions": "link_list__restriction_text"
     }
