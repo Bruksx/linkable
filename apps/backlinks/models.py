@@ -218,7 +218,7 @@ class Backlink(BaseModel):
 
     backlink_on = models.URLField(max_length=512, null=True)
     linking_to = models.URLField(max_length=512, null=True)
-    anchor_text = models.CharField(max_length=64, null=True, blank=True)
+    anchor_text = models.CharField(max_length=512, null=True, blank=True)
     directions = models.TextField(null=True)
     
     def create_stripe_price(self, stripe_account=None):

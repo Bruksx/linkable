@@ -659,12 +659,12 @@ class RerunSearch(GenericAPIView):
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
-        last_search = UserSearch.objects.filter(ai_search=ai_search).order_by("-created_at")[1]
+        last_search = UserSearch.objects.filter(ai_search=ai_search).last()
         last_search_timestamp = last_search.created_at
         sites = Site.objects.filter(created_at__gte=last_search_timestamp)
         if not sites.count():
             return Response({
-                "details": f"No new sites detected on your source: {ai_search.source.name}"
+                "details": f"No new sites detected on your source: {ai_search.source.name}, please add new sites to rerun search"
             }, 400)
         ai_search.state = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
