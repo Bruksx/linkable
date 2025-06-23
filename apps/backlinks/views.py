@@ -849,7 +849,7 @@ class MySites(GenericAPIView):
     pagination_class = MediumPagination
 
     def get(self, request, **args):
-        sites = Site.objects.filter(link_list__user=request.user).order_by("-pk").select_related("link_list")
+        sites = Site.objects.filter(link_list__user=request.user).select_related("link_list")
         search = request.GET.get("search")
         link_list_uid = request.GET.get("filter_link_list_uid")
         filter_status = request.GET.get("filter_status")
@@ -862,7 +862,10 @@ class MySites(GenericAPIView):
         if filter_status:
             sites = sites.filter(domain__status=filter_status)
         orders = filter_site_orders(request)
-        sites = sites.order_by(*orders)
+        if orders:
+            sites = sites.order_by(*orders)
+        else:
+            sites = sites.order_by("-pk")
         page = self.paginate_queryset(sites)
         return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
 
