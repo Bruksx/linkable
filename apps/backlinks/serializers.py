@@ -68,7 +68,7 @@ class SiteDetailSerializer(SiteSerializer):
     domain = serializers.CharField()
     class Meta:
         model = Site
-        fields = ["uid", "url", "cost", "status", "link_list", "domain"]
+        fields = ["uid", "url", "cost", "status", "link_list", "domain", "created_at", "pk"]
 
     def get_status(self, obj):
         if not obj.is_active:
