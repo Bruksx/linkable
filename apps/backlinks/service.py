@@ -41,9 +41,11 @@ def create_search_result_csv_response(ai_search: AISearch):
 
 def update_site_statuses(user: User):
     plan: Subscription = user.plan
+    deactivate_count = 0
+    activate_count = 0
     if plan:
         allowed_sites = plan.sites_on_linked_list
-        user_sites = Site.objects.filter(link_list__user=user).order_by("-updated_at")
+        user_sites = Site.objects.filter(link_list__user=user).order_by("-pk")
         active_site_count = user_sites.filter(is_active=True).count()
         if allowed_sites:
             if active_site_count > allowed_sites:
@@ -55,12 +57,12 @@ def update_site_statuses(user: User):
 
             if allowed_sites > active_site_count:
                 activate_count = allowed_sites - active_site_count
-                sites = user_sites.filter(is_active=False)[:activate_count]
+                sites = user_sites.filter(is_active=False)[activate_count:]
                 for site in sites:
                     site.is_active = True
                     site.save()
+    return activate_count, deactivate_count
                 
-
 
 def update_website_statuses(user: User):
     plan: Subscription = user.plan
@@ -82,6 +84,7 @@ def update_website_statuses(user: User):
                 for website in websites:
                     website.is_removed = False
                     website.save()
+
 
 def filter_site_orders(request):
     sort_dict = {
