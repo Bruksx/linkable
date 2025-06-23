@@ -854,6 +854,13 @@ class MySites(GenericAPIView):
         search = request.GET.get("search")
         link_list_uid = request.GET.get("filter_link_list_uid")
         filter_status = request.GET.get("filter_status")
+        sites = sites.annotate(
+            computed_status=Case(
+                When(is_active=True, then=F('domain__status')),
+                default=Value("Plan Limit Reached"),
+                output_field=CharField()
+            )
+        )
         if search:
             sites = sites.filter(Q(url__icontains=search) | Q(link_list__name__icontains=search))
         if link_list_uid:
@@ -867,13 +874,6 @@ class MySites(GenericAPIView):
             sites = sites.order_by(*orders)
         else:
             sites = sites.order_by("-pk")
-        sites = sites.annotate(
-            computed_status=Case(
-                When(is_active=True, then=F('domain__status')),
-                default=Value("Plan Limit Reached"),
-                output_field=CharField()
-            )
-        )
         page = self.paginate_queryset(sites)
         return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
 
