@@ -5,6 +5,7 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
 )
+from django.db.models import Case, When, Value, CharField, F
 from .service import (
     create_search_result_csv_response, update_site_statuses, filter_site_orders, filter_backlink_orders,
 )
@@ -866,6 +867,13 @@ class MySites(GenericAPIView):
             sites = sites.order_by(*orders)
         else:
             sites = sites.order_by("-pk")
+        sites = sites.annotate(
+            computed_status=Case(
+                When(is_active=True, then=F('domain__status')),
+                default=Value("Plan Limit Reached"),
+                output_field=CharField()
+            )
+        )
         page = self.paginate_queryset(sites)
         return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
 

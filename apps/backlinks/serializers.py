@@ -68,12 +68,10 @@ class SiteDetailSerializer(SiteSerializer):
     domain = serializers.CharField()
     class Meta:
         model = Site
-        fields = ["uid", "url", "cost", "status", "link_list", "domain", "created_at", "pk"]
+        fields = ["uid", "url", "cost", "status", "link_list", "domain", "created_at"]
 
     def get_status(self, obj):
-        if not obj.is_active:
-            return "Plan Limit Reached"
-        return obj.domain.status
+        return obj.computed_status
 
 
 
