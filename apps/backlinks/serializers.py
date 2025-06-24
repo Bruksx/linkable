@@ -134,7 +134,7 @@ class ResultSerializer(serializers.ModelSerializer):
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "backlink_exists", "available_author", "anchor_text", "directions", "price", 
+            "uid", "url", "your_link", "backlink_exists", "available_author", "anchor_text", "directions", "price", 
             "is_requirements_edited", "sent_author_request", "sentences", "attachments",
         ]
     

@@ -46,7 +46,13 @@ class WorkingLinkRequest(BaseModel):
 
 
 class RequestedLink(BaseModel):
+    class StateEnum(BaseEnum):
+        REQUESTED = "Requested"
+        ACCEPTED = "Accepted"
+        DECLINED = "Declined"
     backlink = models.ForeignKey(Backlink, null=True, on_delete=models.CASCADE)
     search_result = models.ForeignKey(SearchResult, null=True, on_delete=models.CASCADE)
     link_i_can_build = models.ForeignKey(LinkICanBuild, on_delete=models.CASCADE)
     is_new = models.BooleanField(default=True)
+    state = models.CharField(default=StateEnum.REQUESTED.value, choices=StateEnum.choices())
+    date_accepted = models.DateTimeField(null=True)
