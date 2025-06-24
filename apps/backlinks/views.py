@@ -735,6 +735,8 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
                 image=attch
             )
             attachment.save()
+        search_result.your_link = valid_data.get("linking_to")
+        search_result.save()
         Backlink.objects.create(
             user=request.user,
             search_result=search_result,

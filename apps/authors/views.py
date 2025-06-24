@@ -120,47 +120,21 @@ class LinkRequests(GenericAPIView):
     def get(self, request, **args):
         user: User = request.user
         filter = request.GET.get("filter")
-        link_requests = Backlink.objects.annotate(
-            can_build=Exists(
-                LinkICanBuild.objects.filter(
-                    author=user, 
-                    domain=OuterRef("search_result__domain")
-                )
-            ),
-            in_progress=Exists(
-                WorkingLinkRequest.objects.filter(
-                    author=user,
-                    type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
-                    backlink__pk=OuterRef("pk"),
-                )
-            ),
-            rejected=Exists(
-                WorkingLinkRequest.objects.filter(
-                    author=user,
-                    type=WorkingLinkRequest.TypeEnum.REJECTED.value,
-                    backlink__pk=OuterRef("pk"),
-                )
-            ),
-            built=Exists(
-                WorkingLinkRequest.objects.filter(
-                    author=user,
-                    type=WorkingLinkRequest.TypeEnum.BUILT.value,
-                    backlink__pk=OuterRef("pk"),
-                )
-            ),
-        ).filter(can_build=True).order_by("-updated_at")
-        if not filter:
-            link_requests = link_requests.filter(rejected=False)
-        if filter == "In Progress":
-            link_requests = link_requests.filter(in_progress=True)
-        if filter == "Rejected":
-            link_requests = link_requests.filter(rejected=True)
-        if filter == "Built":
-            link_requests = link_requests.filter(built=True)
+        link_requests = RequestedLink.objects.filter(link_i_can_build__author=user).order_by("-updated_at")
+        filter_choices = [i[0] for i in RequestedLink.StateEnum.choices()]
+        print(filter_choices)
+        if filter not in filter_choices:
+            return Response({
+                "details": f"invalid filter: {filter}"
+            })
+        if filter:
+            link_requests  = link_requests.filter(state=filter)
+        link_requests.update(is_new=False)
         page = self.paginate_queryset(link_requests)
         user.last_viewed_link_request = timezone.now()
         user.save(update_fields=["last_viewed_link_request"])
-        return self.get_paginated_response(author_serializers.LinkRequestSerializer(page, many=True, context={"request": request}).data)
+        context = {"request": request}
+        return self.get_paginated_response(author_serializers.LinkRequestSerializer(page, many=True, context=context).data)
     
 
 class NewLinkRequestCount(GenericAPIView):

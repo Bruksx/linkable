@@ -169,7 +169,6 @@ class BulkChangeRole(GenericAPIView, ValidateSerializerMixin):
 
 
 class SuspendUserToggle(APIView):
-    serializer_class = serializers.ChangeRoleSerializer
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
     def patch(self, request, user_uid, **args):

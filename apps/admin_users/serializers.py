@@ -3,7 +3,7 @@ from accounts.models import User
 from accounts.enums import TypeChoice
 from accounts.serializers import SubScriptionSerializer
 from backlinks.models import Backlink
-from authors.models import WorkingLinkRequest, LinkICanBuild
+from authors.models import WorkingLinkRequest, LinkICanBuild, RequestedLink
 from .models import Subscription
 from accounts.enums import TypeChoice
 
