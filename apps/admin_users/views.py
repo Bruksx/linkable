@@ -175,8 +175,9 @@ class SuspendUserToggle(APIView):
         user = get_object_or_404(User, uid=user_uid)
         user.is_suspended = not user.is_suspended
         user.save()
+        context = {"request": request}
         return Response({
-            "user": serializers.UserDetailSerializer(user).data
+            "user": serializers.UserDetailSerializer(user, context=context).data
         })
 
 
