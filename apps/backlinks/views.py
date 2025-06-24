@@ -761,7 +761,8 @@ class SendRequestToAuthor(GenericAPIView):
             }, 403)
         root_url = get_root_domain(search_result.url)
         link_i_can_build = LinkICanBuild.objects.filter(
-            domain__root__address=root_url
+            domain__root__address=root_url,
+            status=LinkICanBuild.StatusEnum.ACCEPTED.value
         ).exclude(author=user).order_by("created_at").first()
         if not link_i_can_build:
             return Response({

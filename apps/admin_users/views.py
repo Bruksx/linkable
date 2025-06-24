@@ -16,6 +16,8 @@ from config import settings
 from .models import Subscription
 from authors.models import LinkICanBuild
 from core.emails import send_passoword_reset_email
+from .services import send_bulk_password_reset_emails
+from django_q.tasks import async_task
 
 
 class UserCounts(APIView):
@@ -106,16 +108,34 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
         })
     
     def patch(self, request, user_uid, **args):
-        data = self.validate_serializer(request)
+        serializer = serializers.UpdateUserSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         user = get_object_or_404(User, uid=user_uid)
         for field in data:
+            value = data.get(field)
+            if field == "username":
+                if value == "":
+                    value = None
             if hasattr(user, field):
-                setattr(user, field, data[field])
+                setattr(user, field, value)
         user.save()
         return Response({
             "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
 
+
+class BulkDeleteUsers(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, *args):
+        serializer = serializers.BulkDeleteUsersSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        users = User.objects.filter(uid__in=data["user_uids"])
+        users.delete()
+        return Response({})
+        
 
 
 class ChangeRole(GenericAPIView, ValidateSerializerMixin):
@@ -132,6 +152,20 @@ class ChangeRole(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class BulkChangeRole(GenericAPIView, ValidateSerializerMixin):
+    serializer_class = serializers.BulkChangeRoleSerializer
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request,  **args):
+        serializer = serializers.BulkChangeRoleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        User.objects.filter(uid__in=data["user_uids"]).update(type=data["role"])
+        return Response({
+            "details": "updated"
+        })
+
+
 class SuspendUserToggle(APIView):
     serializer_class = serializers.ChangeRoleSerializer
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
@@ -142,6 +176,20 @@ class SuspendUserToggle(APIView):
         user.save()
         return Response({
             "user": serializers.UserDetailSerializer(user).data
+        })
+
+
+class BulkSuspendUser(APIView):
+    serializer_class = serializers.ChangeRoleSerializer
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, **args):
+        serializer = serializers.BulkSuspendUserSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        User.objects.filter(uid__in=data["user_uids"]).update(is_suspended=data["suspend"])
+        return Response({
+            "details": "updated"
         })
 
 
@@ -169,6 +217,22 @@ class SendPasswordResetEmail(APIView):
             [user.email,]
         )
         return Response({
+        })
+
+class BulkSendPasswordResetEmail(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.BulkSendPasswordResetEmailsSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.BulkSendPasswordResetEmailsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        users = User.objects.filter(uid__in=data["user_uids"])
+        async_task(
+            send_bulk_password_reset_emails(users)
+        )
+        return Response({
+            "details": "success"
         })
     
 

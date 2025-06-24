@@ -103,6 +103,25 @@ class UpdateUserSerializer(serializers.ModelSerializer):
     )
     password = serializers.CharField(required=False)
     label = "UpdateUser"
+    username = serializers.CharField(required=False, allow_blank=True)
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "password", "type"]
+        fields = ["first_name", "last_name", "email", "password", "type", "username"]
+
+
+class BulkChangeRoleSerializer(serializers.Serializer):
+    user_uids = serializers.ListField(child=serializers.UUIDField())
+    role = serializers.ChoiceField(choices=TypeChoice.choices())
+
+
+class BulkSuspendUserSerializer(serializers.Serializer):
+    user_uids = serializers.ListField(child=serializers.UUIDField())
+    suspend = serializers.BooleanField()
+
+
+class BulkSendPasswordResetEmailsSerializer(serializers.Serializer):
+    user_uids = serializers.ListField()
+
+
+class BulkDeleteUsersSerializer(serializers.Serializer):
+    user_uids = serializers.ListField()

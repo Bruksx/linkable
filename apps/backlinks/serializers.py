@@ -180,9 +180,10 @@ class ResultSerializer(serializers.ModelSerializer):
     def get_available_author(self, obj: SearchResult):
         root_domain_url = get_root_domain(obj.url)
         return LinkICanBuild.objects.exclude(
-                author=obj.ai_search.user
+                author=obj.ai_search.user,
             ).filter(
-                domain__root__address=root_domain_url
+                domain__root__address=root_domain_url,
+                status=LinkICanBuild.StatusEnum.ACCEPTED.value,
             ).exists()
     
     def get_sent_author_request(self, obj: SearchResult):

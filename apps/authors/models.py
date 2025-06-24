@@ -25,7 +25,7 @@ class LinkICanBuild(BaseModel):
     author = models.ForeignKey(User, on_delete=models.CASCADE)
     site = models.URLField()
     domain = models.ForeignKey(Domain, on_delete=models.DO_NOTHING, null=True)
-    price = models.DecimalField(decimal_places=2, max_digits=11)
+    price = models.DecimalField(decimal_places=2, max_digits=11, null=True)
     type = models.CharField(max_length=64, choices=TypeEnum.choices(), null=True)
     restrictions = models.CharField(max_length=64, choices=RestrictionEnum.choices())
     status = models.CharField(max_length=16, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)

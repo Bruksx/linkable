@@ -5,6 +5,10 @@ from . import views
 urlpatterns = [
     path('user-counts', views.UserCounts.as_view()),
     path('users', views.UserList.as_view()),
+    path("users/delete/", views.BulkDeleteUsers.as_view()),
+    path("users/change-role/", views.BulkChangeRole.as_view()),
+    path("users/suspend/", views.BulkSuspendUser.as_view()),
+    path("users/send-password-reset-email/", views.BulkSendPasswordResetEmail.as_view()),
     path("users/<user_uid>", views.UserDetails.as_view()),
     path("users/<user_uid>/change-role", views.ChangeRole.as_view()),
     path("users/<user_uid>/toggle-suspend", views.SuspendUserToggle.as_view()),
