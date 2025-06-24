@@ -33,7 +33,12 @@ class UserDetailSerializer(UserListSerializer):
             "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
             "profile_picture","last_login", "links_requested", "links_built", "ip_address"
         ]
-
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Add context to nested serializer if `plan` exists
+        if hasattr(self, 'fields') and 'plan' in self.fields:
+            self.fields['plan'].context.update(self.context)
 
 class ChangeRoleSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=TypeChoice.choices())
