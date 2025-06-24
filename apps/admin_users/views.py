@@ -117,6 +117,8 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
             if field == "username":
                 if value == "":
                     value = None
+            if field == "type":
+                value = value.value
             if hasattr(user, field):
                 setattr(user, field, value)
         user.save()
