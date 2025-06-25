@@ -31,6 +31,7 @@ from accounts.enums import PlanStatus
 from datetime import timedelta
 from core.services.ai import ai_results_fetcher
 from authors.models import RequestedLink, LinkICanBuild
+from core.utils.helpers import get_ordering_from_request
 
 
 # Create your views here.
@@ -588,7 +589,21 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
-        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at").prefetch_related("cartitem_set")
+        sort_dict = {
+            "sort_anchor_text": "anchor_text",
+            "sort_price": "site__cost",
+            "sort_type": "site__link_list__link_type",
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-created_at"]
+        )
+        results = SearchResult.objects.filter(
+            ai_search=ai_search
+        ).order_by(
+            *orders
+        ).prefetch_related("cartitem_set")
 
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
@@ -724,19 +739,24 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AddToCartSerializer
 
+    @transaction.atomic
     def post(self, request, search_result_uid ,**args):
         valid_data = self.validate_serializer(request)
         search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
         search_result.anchor_text = valid_data.get("anchor_text")
         search_result.directions = valid_data.get("directions")
+        search_result.your_link = valid_data.get("linking_to")
         search_result.save()
+        if Backlink.objects.filter(search_result=search_result).exists():
+            return Response({
+            "details": "this item is already on your backlinks"
+        }, 400)
         for attch in valid_data.get("attachments", []):
             attachment = Attachment(
                 image=attch
             )
             attachment.save()
-        search_result.your_link = valid_data.get("linking_to")
-        search_result.save()
+
         Backlink.objects.create(
             user=request.user,
             search_result=search_result,

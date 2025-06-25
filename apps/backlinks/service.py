@@ -102,8 +102,7 @@ def filter_site_orders(request):
         if sort_dict.get(i):
             field_name = sort_dict[i]
             order = sort_value.get(request.GET.get(i))
-            if order:
-                sort_list.append(f"{order}{field_name}")
+            sort_list.append(f"{order}{field_name}")
     return sort_list
 
 
@@ -121,8 +120,7 @@ def filter_backlink_orders(request):
         if sort_dict.get(i):
             field_name = sort_dict[i]
             order = sort_value.get(request.GET.get(i))
-            if order:
-                sort_list.append(f"{order}{field_name}")
+            sort_list.append(f"{order}{field_name}")
     return sort_list
 
 

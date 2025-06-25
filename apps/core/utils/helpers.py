@@ -1,0 +1,28 @@
+def get_ordering_from_request(*, sort_dict:dict, request, default_order=[]):
+    """
+    Extracts and formats sorting parameters from a request's query parameters
+    based on a provided dictionary of allowed fields.
+
+    Args:
+        sort_dict (dict): A mapping of allowed query parameters to model field names.
+                          Example: {"price": "price", "created": "created_at"}
+        request (HttpRequest): The incoming HTTP request with potential GET parameters
+                               like ?price=asc&created=desc.
+
+    Returns:
+        list: A list of field names with ordering prefixes suitable for Django's `.order_by()` method.
+              Example: ["-created_at", "price"]
+    """
+    sort_value = {
+        "asc": "",
+        "desc": "-"
+    }
+    sort_list = []
+    for i in request.GET:
+        if sort_dict.get(i):
+            field_name = sort_dict[i]
+            order = sort_value.get(request.GET.get(i))
+            sort_list.append(f"{order}{field_name}")
+    if sort_list:
+        return sort_list + default_order
+    return default_order
