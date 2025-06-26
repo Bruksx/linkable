@@ -16,7 +16,7 @@ from accounts.models import User
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
-from .services import filter_link_i_can_build_orders
+from .services import filter_link_i_can_build_orders, filter_link_request_orders
 
 
 BASE_AUTHOR_PERMISSIONS = [IsAuthenticated, IsAuthor]
@@ -120,9 +120,12 @@ class LinkRequests(GenericAPIView):
     def get(self, request, **args):
         user: User = request.user
         filter = request.GET.get("filter")
-        link_requests = RequestedLink.objects.filter(link_i_can_build__author=user).order_by("-updated_at")
+        orders = ["-updated_at"]
+        filtered_orders = filter_link_request_orders(request)
+        if filtered_orders:
+            orders = filtered_orders
+        link_requests = RequestedLink.objects.filter(link_i_can_build__author=user).order_by(*orders)
         filter_choices = [i[0] for i in RequestedLink.StateEnum.choices()]
-        print(filter_choices)
         if filter not in filter_choices:
             return Response({
                 "details": f"invalid filter: {filter}"
