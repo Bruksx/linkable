@@ -22,7 +22,8 @@ def get_ordering_from_request(*, sort_dict:dict, request, default_order=[]):
         if sort_dict.get(i):
             field_name = sort_dict[i]
             order = sort_value.get(request.GET.get(i))
-            sort_list.append(f"{order}{field_name}")
+            if order != None:
+                sort_list.append(f"{order}{field_name}")
     if sort_list:
         return sort_list + default_order
     return default_order
