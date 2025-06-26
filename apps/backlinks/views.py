@@ -7,13 +7,15 @@ from .models import (
 )
 from django.db.models import Case, When, Value, CharField, F
 from .service import (
-    create_search_result_csv_response, update_site_statuses, filter_site_orders, filter_backlink_orders,
+    create_search_result_csv_response, update_site_statuses,
 )
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
 from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
+from core.utils.helpers import get_ordering_from_request
+
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
@@ -892,11 +894,18 @@ class MySites(GenericAPIView):
                 sites = sites.filter(link_list=link_list)
         if filter_status:
             sites = sites.filter(computed_status=filter_status)
-        orders = filter_site_orders(request)
-        if orders:
-            sites = sites.order_by(*orders)
-        else:
-            sites = sites.order_by("-pk")
+        sort_dict = {
+            "sort_link_list": "link_list__name",
+            "sort_status": "computed_status",
+            "sort_cost": "cost",
+            "sort_restrictions": "link_list__restriction_text"
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-updated_at"]
+        )
+        sites = sites.order_by(*orders)
         page = self.paginate_queryset(sites)
         return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
 
@@ -928,11 +937,16 @@ class BacklinkViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        orders = filter_backlink_orders(request)
-        if orders:
-            backlinks = Backlink.objects.filter(user=request.user).order_by(*orders)
-        else:
-            backlinks = Backlink.objects.filter(user=request.user).order_by("-created_at")
+        sort_dict = {
+            "sort_status": "status",
+            "sort_price": "price"
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-updated_at"]
+        )
+        backlinks = Backlink.objects.filter(user=request.user).order_by(*orders)
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_status = request.GET.get("filter_status")

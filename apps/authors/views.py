@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from .permissions import IsAuthor, HasSetupPayouts
 from .models import LinkICanBuild, WorkingLinkRequest, RequestedLink
 from core.utils.domain import get_domain
+from core.utils.helpers import get_ordering_from_request
 from django.shortcuts import get_object_or_404
 from backlinks.models import Domain, Backlink, Comment
 from backlinks.service import create_domain_and_root
@@ -16,7 +17,6 @@ from accounts.models import User
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
-from .services import filter_link_i_can_build_orders, filter_link_request_orders
 
 
 BASE_AUTHOR_PERMISSIONS = [IsAuthenticated, IsAuthor]
@@ -52,7 +52,16 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
         return Response(author_serializers.LinkICanBuildSerializer(created_links, many=True).data)
     
     def get(self, request, **args):
-        orders = filter_link_i_can_build_orders(request)
+        sort_dict = {
+            "sort_state": "state",
+            "sort_price": "link_i_can_buil__price",
+            "sort_type": "link_i_can_build__type",
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-updated_at"],
+        )
         filter_status = request.GET.get("filter_status")
         if orders:
             links_i_can_build = LinkICanBuild.objects.filter(author=request.user).order_by(*orders)
@@ -121,7 +130,16 @@ class LinkRequests(GenericAPIView):
         user: User = request.user
         filter = request.GET.get("filter")
         orders = ["-updated_at"]
-        filtered_orders = filter_link_request_orders(request)
+        sort_dict = {
+            "sort_state": "state",
+            "sort_price": "link_i_can_buil__price",
+            "sort_type": "link_i_can_build__type",
+        }
+        filtered_orders = get_ordering_from_request(
+            sort_dict=sort_dict,
+            request=request,
+            default_order=["-updated_at"]
+        )
         if filtered_orders:
             orders = filtered_orders
         link_requests = RequestedLink.objects.filter(link_i_can_build__author=user).order_by(*orders)
