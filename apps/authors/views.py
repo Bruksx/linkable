@@ -54,7 +54,7 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
     def get(self, request, **args):
         sort_dict = {
             "sort_state": "state",
-            "sort_price": "link_i_can_buil__price",
+            "sort_price": "link_i_can_build__price",
             "sort_type": "link_i_can_build__type",
         }
         orders = get_ordering_from_request(
