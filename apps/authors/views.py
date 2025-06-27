@@ -56,6 +56,7 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
             "sort_state": "state",
             "sort_price": "price",
             "sort_type": "type",
+            "sort_restrictions": "restrictions",
         }
         orders = get_ordering_from_request(
             request=request,
