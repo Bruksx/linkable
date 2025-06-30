@@ -10,13 +10,14 @@ from .models import LinkICanBuild, WorkingLinkRequest, RequestedLink
 from core.utils.domain import get_domain
 from core.utils.helpers import get_ordering_from_request
 from django.shortcuts import get_object_or_404
-from backlinks.models import Domain, Backlink, Comment
+from backlinks.models import Domain, Backlink, Comment, Collaborator
 from backlinks.service import create_domain_and_root
 from backlinks.enums import BacklinkStatus
 from accounts.models import User
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
+from chats.services import CommentService
 
 
 BASE_AUTHOR_PERMISSIONS = [IsAuthenticated, IsAuthor]
@@ -210,58 +211,30 @@ class AcceptLinkRequest(APIView):
     permission_classes = BASE_AUTHOR_PERMISSIONS
 
     @transaction.atomic()
-    def post(self, request, link_uid, **args):
-        backlink = get_object_or_404(Backlink, uid=link_uid)
-        link_i_can_build = LinkICanBuild.objects.filter(author=request.user, domain=backlink.search_result.domain).first()
-        if not link_i_can_build:
+    def post(self, request, link_request_uid, **args):
+        user: User = request.user
+        link_request = get_object_or_404(RequestedLink, uid=link_request_uid)
+        if link_request.link_i_can_build.author != user:
             return Response({
-                    "detail": "Not allowed"
+                "detail": "Not allowed"
             }, 403)
-        if backlink.search_result.ai_search.source.user == request.user:
+        
+        if link_request.state != RequestedLink.StateEnum.REQUESTED.value:
             return Response({
-                    "detail": "Not allowed"
+                "detail": f"Not allowed! this link request has been {link_request.state}"
             }, 403)
-        if backlink.accepted_by:
-            if backlink.accepted_by == request.user:
-                return Response({
-                    "detail": "Backlink has been accepted by you"
-                }, 403)
-            else:
-                return Response({
-                    "detail": "Backlink has been accepted by another user"
-                }, 403)
-        working_link_request = WorkingLinkRequest.objects.filter(
-            author=request.user,
-            backlink=backlink,
-        ).first()
-        if working_link_request:
-            if working_link_request.type == WorkingLinkRequest.TypeEnum.BUILT.value:
-                return Response({
-                        "detail": "Backlink has been built by you"
-                    }, 403)
-        backlink.accepted_by = request.user
-        backlink.status = BacklinkStatus.IN_PROGRESS
-        backlink.price = link_i_can_build.price
-        backlink.save()
-        if working_link_request:
-            working_link_request.type = WorkingLinkRequest.TypeEnum.ACCEPTED.value
-            working_link_request.save()
-        else:
-            working_link_request = WorkingLinkRequest(
-                author=request.user,
-                backlink=backlink,
-                type=WorkingLinkRequest.TypeEnum.ACCEPTED.value,
-            )
-        comment = Comment(
-            user=request.user,
-            text="interested in this link opportunity",
-            type=Comment.CommentTypeEnum.INTEREST.value,
-            search_result=backlink.search_result,
+        link_request.state = RequestedLink.StateEnum.ACCEPTED.value
+        link_request.date_accepted = timezone.now()
+        link_request.save()
+        CommentService.create_accepted_comment(user, link_request.search_result)
+        Collaborator.objects.create(
+            user=user,
+            ai_search=link_request.search_result.ai_search,
+            email=user.email,
+            type=Collaborator.TypeEnum.AUTHOR_PLUS.value
         )
-        comment.save()
-        working_link_request.save()
         return Response({
-            "detail": "accepted"
+            "detail": "Accepted"
         })
 
 
@@ -269,34 +242,26 @@ class RejectLinkRequest(APIView):
     permission_classes = BASE_AUTHOR_PERMISSIONS
 
     @transaction.atomic()
-    def post(self, request, link_uid, **args):
-        backlink = get_object_or_404(Backlink, uid=link_uid)
-        if backlink.search_result.ai_search.source.user == request.user:
+    def post(self, request, link_request_uid, **args):
+        serializer = author_serializers.RejectLinkRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        valid_data = serializer.validated_data
+        user: User = request.user
+        link_request = get_object_or_404(RequestedLink, uid=link_request_uid)
+        if link_request.link_i_can_build.author != user:
             return Response({
-                    "detail": "Not allowed"
+                "detail": "Not allowed"
             }, 403)
-        if backlink.accepted_by:
-            if backlink.accepted_by == request.user:
-                if backlink.status == BacklinkStatus.BUILT.value:
-                    return Response({
-                        "detail": "You cannot reject a built backlink"
-                    }, 403)
-            else:
-                return Response({
-                    "detail": "Not allowed, Backlink has been accepted by another user"
-                }, 403)
-        working_link_request = WorkingLinkRequest(
-            author=request.user,
-            backlink=backlink,
-            type=WorkingLinkRequest.TypeEnum.REJECTED.value,
-        )
-        working_link_request.save()
-        if backlink.accepted_by == request.user:
-            backlink.price = None
-            backlink.accepted_by = None
-            backlink.save()
+        
+        if link_request.state != RequestedLink.StateEnum.REQUESTED.value:
+            return Response({
+                "detail": f"Not allowed! this link request has been {link_request.state}"
+            }, 403)
+        link_request.state = RequestedLink.StateEnum.DECLINED.value
+        link_request.decline_reason = valid_data.get("reason")
+        link_request.save()
         return Response({
-            "detail": "rejected"
+            "detail": "Accepted"
         })
 
 

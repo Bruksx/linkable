@@ -56,3 +56,4 @@ class RequestedLink(BaseModel):
     is_new = models.BooleanField(default=True)
     state = models.CharField(default=StateEnum.REQUESTED.value, choices=StateEnum.choices())
     date_accepted = models.DateTimeField(null=True)
+    decline_reason = models.TextField(null=True)
