@@ -37,7 +37,10 @@ class WebsiteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Website
-        fields = ["uid", "url", "name", "industry", "company_name", "is_removed", "searches", "backlinks", "state", "icon"]
+        fields = [
+            "uid", "url", "name", "industry", "company_name", "is_removed", "searches", "backlinks", "state", "icon",
+            "author_access_state"
+        ]
     
     def get_searches(self, obj):
         return AISearch.objects.filter(website=obj).count()
@@ -195,7 +198,7 @@ class ResultSerializer(serializers.ModelSerializer):
 class WebsiteMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = Website
-        fields = ["uid", "name", "company_name"]
+        fields = ["uid", "name", "company_name", "is_removed"]
 
 
 class CollaboratorSerializer(serializers.ModelSerializer):

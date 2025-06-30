@@ -1,4 +1,4 @@
-from backlinks.models import Comment, Backlink
+from backlinks.models import Comment, Backlink, SearchResult
 from accounts.models import User
 from backlinks.models import Attachment
 
@@ -22,9 +22,10 @@ class CommentService:
         )
         return comment
 
-    def create_accepted_comment(author:User, backlink:Backlink):
+    @classmethod
+    def create_accepted_comment(cls, author:User, search_result):
         comment = Comment.objects.create(
-            backlink=backlink,
+            search_result=search_result,
             type=Comment.CommentTypeEnum.ACCEPTED.value,
             text=f"{author.first_name} {author.last_name} accepted request to build link",
             user=author

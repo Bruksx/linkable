@@ -21,6 +21,12 @@ class Industry(BaseModel):
 
 
 class Website(BaseModel):
+    class AuthorAccessEnum(BaseEnum):
+        NOT_REQUESTED = "Not Requested"
+        ENABLED = "Enabled"
+        INELIGIBLE = "Ineligible"
+        PENDING = "Pending"
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     name = models.CharField(max_length=32)
     industry = models.ForeignKey(Industry, null=True, on_delete=models.SET_NULL)
@@ -29,6 +35,11 @@ class Website(BaseModel):
     url = DomainField(null=True)
     state = models.CharField(default=WebsiteState.CONTACT_SALES.value, choices=WebsiteState.choices())
     icon = models.ImageField(null=True, upload_to="media/website-icon", blank=True)
+    author_access_state = models.CharField(
+        default=AuthorAccessEnum.NOT_REQUESTED.value, 
+        choices=AuthorAccessEnum.choices()
+    )
+    author_access_request_timestamp = models.DateTimeField(null=True)
 
     def __str__(self) -> str:
         return self.name
@@ -53,10 +64,15 @@ class LinkList(BaseModel):
 
 
 class Collaborator(BaseModel):
+    class TypeEnum(BaseEnum):
+        OWNER = "owner"
+        AUTHOR_PLUS = "author plus"
+        COLLABORATOR = "collaborator"
     email = models.EmailField()
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     ai_search = models.ForeignKey("AISearch", on_delete=models.CASCADE)
     is_accepted = models.BooleanField(default=False)
+    type = models.CharField(null=True)
     
 
 class AISearch(BaseModel):

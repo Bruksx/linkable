@@ -58,3 +58,7 @@ class LinkRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = RequestedLink
         fields = ["uid", "created_at", "date_accepted", "state", "is_new", "search_result", "link_i_can_build"]
+
+
+class RejectLinkRequestSerializer(serializers.Serializer):
+    reason = serializers.CharField(allow_blank=True, allow_null=True)

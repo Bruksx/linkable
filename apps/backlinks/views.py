@@ -266,14 +266,21 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         site_urls = [i["url"].lower() for i in valid_data.get("sites", [])]
         addresses = [get_domain(i) for i in site_urls]
+
+        if not user.plan.sites_on_linked_list:
+            return Response({
+                "detail": f"not allowed, your plan does not support this feature",
+            }, 400)
+
         if valid_data.get("sites"):
             old_sites = Site.objects.filter(domain__address__in=addresses, link_list=link_list)
             new_sites = len(valid_data["sites"]) - old_sites.count()
             site_slots = user.plan.sites_on_linked_list
-            """if old_sites.count() + new_sites > user.plan.sites_on_linked_list:
+            if old_sites.count() + new_sites > user.plan.sites_on_linked_list:
                 return Response({
                 "detail": f"Unable to add sites, you have {site_slots - old_sites.count()} sites left",
-            }, 400)"""
+            }, 400)
+
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
@@ -297,6 +304,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             site.cost= s.get("cost")
             site.link_list = link_list
             site.save()
+
         update_site_statuses(user)
         async_task(
             scrape_urls, 
@@ -342,6 +350,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             ai_search=ai_search,
             is_accepted=True,
             email=user.email,
+            type=Collaborator.TypeEnum.OWNER.value,
         )
         collaborator.save()
         user_search = UserSearch.objects.create(
@@ -381,9 +390,14 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         status = request.GET.get("status")
         sort_by = request.GET.get("sort_by")
 
-        ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
-        ai_searches = ai_searches.annotate(
-            is_collaborator=Exists(Collaborator.objects.filter(user=request.user))
+        ai_searches = AISearch.objects.order_by(
+            "-updated_at"
+        ).annotate(
+            is_collaborator=Exists(Collaborator.objects.filter(user=request.user, ai_search__pk=OuterRef("pk")))
+        )
+        ai_searches = ai_searches.filter(
+            Q(user=request.user) | 
+            Q(is_collaborator=True)
         )
         ai_searches = ai_searches.filter(is_collaborator=True)
         query = """
@@ -677,6 +691,10 @@ class RerunSearch(GenericAPIView):
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
+        if ai_search.website.is_removed:
+            return Response({
+                "details": f"Not allowed! You cannot run search on paused website; please un-pause website to continue this action"
+            }, 400)
         last_search = UserSearch.objects.filter(ai_search=ai_search).last()
         last_search_timestamp = last_search.created_at
         sites = Site.objects.filter(created_at__gte=last_search_timestamp)
@@ -1125,9 +1143,12 @@ class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request)
         ai_search = get_object_or_404(AISearch, user=user, uid=ai_search_uid)
+        invited_user = User.objects.filter(email=valid_data["email"]).first()
         collaborator, _ = Collaborator.objects.get_or_create(
             email=valid_data["email"],
-            ai_search=ai_search
+            ai_search=ai_search,
+            type=Collaborator.TypeEnum.COLLABORATOR.value,
+            user=invited_user,
         )
         collaborator.user = User.objects.filter(email=valid_data["email"]).first()
         collaborator.save()
@@ -1261,4 +1282,30 @@ class AddScreenShots(GenericAPIView):
             attachment.save()
         return Response({
             "details": "uploaded successfully"
+        })
+
+
+class RequestAuthorAccessForWebsite(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, website_uid, *args, **kwargs):
+        user: User = request.user
+        website = get_object_or_404(Website, uid=website_uid)
+        if website.user != user:
+            return Response({
+                "details": "not allowed"
+            }, 403)
+        if website.is_removed:
+            return Response({
+                "details": "not allowed!"
+            }, 403)
+        if website.author_access_state == Website.AuthorAccessEnum.ENABLED.value:
+            return Response({
+                "details": "this website is already enabled!"
+            }, 400)
+        website.author_access_state = Website.AuthorAccessEnum.PENDING.value
+        website.author_access_request_timestamp = timezone.now()
+        website.save()
+        return Response({
+            "details": "success"
         })

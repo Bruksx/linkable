@@ -1,17 +1,14 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-from django.shortcuts import reverse
-from django_q.tasks import async_task
 from unittest.mock import patch
 from rest_framework import status
-from .models import AISearch, Website, Backlink, UserBacklink
+from .models import Website, Backlink, UserBacklink, Site
 from accounts.models import UserPlan, Subscription
 from rest_framework.test import APIRequestFactory, force_authenticate, APITestCase
 from . import views
-from core.services.tasks.ai import fetch_search_results
-from .factories import WebsiteFactory, AISearchFactory
+from .factories import WebsiteFactory, AISearchFactory, LinkListFactory
+from accounts.factories import UserFactory
 from rest_framework import status
-from django.urls import reverse
 from django.contrib.auth import get_user_model
 
 
@@ -152,3 +149,91 @@ class BacklinkPostTests(APITestCase):
         response = self.client.post(self.url, payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("backlinks", response.data)
+
+
+class LinkListPutTest(APITestCase):
+    def setUp(self):
+        self.user = UserFactory.create()
+        self.plan = self.user.plan
+        self.plan.sites_on_linked_list = 3
+        self.plan.save()
+        self.link_list = LinkListFactory.create(user=self.user)
+        self.client.force_authenticate(user=self.user)
+        self.url = f"/backlinks/linked-list/{self.link_list.uid}"
+
+    def test_successful_put_with_valid_sites(self):
+        payload = {
+            "name": "Updated Name",
+            "sites": [{"url": "https://example.com", "cost": 123.45}]
+        }
+
+        response = self.client.put(self.url, data=payload, format="json")
+        self.assertEqual(response.status_code, 200)
+
+        self.link_list.refresh_from_db()
+        self.assertEqual(self.link_list.name, "Updated Name")
+
+        site = Site.objects.filter(link_list=self.link_list).first()
+        self.assertIsNotNone(site)
+        self.assertEqual(site.url, "https://example.com")
+        self.assertEqual(float(site.cost), 123.45)
+
+    def test_put_over_limit(self, *mocks):
+        payload = {
+            "name":f"{self.link_list.name}",
+            "sites": [
+                {"url": "https://a.com"},
+                {"url": "https://b.com"},
+                {"url": "https://c.com"},
+                {"url": "https://d.com"}  
+            ]
+        }
+        response = self.client.put(self.url, data=payload, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Unable to add sites", response.json()["message"])
+
+    def test_put_with_invalid_plan(self):
+        self.plan.sites_on_linked_list = 0
+        self.plan.save()
+
+        payload = {
+            "name":f"{self.link_list.name}",
+            "sites": [{"url": "https://a.com"}]
+        }
+
+        response = self.client.put(self.url, data=payload, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("not allowed, your plan does not support this feature", response.json()["message"])
+
+
+class RequestAuthorAccessForWebsiteTest(APITestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.other_user = UserFactory()
+        self.website = WebsiteFactory(user=self.user, is_removed=False)
+        self.url = f"/backlinks/website/{self.website.uid}/request-author-access"
+        self.client.force_authenticate(user=self.user)
+
+    def test_successful_author_access_request(self):
+        response = self.client.post(self.url)
+        data = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(data["message"], "success")
+
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.author_access_state, Website.AuthorAccessEnum.PENDING.value)
+
+    def test_denied_if_not_website_owner(self):
+        self.client.force_authenticate(user=self.other_user)
+        response = self.client.post(self.url)
+        data = response.json()
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(data["message"], "not allowed")
+
+    def test_denied_if_website_removed(self):
+        self.website.is_removed = True
+        self.website.save()
+        response = self.client.post(self.url)
+        data = response.json()
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(data["message"], "not allowed!")
