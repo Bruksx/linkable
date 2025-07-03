@@ -209,7 +209,7 @@ class CollaboratorSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Collaborator
-        fields = ["uid", "email", "is_accepted", "first_name", "last_name", "user_uid"]
+        fields = ["uid", "email", "is_accepted", "first_name", "last_name", "user_uid", "type"]
 
     def get_first_name(self, obj: Collaborator):
         if obj.user:
