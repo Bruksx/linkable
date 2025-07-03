@@ -169,24 +169,14 @@ class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         website = get_object_or_404(Website, uid=website_uid, user=user)
         website.is_removed = valid_data["is_removed"]
-        website.save()
-        if website.is_removed:
-            website_slot = UserWebsite.objects.filter(website=website).first()
-            if website_slot:
-                website_slot.is_used = False
-                website_slot.website = None
-                website_slot.save()
-        else:
-            unused_website_slots = user.plan.websites_per_month
-            unlimited_websites = user.plan.infinite_websites
-            if unused_website_slots > 0 or unlimited_websites:
-                website_slot.website = website
-                website_slot.is_used = True
-                website_slot.save()
-            else:
+        if not website.is_removed:
+            slots = user.plan.websites_per_month
+            active_websites = Website.objects.filter(user=user, is_removed=False).count()
+            if active_websites >= slots:
                 return Response({
-                    "details": "You have no free website slot"
+                    "details": "websites plan limit reached"
                 }, 403)
+        website.save()
         return Response({
             "details": "success"
         })
