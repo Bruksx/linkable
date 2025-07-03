@@ -3,6 +3,7 @@ from accounts.models import User
 from accounts.enums import TypeChoice
 from accounts.serializers import SubScriptionSerializer
 from backlinks.models import Backlink
+from authors.serializers import LinkICanBuildSerializer
 from authors.models import WorkingLinkRequest, LinkICanBuild, RequestedLink
 from .models import Subscription
 from accounts.enums import TypeChoice
@@ -53,14 +54,6 @@ class SubScriptionSerializer(serializers.ModelSerializer):
         ]
 
         extra_kwargs = {field: {"required": False} for field in fields}
-    
-    def validate(self, attrs):
-        if attrs.get("infinite_websites") and attrs.get("websites_per_month"):
-            raise serializers.ValidationError("Cannot set infinite websites and website per month")
-        if not attrs.get("infinite_websites") and not attrs.get("websites_per_month"):
-            raise serializers.ValidationError("One of infinite websites and website per month must be set")
-        super().validate(attrs)
-        return attrs
 
 
 class AuthorSerializer(serializers.ModelSerializer):
@@ -76,14 +69,13 @@ class RelatedLinkSerializer(serializers.ModelSerializer):
         fields = ["uid", "site", "author", "price", "status"]
 
 
-class AuthorSitesSerializer(serializers.Serializer):
-    uid = serializers.UUIDField()
-    site = serializers.CharField()
-    related_links = serializers.SerializerMethodField()
+class AuthorSitesSerializer(LinkICanBuildSerializer):
+    author = AuthorSerializer()
 
-    def get_related_links(self, obj: LinkICanBuild):
-        related_links = LinkICanBuild.objects.filter(domain=obj.domain)
-        return RelatedLinkSerializer(related_links, many=True).data
+    class Meta:
+        model = LinkICanBuild
+        fields = ["uid", "site", "price", "status", "type", "restrictions", "author"]
+    
 
 
 class CreateUserSerializer(serializers.ModelSerializer):
