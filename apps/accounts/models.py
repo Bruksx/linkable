@@ -155,9 +155,9 @@ class User(AbstractUser, BaseModel):
 
     
     def update_stripe_subscription(self, plan, invoice_immediately=False):
-        stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
-        old_item_ids = [item["id"] for item in dict(stripe_subscription)["items"]["data"]]
         try:
+            stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
+            old_item_ids = [item["id"] for item in dict(stripe_subscription)["items"]["data"]]
             stripe.Subscription.modify(
                 id=stripe_subscription.id, 
                 proration_behavior="always_invoice" if invoice_immediately else "none",
