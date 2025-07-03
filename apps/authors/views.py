@@ -38,7 +38,7 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
             domain_url = get_root_domain(link["site"])
             if RootDomain.objects.filter(address=domain_url, is_blocked_for_authors=True).exists():
                 return Response({
-                    "detail": "Not allowed! this link is blocked on linkables"
+                    "detail": f"Not allowed! {domain_url}"
                 }, 400)
             existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"], domain__root__address=domain_url).exists()
             if existing_link:
