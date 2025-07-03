@@ -157,11 +157,14 @@ class User(AbstractUser, BaseModel):
     def update_stripe_subscription(self, plan, invoice_immediately=False):
         stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
         old_item_ids = [item["id"] for item in dict(stripe_subscription)["items"]["data"]]
-        stripe.Subscription.modify(
-            id=stripe_subscription.id, 
-            proration_behavior="always_invoice" if invoice_immediately else "none",
-            items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}]
-        )
+        try:
+            stripe.Subscription.modify(
+                id=stripe_subscription.id, 
+                proration_behavior="always_invoice" if invoice_immediately else "none",
+                items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}]
+            )
+        except:
+            self.create_stripe_subscription()
     
     def resume_subscription(self):
         subscription = stripe.Subscription.resume(
