@@ -320,7 +320,7 @@ class SetPlan(generics.GenericAPIView):
                     user_website = UserWebsite(user=user)
                     user_website.save()
             sub = user.create_stripe_subscription()
-            url = user.get_latest_subscription_invoice_url()
+            url = ""
             if plan.price_per_month:
                 client_secret = sub.latest_invoice.payment_intent.client_secret
             else:
@@ -343,7 +343,7 @@ class SetPlan(generics.GenericAPIView):
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
-            url = user.get_latest_subscription_invoice_url()
+            url = ""
             async_task(user.add_subscription_items)
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
