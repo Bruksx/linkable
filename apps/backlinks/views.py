@@ -34,6 +34,7 @@ from datetime import timedelta
 from core.services.ai import ai_results_fetcher
 from authors.models import RequestedLink, LinkICanBuild
 from core.utils.helpers import get_ordering_from_request
+from core.emails import send_collaboration_email
 
 
 # Create your views here.
@@ -176,14 +177,9 @@ class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
                 website_slot.website = None
                 website_slot.save()
         else:
-            website_slot = UserWebsite.objects.filter(is_used=False).first()
+            unused_website_slots = user.plan.websites_per_month
             unlimited_websites = user.plan.infinite_websites
-            if unlimited_websites:
-                website_slot = UserWebsite(
-                    user=user
-                )
-                website_slot.save()
-            if website_slot:
+            if unused_website_slots > 0 or unlimited_websites:
                 website_slot.website = website
                 website_slot.is_used = True
                 website_slot.save()
@@ -690,7 +686,11 @@ class RerunSearch(GenericAPIView):
 
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
-        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        if ai_search.user != user:
+            return Response({
+                "details": f"Not allowed!"
+            }, 403)
         if ai_search.website.is_removed:
             return Response({
                 "details": f"Not allowed! You cannot run search on paused website; please un-pause website to continue this action"
@@ -1151,7 +1151,8 @@ class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
             user=invited_user,
         )
         collaborator.user = User.objects.filter(email=valid_data["email"]).first()
-        collaborator.save()
+        #collaborator.save()
+        send_collaboration_email(collaborator)
         return Response({
             "detail": "added"
         })
