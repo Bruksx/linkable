@@ -18,6 +18,8 @@ from authors.models import LinkICanBuild
 from core.emails import send_passoword_reset_email
 from .services import send_bulk_password_reset_emails
 from django_q.tasks import async_task
+from core.utils.helpers import get_ordering_from_request
+from backlinks.models import RootDomain
 
 
 class UserCounts(APIView):
@@ -302,7 +304,25 @@ class AuthorSiteList(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
     def get(self, request, **args):
-        links = LinkICanBuild.objects.distinct("domain")
+        type = request.GET.get("filter_type", "all")
+        filter_status = request.GET.get("filter_status")
+        sort_dict = {
+            "sort_status": "status",
+            "sort_price": "price",
+            "sort_type": "type",
+            "sort_restrictions": "restrictions",
+            "sort_author": "author__first_name",
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-created_at"],
+        )
+        links = LinkICanBuild.objects.all().order_by(*orders)
+        if type == "all":
+            links = links.exclude(domain__root__is_blocked_for_authors=True)
+        if type == "blocked":
+            links = links.filter(domain__root__is_blocked_for_authors=False)
         search = request.GET.get("search")
         filter_author = request.GET.get("filter_author")
         if search:
@@ -312,10 +332,12 @@ class AuthorSiteList(GenericAPIView):
         if filter_author:
             author = get_object_or_404(User, type=TypeChoice.AUTHOR.value, uid=filter_author)
             links = links.filter(author=author)
+        if filter_status:
+            links = links.filter(status=filter_status)
         page = self.paginate_queryset(links)
-        return Response({
-            "links": serializers.AuthorSitesSerializer(page, many=True).data
-        })
+        data = serializers.AuthorSitesSerializer(page, many=True).data
+        res = self.get_paginated_response(data)
+        return res
     
 
 class AuthorList(APIView):
@@ -352,13 +374,14 @@ class RejectAuthorLink(APIView):
         })
 
 
-class DeleteAuthorLink(APIView):
+class BlockAuthorLink(APIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
     def post(self, request, **args):
         author_link_uids = request.data.get("author_link_uids", [])
         links = LinkICanBuild.objects.filter(uid__in=author_link_uids)
-        links.delete()
+        links.update(status=LinkICanBuild.StatusEnum.REJECTED.value)
+        links.update(domain__root__is_blocked_for_authors=True)
         return Response({
-            "details": "deleted"
+            "details": "blocked"
         })

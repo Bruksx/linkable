@@ -11,7 +11,7 @@ from .models import LinkICanBuild, WorkingLinkRequest, RequestedLink
 from core.utils.domain import get_domain
 from core.utils.helpers import get_ordering_from_request
 from django.shortcuts import get_object_or_404
-from backlinks.models import Domain, Backlink, Comment, Collaborator
+from backlinks.models import Domain, Backlink, Comment, Collaborator, RootDomain
 from backlinks.service import create_domain_and_root
 from backlinks.enums import BacklinkStatus
 from accounts.models import User
@@ -36,6 +36,10 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         for link in valid_data["links_i_can_build"]:
             domain_url = get_root_domain(link["site"])
+            if RootDomain.objects.filter(address=domain_url, is_blocked_for_authors=True).exists():
+                return Response({
+                    "detail": "Not allowed! this link is blocked on linkables"
+                }, 400)
             existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"], domain__root__address=domain_url).exists()
             if existing_link:
                 return Response({

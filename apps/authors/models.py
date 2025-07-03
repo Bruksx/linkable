@@ -21,6 +21,7 @@ class LinkICanBuild(BaseModel):
         ACCEPTED = "Accepted"
         PENDING = "Pending"
         REJECTED = "Rejected"
+        BLOCKED = "Blocked"
 
     author = models.ForeignKey(User, on_delete=models.CASCADE)
     site = models.URLField()

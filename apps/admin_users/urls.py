@@ -20,5 +20,5 @@ urlpatterns = [
     path("author-sites", views.AuthorSiteList.as_view()),
     path("author-sites/accept", views.AcceptAuthorLink.as_view()),
     path("author-sites/reject", views.RejectAuthorLink.as_view()),
-    path("author-sites/delete", views.DeleteAuthorLink.as_view()),
+    path("author-sites/block", views.BlockAuthorLink.as_view()),
 ]
