@@ -1151,7 +1151,7 @@ class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
             user=invited_user,
         )
         collaborator.user = User.objects.filter(email=valid_data["email"]).first()
-        #collaborator.save()
+        collaborator.save()
         send_collaboration_email(collaborator)
         return Response({
             "detail": "added"

@@ -85,7 +85,6 @@ def send_collaboration_email(collaborator:Collaborator):
         "collaborator": collaborator,
         "url": f"{FRONTEND_BASEURL}register?email={collaborator.email}"
     }
-    print(context["url"])
     plain_text = render_to_string("emails/text/collab-invitation.txt", context)
     html = render_to_string("emails/html/collab-invitation.html", context)
     send_mail(

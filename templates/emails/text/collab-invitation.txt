@@ -1,7 +1,7 @@
 Becky invited you to collaborate on Link-able
-Hi [First Name],
+Hi {{collaborator.user.first_name}},
 
-[User First & Last Name] has invited you to collaborate on a backlink search in Link-able.
+{{collaborator.ai_search.user.first_name}} & {{collaborator.ai_search.user.last_name}} has invited you to collaborate on a backlink search in Link-able.
 
 To get started, just create your free Link-able account — it only takes a minute:
 Create your Link-able account
