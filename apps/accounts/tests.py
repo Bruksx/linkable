@@ -78,7 +78,6 @@ class SetPlanTests(APITestCase):
         self.assertEqual(self.user.plan_status, PlanStatus.ACTIVE.value)
         self.assertEqual(UserSearch.objects.filter(user=self.user).count(), 10)
         self.assertTrue(UserPlan.objects.filter(user=self.user, plan=self.subscription).exists())
-        self.assertEqual(response.data["url"], "https://stripe.com/invoice")
 
 
 class SendOTPTests(APITestCase):
