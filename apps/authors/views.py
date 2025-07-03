@@ -3,6 +3,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from core.mixins import ValidateSerializerMixin
+from core.utils.domain import get_root_domain
 from . import serializers as author_serializers
 from rest_framework.permissions import IsAuthenticated
 from .permissions import IsAuthor, HasSetupPayouts
@@ -34,7 +35,8 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
         created_links = []
         user: User = request.user
         for link in valid_data["links_i_can_build"]:
-            existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"]).exists()
+            domain_url = get_root_domain(link["site"])
+            existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"], domain__root__address=domain_url).exists()
             if existing_link:
                 return Response({
                     "detail": "A link on this domain is already on your sites list"
