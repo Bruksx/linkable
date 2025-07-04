@@ -8,12 +8,12 @@ from rest_framework.permissions import IsAuthenticated
 from .permissions import IsLinkableAdmin
 from accounts.models import User
 from accounts.enums import TypeChoice
-from accounts.serializers import AuthUserSerializer
+from accounts.serializers import AuthUserSerializer, ResourceSerializer
 from . import serializers
 from core.mixins import ValidateSerializerMixin
 from django.core.mail import send_mail
 from config import settings
-from .models import Subscription
+from .models import Subscription, Resource
 from authors.models import LinkICanBuild
 from core.emails import send_passoword_reset_email
 from .services import send_bulk_password_reset_emails
@@ -333,7 +333,10 @@ class AuthorSiteList(GenericAPIView):
             author = get_object_or_404(User, type=TypeChoice.AUTHOR.value, uid=filter_author)
             links = links.filter(author=author)
         if filter_status:
-            links = links.filter(status=filter_status)
+            if filter_status == LinkICanBuild.StatusEnum.BLOCKED.value:
+                links = links.filter(domain__root__is_blocked_for_authors=True)
+            else:
+                links = links.filter(status=filter_status)
         page = self.paginate_queryset(links)
         data = serializers.AuthorSitesSerializer(page, many=True).data
         res = self.get_paginated_response(data)
@@ -377,11 +380,68 @@ class RejectAuthorLink(APIView):
 class BlockAuthorLink(APIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
+    @transaction.atomic
     def post(self, request, **args):
         author_link_uids = request.data.get("author_link_uids", [])
         links = LinkICanBuild.objects.filter(uid__in=author_link_uids)
         links.update(status=LinkICanBuild.StatusEnum.REJECTED.value)
-        links.update(domain__root__is_blocked_for_authors=True)
+        for link in links.select_related("domain__root"):
+            if link.domain and link.domain.root:
+                link.domain.root.is_blocked_for_authors = True
+                link.domain.root.save(update_fields=["is_blocked_for_authors"])
         return Response({
             "details": "blocked"
         })
+
+
+class ResourceViews(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, *args, **kwargs):
+        resources = Resource.objects.all()
+        page = self.paginate_queryset(resources)
+        data = ResourceSerializer(page, many=True).data
+        return self.get_paginated_response(data)
+    
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.PutResourceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        resource = Resource(
+            created_by=request.user,
+            **data
+        )
+        resource.save()
+        return Response(ResourceSerializer(resource).data)
+    
+
+class ResourceDetailViews(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.PatchResourceSerializer
+
+    def patch(self, request, resource_uid, *args, **kwargs):
+        resource = get_object_or_404(Resource, uid=resource_uid)
+        serializer = serializers.PatchResourceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        for i in data:
+            if hasattr(resource, i):
+                setattr(resource, i, data.get(i))
+        resource.save()
+        return Response(ResourceSerializer(resource).data)
+    
+    def put(self, request, resource_uid, *args, **kwargs):
+        resource = get_object_or_404(Resource, uid=resource_uid)
+        serializer = serializers.PutResourceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        for i in data:
+            if hasattr(resource, i):
+                setattr(resource, i, data[i])
+        resource.save()
+        return Response(ResourceSerializer(resource).data)
+    
+    def delete(self, request, resource_uid, *args, **kwargs):
+        resource = get_object_or_404(Resource, uid=resource_uid)
+        resource.delete()
+        return Response({})

@@ -7,6 +7,7 @@ from authors.serializers import LinkICanBuildSerializer
 from authors.models import WorkingLinkRequest, LinkICanBuild, RequestedLink
 from .models import Subscription
 from accounts.enums import TypeChoice
+from drf_extra_fields.fields import Base64ImageField
 
 
 class UserListSerializer(serializers.ModelSerializer):
@@ -122,3 +123,19 @@ class BulkSendPasswordResetEmailsSerializer(serializers.Serializer):
 
 class BulkDeleteUsersSerializer(serializers.Serializer):
     user_uids = serializers.ListField()
+
+
+class PatchResourceSerializer(serializers.Serializer):
+    name = serializers.CharField(required=True)
+    subtitle = serializers.CharField(required=False, allow_blank=True)
+    link = serializers.URLField(required=False, allow_blank=True)
+    image = Base64ImageField(required=False, allow_null=True)
+    description = serializers.CharField(required=False, allow_blank=True)
+
+
+class PutResourceSerializer(serializers.Serializer):
+    name = serializers.CharField(required=True)
+    subtitle = serializers.CharField(required=True)
+    link = serializers.URLField(required=False)
+    image = Base64ImageField(required=False)
+    description = serializers.CharField(required=False)
