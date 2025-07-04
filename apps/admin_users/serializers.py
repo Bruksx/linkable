@@ -72,10 +72,18 @@ class RelatedLinkSerializer(serializers.ModelSerializer):
 
 class AuthorSitesSerializer(LinkICanBuildSerializer):
     author = AuthorSerializer()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         model = LinkICanBuild
         fields = ["uid", "site", "price", "status", "type", "restrictions", "author"]
+    
+    def get_status(self, obj:LinkICanBuild):
+        if obj.domain:
+            if obj.domain.root:
+                if obj.domain.root.is_blocked_for_authors:
+                    return "Blocked"
+        return obj.status
     
 
 

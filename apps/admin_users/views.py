@@ -304,7 +304,7 @@ class AuthorSiteList(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
     def get(self, request, **args):
-        type = request.GET.get("filter_type", "all")
+        filter_type = request.GET.get("filter_type", "all")
         filter_status = request.GET.get("filter_status")
         sort_dict = {
             "sort_status": "status",
@@ -319,10 +319,10 @@ class AuthorSiteList(GenericAPIView):
             default_order=["-created_at"],
         )
         links = LinkICanBuild.objects.all().order_by(*orders)
-        if type == "all":
-            links = links.exclude(domain__root__is_blocked_for_authors=True)
-        if type == "blocked":
+        if filter_type == "all":
             links = links.filter(domain__root__is_blocked_for_authors=False)
+        if filter_type == "blocked":
+            links = links.filter(domain__root__is_blocked_for_authors=True)
         search = request.GET.get("search")
         filter_author = request.GET.get("filter_author")
         if search:
@@ -341,6 +341,18 @@ class AuthorSiteList(GenericAPIView):
         data = serializers.AuthorSitesSerializer(page, many=True).data
         res = self.get_paginated_response(data)
         return res
+
+
+class AuthorSiteCounts(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, *args, **kwargs):
+        all = LinkICanBuild.objects.filter(domain__root__is_blocked_for_authors=False).count()
+        blocked = LinkICanBuild.objects.filter(domain__root__is_blocked_for_authors=True).distinct("domain__root").count()
+        return Response({
+            "all": all,
+            "blocked": blocked,
+        })
     
 
 class AuthorList(APIView):

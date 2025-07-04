@@ -40,10 +40,10 @@ class LinksICanBuildView(GenericAPIView, ValidateSerializerMixin):
                 return Response({
                     "detail": f"Not allowed! {domain_url}"
                 }, 400)
-            existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"], domain__root__address=domain_url).exists()
+            existing_link = LinkICanBuild.objects.filter(author=request.user, site=link["site"], domain__root__address=domain_url).first()
             if existing_link:
                 return Response({
-                    "detail": "A link on this domain is already on your sites list"
+                    "detail": f"{existing_link.domain.address} A link on this domain is already on your sites list"
                 }, 400)
             _, domain = create_domain_and_root(link["site"])
             link_i_can_build = LinkICanBuild(

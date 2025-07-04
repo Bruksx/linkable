@@ -26,8 +26,8 @@ class AddLinkIcanBuildSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         super().validate(attrs)
-        if len(attrs["links_i_can_build"]) > 20:
-            raise serializers.ValidationError("You can only add up to 20 links at a time")
+        if len(attrs["links_i_can_build"]) > 50:
+            raise serializers.ValidationError("You can only add up to 50 links at a time")
         return attrs
 
 
