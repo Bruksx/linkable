@@ -24,6 +24,12 @@ class SiteAdmin(admin.ModelAdmin):
     list_filter = ("link_list__user", "created_at")
 
 
+class RootDomainAdmin(admin.ModelAdmin):
+    list_display = ("address", "is_blocked_for_authors", "created_at")
+    ordering = ("-created_at", )
+    search_fields = ("address", )
+
+
 # Register your models here.
 admin.site.register(Domain, DomainAdmin)
 admin.site.register(AISearch, AISearchAdmin)
@@ -37,6 +43,6 @@ admin.site.register(UserWebsite)
 admin.site.register(UserSearch)
 admin.site.register(UserBacklink)
 admin.site.register(UserSite, UserSiteAdmin)
-admin.site.register(RootDomain)
+admin.site.register(RootDomain, RootDomainAdmin)
 admin.site.register(StarredSearch)
 admin.site.register(Collaborator)
