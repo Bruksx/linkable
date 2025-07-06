@@ -437,7 +437,15 @@ class ResourceViews(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
     def get(self, request, *args, **kwargs):
+        search = request.GET.get("search")
         resources = Resource.objects.all()
+        if search:
+            resources = resources.filter(
+                Q(name__icontains=search) |
+                Q(subtitle__icontains=search) |
+                Q(link__icontains=search) |
+                Q(description__icontains=search)
+            )
         page = self.paginate_queryset(resources)
         data = ResourceSerializer(page, many=True).data
         return self.get_paginated_response(data)
