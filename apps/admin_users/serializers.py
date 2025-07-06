@@ -2,7 +2,7 @@ from rest_framework import serializers
 from accounts.models import User
 from accounts.enums import TypeChoice
 from accounts.serializers import SubScriptionSerializer
-from backlinks.models import Backlink
+from backlinks.models import Backlink, RootDomain
 from authors.serializers import LinkICanBuildSerializer
 from authors.models import WorkingLinkRequest, LinkICanBuild, RequestedLink
 from .models import Subscription
@@ -147,3 +147,9 @@ class PutResourceSerializer(serializers.Serializer):
     link = serializers.URLField(required=False)
     image = Base64ImageField(required=False)
     description = serializers.CharField(required=False)
+
+
+class RootDomainSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RootDomain
+        fields = ["uid", "address", "is_blocked_for_authors"]
