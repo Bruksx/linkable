@@ -406,6 +406,33 @@ class BlockAuthorLink(APIView):
         })
 
 
+class BlockedLinks(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, **args):
+        search = request.GET.get("search")
+        domains = RootDomain.objects.filter(is_blocked_for_authors=True)
+        if search:
+            domains = domains.filter(address__icontains=search)
+        page = self.paginate_queryset(domains)
+        data = serializers.RootDomainSerializer(page, many=True).data
+        return self.get_paginated_response(data)
+
+
+class UnBlockAuthorLink(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @transaction.atomic
+    def post(self, request, **args):
+        domain_uids = request.data.get("domain_uids", [])
+        root_domains = RootDomain.objects.filter(uid__in=domain_uids)
+        LinkICanBuild.objects.filter(domain__uid__in=domain_uids).update(status=LinkICanBuild.StatusEnum.PENDING.value)
+        root_domains.update(is_blocked_for_authors=False)
+        return Response({
+            "details": "un-blocked"
+        })
+
+
 class ResourceViews(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 

@@ -57,7 +57,7 @@ def update_site_statuses(user: User):
 
             if allowed_sites > active_site_count:
                 activate_count = allowed_sites - active_site_count
-                sites = user_sites.filter(is_active=False)[activate_count:]
+                sites = user_sites.filter(is_active=False)[:activate_count]
                 for site in sites:
                     site.is_active = True
                     site.save()

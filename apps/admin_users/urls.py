@@ -22,6 +22,8 @@ urlpatterns = [
     path("author-sites/accept", views.AcceptAuthorLink.as_view()),
     path("author-sites/reject", views.RejectAuthorLink.as_view()),
     path("author-sites/block", views.BlockAuthorLink.as_view()),
+    path("blocked-sites/", views.BlockedLinks.as_view()),
+    path("blocked-sites/unblock", views.UnBlockAuthorLink.as_view()),
     path("resources", views.ResourceViews.as_view()),
     path("resources/<resource_uid>", views.ResourceDetailViews.as_view())
 ]
