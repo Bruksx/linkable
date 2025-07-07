@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'authors',
     'webhooks',
     'core',
+    'notifications',
 
     #3rd party
     'storages',
