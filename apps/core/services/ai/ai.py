@@ -6,14 +6,18 @@ results_client = ResultClient()
 
 
 class AICRAWLER():
-    def crawl_sites(urls: list):
+
+    @classmethod
+    def crawl_sites(cls, urls: list):
         url_string = ",".join(urls)
         data = {"url": url_string}
         endpoint = "scrape"
         return crawl_client.post(endpoint, data=data)
 
 class AIResultsFetcher():
-    def request_results(landing_page, topic: list, domain_list_input, search_result_uid):
+
+    @classmethod
+    def request_results(cls, landing_page, topic: list, domain_list_input, search_result_uid):
         endpoint = "search"
         data = {
             "search_result_uid": search_result_uid,
@@ -23,7 +27,8 @@ class AIResultsFetcher():
         }
         return results_client.post(endpoint, data=data)
     
-    def generate_seed_keys(topics, user_uid, landing_page):
+    @classmethod
+    def generate_seed_keys(cls, topics, user_uid, landing_page):
         endpoint = "generate_seedkeys"
         data = {
             "topic": topics, 

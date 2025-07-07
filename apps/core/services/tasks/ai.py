@@ -22,6 +22,7 @@ def scrape_urls(link_list_uid):
             if json.get("message") == "All domains were successfully scraped." or json.get("message") == 'All requested domains have been previously scraped.","domains_scraped':
                 for site in sites:
                     site.domain.status = Domain.StatusEnum.READY.value
+                    site.domain.forwarded_for_scraping = True
                     site.domain.is_scraped = True
                     site.domain.save()
                     site.status = Site.StatusEnum.READY.value
@@ -35,11 +36,13 @@ def scrape_urls(link_list_uid):
                     site.save()
             for address in json.get("domains_already_scraped", []):
                 domain_instance = Domain.objects.filter(address=address).first()
+                domain_instance.forwarded_for_scraping = True
                 domain_instance.is_scraped = True
                 domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.save()
             for address in json.get("domains_scraped", []):
                 domain_instance = Domain.objects.filter(address=address).first()
+                domain_instance.forwarded_for_scraping = True
                 domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.is_scraped = True
                 domain_instance.save()

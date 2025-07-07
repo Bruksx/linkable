@@ -115,6 +115,7 @@ class Domain(BaseModel):
     address = models.CharField(max_length=256)
     is_scraped = models.BooleanField(default=False)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
+    forwarded_for_scraping = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return f"{self.address}"
