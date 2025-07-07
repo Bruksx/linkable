@@ -1,7 +1,7 @@
 from datetime import timedelta
 import math
 
-from .models import AISearch, Site, UserSearch
+from .models import AISearch, Site, UserSearch, Domain
 from .enums import SearchStatus
 from core.services.ai import ai_crawler
 
@@ -18,17 +18,30 @@ def update_long_pending_searches():
         user_search.save()
 
 
-def update_pending_sites():
-    pending_sites = Site.objects.filter(status=Site.StatusEnum.PENDING).order_by("updated_at")
-    batch_size = 500
-    site_count = pending_sites.count()
-    batch_count = math.ceil(site_count/batch_size)
+def forward_domains_for_scraping():
+    batch_size=300
+    unscraped_sites = Domain.objects.filter(forwarded_for_scraping=False)
+    total = unscraped_sites.count()
+    if total == 0:
+        return
+
+    batch_count = math.ceil(total / batch_size)
+
     for i in range(batch_count):
-        start = i + (batch_count - 1)
-        end = start + batch_count
-        sites = pending_sites[start: end]
-        urls = [i.url for i in sites]
-        ai_crawler.crawl_sites(urls)
-        for s in sites:
-            s.updated_at = timezone.now()
-            s.save()
+        start = i * batch_size
+        end = start + batch_size
+        sites = list(unscraped_sites[start:end])
+        urls = [site.address for site in sites]
+
+        try:
+            response = ai_crawler.crawl_sites(urls)
+        except Exception as e:
+            # Optionally log error
+            print(f"Batch {i+1} failed: {e}")
+            continue
+
+        if response.status_code == 200:
+            for site in sites:
+                site.forwarded_for_scraping = True
+                site.status = Domain.StatusEnum.PENDING.value
+            Domain.objects.bulk_update(sites, ["forwarded_for_scraping", "status"])
