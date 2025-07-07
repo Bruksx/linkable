@@ -23,7 +23,7 @@ class LinksICanBuildTests(APITestCase):
                 {"site": "https://sub.example.com", "price": 99.99}
             ],
             "type": "Link inserts only",
-            "restrictions": []
+            "restrictions": "No restrictions"
         }
 
         response = self.client.post(self.url, data, format="json")
@@ -50,7 +50,7 @@ class LinksICanBuildTests(APITestCase):
                 {"site": "https://sub.example.com", "price": 120.00}
             ],
             "type": "Link inserts only",
-            "restrictions": []
+            "restrictions": "No restrictions"
         }
 
         response = self.client.post(self.url, data, format="json")
