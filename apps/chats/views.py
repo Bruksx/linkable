@@ -9,6 +9,7 @@ from . import serializers
 from backlinks.models import SearchResult, Collaborator, Comment, Attachment, Backlink
 from backlinks.serializers import CommentSerializer
 from .services import save_attachments
+from notifications.services import NotificationService
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -51,6 +52,8 @@ class CreateCommentView(GenericAPIView):
                 image=attch,
             )
             attachment.save()
+        if search_result:
+            NotificationService.create_comment_notification(comment)
         return Response({
             "detail": "comment sent!"
         })

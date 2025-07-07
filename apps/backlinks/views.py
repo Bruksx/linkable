@@ -35,6 +35,7 @@ from core.services.ai import ai_results_fetcher
 from authors.models import RequestedLink, LinkICanBuild
 from core.utils.helpers import get_ordering_from_request
 from core.emails import send_collaboration_email
+from notifications.services import NotificationService
 
 
 # Create your views here.
@@ -1143,6 +1144,7 @@ class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
         collaborator.user = User.objects.filter(email=valid_data["email"]).first()
         collaborator.save()
         send_collaboration_email(collaborator)
+        NotificationService.create_collaboration_notification(collaborator)
         return Response({
             "detail": "added"
         })

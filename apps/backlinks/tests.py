@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from unittest.mock import patch
 from rest_framework import status
-from .models import Website, Backlink, UserBacklink, Site
+from .models import Website, Backlink, UserBacklink, Site, Collaborator
 from accounts.models import UserPlan, Subscription
 from rest_framework.test import APIRequestFactory, force_authenticate, APITestCase
 from . import views
@@ -10,6 +10,7 @@ from .factories import WebsiteFactory, AISearchFactory, LinkListFactory
 from accounts.factories import UserFactory
 from rest_framework import status
 from django.contrib.auth import get_user_model
+from notifications.models import Notification
 
 
 User = get_user_model()
@@ -237,3 +238,63 @@ class RequestAuthorAccessForWebsiteTest(APITestCase):
         data = response.json()
         self.assertEqual(response.status_code, 403)
         self.assertEqual(data["message"], "not allowed!")
+
+
+
+
+class AddCollaboratorTests(APITestCase):
+    def setUp(self):
+        self.user = UserFactory.create()
+        self.invited_user = UserFactory.create()
+        self.client.force_authenticate(self.user)
+
+        self.ai_search = AISearchFactory.create(user=self.user)
+
+        self.url = f"/backlinks/ai-search/{self.ai_search.uid}/add-collaborator"
+
+    def test_add_collaborator_and_create_notification(self):
+        response = self.client.post(self.url, {"email": self.invited_user.email}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["detail"], "added")
+
+        # collaborator was created
+        collaborator = Collaborator.objects.get(email=self.invited_user.email, ai_search=self.ai_search)
+        self.assertEqual(collaborator.user, self.invited_user)
+        self.assertEqual(collaborator.type, Collaborator.TypeEnum.COLLABORATOR.value)
+
+        # notification was created for the invited_user
+        notifications = Notification.objects.filter(user=self.invited_user, ai_search=self.ai_search)
+        self.assertEqual(notifications.count(), 1)
+
+    def test_add_collaborator_invalid_email(self):
+        response = self.client.post(self.url, {"email": "not-an-email"}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_existing_collaborator_does_not_duplicate(self):
+        # Add once
+        self.client.post(self.url, {"email": self.invited_user.email}, format='json')
+        # Add again
+        response = self.client.post(self.url, {"email": self.invited_user.email}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # Should still be only one collaborator
+        self.assertEqual(
+            Collaborator.objects.filter(email=self.invited_user.email, ai_search=self.ai_search).count(), 1
+        )
+
+    def test_notification_not_sent_to_ai_search_owner(self):
+        """Owner should not receive their own notification"""
+        # Add a second collaborator
+        Collaborator.objects.create(
+            email=self.invited_user.email, user=self.invited_user,
+            ai_search=self.ai_search, type=Collaborator.TypeEnum.COLLABORATOR.value
+        )
+
+        # Add a third user
+        third_user = UserFactory.create()
+        response = self.client.post(self.url, {"email": third_user.email}, format='json')
+
+        notified_users = Notification.objects.filter(ai_search=self.ai_search).values_list('user__email', flat=True)
+        self.assertNotIn(self.user.email, notified_users)
+        self.assertIn(self.invited_user.email, notified_users)
