@@ -5,7 +5,7 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
 )
-from django.db.models import Case, When, Value, CharField, F
+from django.db.models import Case, When, Value, CharField, F, IntegerField
 from .service import (
     create_search_result_csv_response, update_site_statuses,
 )
@@ -1120,10 +1120,50 @@ class CollaboratorList(APIView):
 
     def get(self, request, *args):
         user: User = request.user
-        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("email")
+        collaborators = Collaborator.objects.all()
+        collaborators = collaborators.annotate(
+            distinct_user=F("user")
+        )
+        collaborators = collaborators.annotate(
+            is_team_member=Exists(Collaborator.objects.filter(user=user, ai_search=OuterRef("ai_search")))
+        )
+        collaborators = collaborators.annotate(
+            priority=Case(
+                When(user__id=user.id, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        collaborators = collaborators.filter(
+            is_team_member=True
+        ).order_by(
+            "priority", "distinct_user"
+        ).distinct(
+            "priority", "distinct_user"
+        )
         return Response({
             "collaborators": serializers.CollaboratorSerializer(collaborators, many=True).data
         })
+
+
+class CollaboratorWebsites(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        user: User = request.user
+        websites = Website.objects.all()
+        websites = websites.annotate(
+            is_collaborator=Exists(
+                Collaborator.objects.filter(
+                    user=user,
+                    ai_search__website=OuterRef("pk")
+                )
+            )
+        ).filter(is_collaborator=True)
+        return Response({
+            "websites": serializers.WebsiteMiniSerializer(websites, many=True).data
+        })
+        
 
 
 class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
@@ -1171,6 +1211,9 @@ class RemoveCollaborator(GenericAPIView, ValidateSerializerMixin):
         return Response({
             "detail": "removed"
         })
+
+
+
 
 
 class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
@@ -1301,4 +1344,25 @@ class RequestAuthorAccessForWebsite(GenericAPIView):
         website.save()
         return Response({
             "details": "success"
+        })
+
+
+class RemoveSelf(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, *args, **kwargs):
+        user: User = request.user
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        if ai_search.user == user:
+            return Response({
+                "details": "not allowed!"
+            }, 403)
+        collaborator = Collaborator.objects.filter(ai_search=ai_search, user=user).first()
+        if not collaborator:
+            return Response({
+                "details": "you are not a collaborator on this search"
+            }, 403)
+        collaborator.delete()
+        return Response({
+            "details": "removed!"
         })

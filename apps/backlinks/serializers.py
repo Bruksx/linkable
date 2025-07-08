@@ -198,7 +198,7 @@ class ResultSerializer(serializers.ModelSerializer):
 class WebsiteMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = Website
-        fields = ["uid", "name", "company_name", "is_removed"]
+        fields = ["uid", "name", "company_name", "is_removed", "url"]
 
 
 class CollaboratorSerializer(serializers.ModelSerializer):
