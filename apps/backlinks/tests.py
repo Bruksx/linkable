@@ -298,3 +298,42 @@ class AddCollaboratorTests(APITestCase):
         notified_users = Notification.objects.filter(ai_search=self.ai_search).values_list('user__email', flat=True)
         self.assertNotIn(self.user.email, notified_users)
         self.assertIn(self.invited_user.email, notified_users)
+
+
+class CollaboratorListViewTests(APITestCase):
+    def setUp(self):
+        self.user = UserFactory.create()
+
+        self.other_user = UserFactory()
+        self.third_user = UserFactory()
+
+        self.ai_search = AISearchFactory.create(user=self.user)
+        self.another_search = AISearchFactory.create()
+
+        # Add collaborators to the same ai_search
+        Collaborator.objects.create(user=self.user, ai_search=self.ai_search)
+        Collaborator.objects.create(user=self.other_user, ai_search=self.ai_search)
+
+        # Third user is in a different ai_search
+        Collaborator.objects.create(user=self.third_user, ai_search=self.another_search)
+
+        self.client.force_authenticate(self.user)
+        self.url = "/backlinks/collaborators"
+
+    def test_authenticated_user_sees_team_members(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        collaborators = response.data["collaborators"]
+        # Only one other teammate should be shown
+        self.assertEqual(len(collaborators), 2)
+        self.assertEqual(collaborators[0]["email"], self.user.email)
+
+    def test_no_team_members(self):
+        solo_user = UserFactory.create(email="solo@example.com")
+        search = AISearchFactory(user=solo_user)
+        Collaborator.objects.create(user=solo_user, ai_search=search)
+        self.client.force_authenticate(solo_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["collaborators"]), 1)
