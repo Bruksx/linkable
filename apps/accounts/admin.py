@@ -7,7 +7,6 @@ class UserPlanAdmin(admin.ModelAdmin):
 
 # Register your models here.
 admin.site.register(User)
-admin.site.register(UserPlan)
 admin.site.register(Role)
 admin.site.register(Interest)
 admin.site.register(Discovery)
