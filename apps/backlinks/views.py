@@ -413,7 +413,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             folder = get_object_or_404(Folder, uid=filter_folder_uid)
             ai_searches = ai_searches.filter(folder=folder)
         if website_uids:
-            websites = Website.objects.filter(user=request.user, uid__in=website_uids)
+            websites = Website.objects.filter(uid__in=website_uids)
             ai_searches = ai_searches.filter(website__in=websites)
         if source_uids:
             sources = LinkList.objects.filter(user=request.user, uid__in=source_uids)
