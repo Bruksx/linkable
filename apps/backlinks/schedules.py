@@ -4,6 +4,8 @@ import math
 from .models import AISearch, Site, UserSearch, Domain
 from .enums import SearchStatus
 from core.services.ai import ai_crawler
+from accounts.models import User
+from .service import check_user_backlinks
 
 from django.utils import timezone
 
@@ -45,3 +47,9 @@ def forward_domains_for_scraping():
                 site.forwarded_for_scraping = True
                 site.status = Domain.StatusEnum.PENDING.value
             Domain.objects.bulk_update(sites, ["forwarded_for_scraping", "status"])
+
+
+def update_backlink_states():
+    users = User.objects.exclude(plan=None)
+    for user in users:
+        check_user_backlinks(user)

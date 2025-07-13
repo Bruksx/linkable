@@ -7,7 +7,7 @@ from .models import (
 )
 from django.db.models import Case, When, Value, CharField, F, IntegerField
 from .service import (
-    create_search_result_csv_response, update_site_statuses,
+    create_search_result_csv_response, update_site_statuses, check_user_backlinks
 )
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
@@ -88,10 +88,11 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         }, 403)
 
         active_sites = Website.objects.filter(user=user, is_removed=False)
-        if active_sites.count() >= user.plan.websites_per_month:
-            return Response({
-            "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
-        }, 403)
+        if user.plan.websites_per_month != None:
+            if active_sites.count() >= user.plan.websites_per_month:
+                return Response({
+                "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
+            }, 403)
 
         #industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
         existing_website = Website.objects.filter(user=request.user, url=get_root_domain(valid_data["url"])).exists()
@@ -973,23 +974,25 @@ class BacklinkViews(GenericAPIView):
         page = self.paginate_queryset(backlinks)
         return self.get_paginated_response(serializers.BacklinkSerializer(page, many=True).data)
     
-    @transaction.atomic()
+    #@transaction.atomic()
     def post(self, request, *args, **kwargs):
         user: User = request.user
         serializer = serializers.CreateBacklinkListSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        last_plan = UserPlan.objects.filter(user=request.user).last()
-        used_backlink_checks = UserBacklink.objects.filter(user=user, user_plan=last_plan).count()
+
+        available_checks = user.available_backlink_checks
         if not user.plan.backlink_checks:
             return  Response({
             "details": "your subscription plan does not support this feature"
         }, 400)
-        if used_backlink_checks >= user.plan.backlink_checks:
+
+        if available_checks <= 0:
             return  Response({
             "details": "You have no available backlink checks"
         }, 400)
-        
+
+        backlinks = []
         for obj in data["backlinks"]:
             root_domain = get_root_domain(obj["linking_to"])
             if not Website.objects.filter(url__icontains=root_domain).exists():
@@ -1004,15 +1007,18 @@ class BacklinkViews(GenericAPIView):
                 price = obj.get("price"),
                 order_id=Backlink.get_new_order_id(),
             )
-            backlink.save()
-            user_backlink = UserBacklink(
-                user=request.user,
-                backlink=backlink,
-                user_plan=UserPlan.objects.filter(user=request.user).last()
+            backlinks.append(backlink)
+        created_backlinks = Backlink.objects.bulk_create(backlinks)
+        if len(created_backlinks) > 200:
+            async_task(
+                check_user_backlinks, 
+                user, 
+                backlinks=created_backlinks,
             )
-            user_backlink.save()
+        else:
+            check_user_backlinks(user, backlinks=created_backlinks)
         return Response({
-            "backlink": serializers.BacklinkSerializer(backlink).data
+            "backlink": serializers.BacklinkSerializer(created_backlinks, many=True).data
         })
 
 

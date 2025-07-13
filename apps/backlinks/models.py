@@ -238,6 +238,8 @@ class Backlink(BaseModel):
     linking_to = models.URLField(max_length=512, null=True)
     anchor_text = models.CharField(max_length=512, null=True, blank=True)
     directions = models.TextField(null=True)
+
+    check_count = models.IntegerField(default=0)
     
     def create_stripe_price(self, stripe_account=None):
         price = stripe.Price.create(
@@ -270,6 +272,14 @@ class Backlink(BaseModel):
         self.save()
         return payment_link
 
+
+class UserBacklinkCheck(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=True)
+    backlink = models.ForeignKey(Backlink, on_delete=models.DO_NOTHING)
+    status = models.CharField(max_length=32, choices=BacklinkStatus.choices())
+    plan = models.ForeignKey(UserPlan, on_delete=models.DO_NOTHING)
+    
 
 class Folder(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
