@@ -40,6 +40,7 @@ class NotificationSerializer(serializers.ModelSerializer):
         model = Notification
         fields = [
             'uid', 'text', 'type', 'is_read', 'is_archived', 'created_at', 'sender', 'ai_search', 'collaborator',
+            'search_result',
         ]
 
 
