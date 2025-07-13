@@ -11,6 +11,7 @@ from core.utils.domain import get_domain, get_root_domain
 import httpx
 import asyncio
 from bs4 import BeautifulSoup
+from asgiref.sync import async_to_sync
 
 
 def create_search_result_csv(ai_search: AISearch):
@@ -131,7 +132,7 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
         async with httpx.AsyncClient() as client:
             try:
                 response = await client.get(backlink.backlink_on)
-            except (TypeError, httpx.ConnectError, httpx.ConnectTimeout) as e:
+            except (TypeError, httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout) as e:
                 print(f"{e=}")
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
@@ -148,7 +149,7 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
             else:
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
-                await backlink.asave()
+                backlink.save()
 
 def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
     last_plan = UserPlan.objects.filter(user=user).last()
