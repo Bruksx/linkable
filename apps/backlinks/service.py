@@ -149,7 +149,7 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
             else:
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
-                backlink.save()
+                backlink.asave()
 
 def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
     last_plan = UserPlan.objects.filter(user=user).last()
