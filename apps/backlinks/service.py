@@ -142,10 +142,11 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
             if response.status_code == 200:
                 soup = BeautifulSoup(response.text, "html.parser")
                 for a_tag in soup.find_all("a", href=True):
-                    if backlink.linking_to in a_tag["href"]:
-                        backlink.check_count = F("check_count") + 1
-                        backlink.status = BacklinkStatus.LIVE.value
-                        await backlink.asave()
+                    if backlink.linking_to:
+                        if backlink.linking_to in a_tag["href"]:
+                            backlink.check_count = F("check_count") + 1
+                            backlink.status = BacklinkStatus.LIVE.value
+                            await backlink.asave()
             else:
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
