@@ -35,7 +35,8 @@ REQUIRED_SCHEDULES = [
         "func": "backlinks.schedules.update_backlink_states",
         "name": "Update all users backlink states",
         "schedule_type": Schedule.CRON,
-        "cron": "0 5 * * *", #every hour
+        "cron": "0 5 * * *",
+        "cluster": "main",
     },
 ]
 
@@ -58,6 +59,7 @@ class Command(BaseCommand):
     def _ensure_schedules(self, noop=False):
         created = []
         deleted = []
+
         for spec in REQUIRED_SCHEDULES:
             schedule = Schedule.objects.filter(name=spec["name"]).first()
             if schedule:

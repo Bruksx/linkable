@@ -238,7 +238,8 @@ Q_CLUSTER = {
     'name': 'main',
     'workers': 1,
     'recycle': 500,
-    'timeout': 60,
+    'timeout': 600,
+    'retry': 3600,
     'compress': True,
     'save_limit': 250,
     'queue_limit': 1000,
@@ -251,6 +252,11 @@ Q_CLUSTER = {
             'timeout': 1000,
             'retry': 3600,
             'max_attempts': 10,
+        },
+        'backlink_checks': {
+            'timeout': 600,
+            'retry': 1200,
+            'max_attempts': 1,
         },
     }
 }
