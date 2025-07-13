@@ -34,12 +34,16 @@ class UserBacklinkCheckAdmin(admin.ModelAdmin):
     list_display = ("user", )
 
 
+class BacklinkAdmin(admin.ModelAdmin):
+    list_display = ("user", "linking_to", "backlink_on", "status", "check_count", )
+
+
 # Register your models here.
 admin.site.register(Domain, DomainAdmin)
 admin.site.register(AISearch, AISearchAdmin)
 admin.site.register(Website)
 admin.site.register(SearchResult)
-admin.site.register(Backlink)
+admin.site.register(Backlink, BacklinkAdmin)
 admin.site.register(Site, SiteAdmin)
 admin.site.register(LinkList)
 admin.site.register(ResultSentence)

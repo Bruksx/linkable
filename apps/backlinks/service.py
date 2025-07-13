@@ -140,30 +140,38 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
                         pool=10.0,
                     )
                 )
-            except Exception as e:
-                #print(f"{e=} {backlink.backlink_on=}")
-                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                backlink.check_count = F("check_count") + 1
-                await backlink.asave()
-                return 
+                if response.status_code == 200:
+                    soup = BeautifulSoup(response.text, "html.parser")
+                    if backlink.linking_to:
+                        found = False
+                        for a_tag in soup.find_all("a", href=True):
+                            if backlink.linking_to in a_tag["href"]:
+                                backlink.check_count = F("check_count") + 1
+                                backlink.status = BacklinkStatus.LIVE.value
+                                found = True
+                                break
 
-            if response.status_code == 200:
-                soup = BeautifulSoup(response.text, "html.parser")
-                if backlink.linking_to:
-                    for a_tag in soup.find_all("a", href=True):
-                        if backlink.linking_to in a_tag["href"]:
-                            backlink.check_count = F("check_count") + 1
-                            backlink.status = BacklinkStatus.LIVE.value
-                        else:
+                        if not found:
                             backlink.check_count = F("check_count") + 1
                             backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
 
-                await backlink.asave()
-                
-            else:
+                    else:
+                        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
+                else:
+                    backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                    backlink.check_count = F("check_count") + 1
+            except Exception as e:
+                print(f"{e=} {backlink.backlink_on=}")
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
+            
+            try:
+                await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
+            except:
+                pass
+            
+
 
 def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
     last_plan = UserPlan.objects.filter(user=user).last()
@@ -180,7 +188,7 @@ def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
                 status=BacklinkStatus.LIVE.value
             ).select_related("user").order_by("check_count", "created_at")
     backlinks = backlinks[:available_checks]
-
+    print(f"{user=} {len(backlinks)}")
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     tasks = [run_check(backlink, last_plan) for backlink in backlinks]
