@@ -141,7 +141,7 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
                     )
                 )
             except Exception as e:
-                print(f"{e=}")
+                #print(f"{e=} {backlink.backlink_on=}")
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
                 await backlink.asave()
@@ -149,12 +149,17 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
 
             if response.status_code == 200:
                 soup = BeautifulSoup(response.text, "html.parser")
-                for a_tag in soup.find_all("a", href=True):
-                    if backlink.linking_to:
+                if backlink.linking_to:
+                    for a_tag in soup.find_all("a", href=True):
                         if backlink.linking_to in a_tag["href"]:
                             backlink.check_count = F("check_count") + 1
                             backlink.status = BacklinkStatus.LIVE.value
-                            await backlink.asave()
+                        else:
+                            backlink.check_count = F("check_count") + 1
+                            backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+
+                await backlink.asave()
+                
             else:
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
@@ -165,7 +170,6 @@ def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
     if not last_plan:
         return
     available_checks = user.available_backlink_checks
-    print(f"{available_checks=}")
     if available_checks <= 0:
         return 
 
