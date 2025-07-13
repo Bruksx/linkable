@@ -131,8 +131,16 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
     async with semaphore:
         async with httpx.AsyncClient() as client:
             try:
-                response = await client.get(backlink.backlink_on)
-            except (TypeError, httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout) as e:
+                response = await client.get(
+                    backlink.backlink_on,
+                    timeout=httpx.Timeout(
+                        connect=30.0, 
+                        read=60.0,
+                        write=10.0,
+                        pool=10.0,
+                    )
+                )
+            except Exception as e:
                 print(f"{e=}")
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
@@ -150,13 +158,14 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
             else:
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
-                backlink.asave()
+                await backlink.asave()
 
 def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
     last_plan = UserPlan.objects.filter(user=user).last()
     if not last_plan:
         return
     available_checks = user.available_backlink_checks
+    print(f"{available_checks=}")
     if available_checks <= 0:
         return 
 

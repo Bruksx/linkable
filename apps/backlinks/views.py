@@ -1009,14 +1009,12 @@ class BacklinkViews(GenericAPIView):
             )
             backlinks.append(backlink)
         created_backlinks = Backlink.objects.bulk_create(backlinks)
-        if len(created_backlinks) > 200:
-            async_task(
-                check_user_backlinks, 
-                user, 
-                backlinks=created_backlinks,
-            )
-        else:
-            check_user_backlinks(user, backlinks=created_backlinks)
+        async_task(
+            check_user_backlinks, 
+            user, 
+            backlinks=created_backlinks,
+        )
+            #check_user_backlinks(user, backlinks=created_backlinks)
         return Response({
             "backlink": serializers.BacklinkSerializer(created_backlinks, many=True).data
         })
