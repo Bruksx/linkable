@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Notification
-from backlinks.models import  AISearch, Website
+from backlinks.models import  AISearch, Website, SearchResult
 from backlinks.serializers import CollaboratorSerializer
 from accounts.models import User
 
@@ -24,10 +24,17 @@ class NotificationAISearch(serializers.ModelSerializer):
         fields = ["uid", "page_url", "primary_keyword", "website"] 
 
 
+class NotificationSearchResultSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SearchResult
+        fields = ["uid", "url"]
+
+
 class NotificationSerializer(serializers.ModelSerializer):
     sender = SenderSerializer(read_only=True)
     ai_search = NotificationAISearch()
     collaborator = CollaboratorSerializer()
+    search_result = NotificationSearchResultSerializer()
 
     class Meta:
         model = Notification
