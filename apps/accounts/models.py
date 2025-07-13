@@ -255,8 +255,17 @@ class User(AbstractUser, BaseModel):
         if last_plan:
             used_searches = UserSearch.objects.filter(is_used=True, created_at__gt=last_plan.created_at).count()
             return last_plan.plan.searches_per_month - used_searches
-
-
+    
+    @property
+    def available_backlink_checks(self):
+        from backlinks.models import Backlink
+        last_plan = UserPlan.objects.filter(user=self).last()
+        if not last_plan:
+            return 0
+        if not last_plan.plan.backlink_checks:
+            return 0
+        used_checks = Backlink.objects.filter(user=self).count()
+        return last_plan.plan.backlink_checks - used_checks
 
 
 class VerificationCode(BaseModel):

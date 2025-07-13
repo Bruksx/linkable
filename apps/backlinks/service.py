@@ -1,9 +1,16 @@
-from .models import AISearch, SearchResult, ResultSentence, Site, Website, Domain, RootDomain
+from .models import (
+    AISearch, SearchResult, ResultSentence, Site, Website, Domain, RootDomain, Backlink, UserBacklinkCheck
+)
+from .enums import BacklinkStatus
 import csv
 import io
 from django.http import HttpResponse
-from accounts.models import User, Subscription
+from django.db.models import F
+from accounts.models import User, Subscription, UserPlan
 from core.utils.domain import get_domain, get_root_domain
+import httpx
+import asyncio
+from bs4 import BeautifulSoup
 
 
 def create_search_result_csv(ai_search: AISearch):
@@ -116,3 +123,51 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
         root_domain = domain.root
 
     return root_domain, domain
+
+
+async def run_check(backlink: Backlink, user_plan) -> bool:
+    semaphore = asyncio.Semaphore(200)
+    async with semaphore:
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.get(backlink.backlink_on)
+            except (TypeError, httpx.ConnectError, httpx.ConnectTimeout) as e:
+                print(f"{e=}")
+                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                backlink.check_count = F("check_count") + 1
+                await backlink.asave()
+                return 
+
+            if response.status_code == 200:
+                soup = BeautifulSoup(response.text, "html.parser")
+                for a_tag in soup.find_all("a", href=True):
+                    if backlink.linking_to in a_tag["href"]:
+                        backlink.check_count = F("check_count") + 1
+                        backlink.status = BacklinkStatus.LIVE.value
+                        await backlink.asave()
+            else:
+                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                backlink.check_count = F("check_count") + 1
+                await backlink.asave()
+
+def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
+    last_plan = UserPlan.objects.filter(user=user).last()
+    if not last_plan:
+        return
+    available_checks = user.available_backlink_checks
+    if available_checks <= 0:
+        return 
+
+    if not backlinks:
+        backlinks = Backlink.objects.filter(
+                user=user
+            ).exclude(
+                status=BacklinkStatus.LIVE.value
+            ).select_related("user").order_by("check_count", "created_at")
+    backlinks = backlinks[:available_checks]
+
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    tasks = [run_check(backlink, last_plan) for backlink in backlinks]
+    loop.run_until_complete(asyncio.gather(*tasks))
+    loop.close()
