@@ -35,7 +35,7 @@ REQUIRED_SCHEDULES = [
         "func": "backlinks.schedules.update_backlink_states",
         "name": "Update all users backlink states",
         "schedule_type": Schedule.CRON,
-        "cron": "*/3 * * * *", 
+        "cron": "0 5 * * *", #every hour
     },
 ]
 

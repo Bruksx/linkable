@@ -154,9 +154,9 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
                         if backlink.linking_to in a_tag["href"]:
                             backlink.check_count = F("check_count") + 1
                             backlink.status = BacklinkStatus.LIVE.value
-                    else:
-                        backlink.check_count = F("check_count") + 1
-                        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                        else:
+                            backlink.check_count = F("check_count") + 1
+                            backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
 
                 await backlink.asave()
                 
