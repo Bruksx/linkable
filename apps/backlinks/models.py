@@ -205,6 +205,9 @@ class SearchResult(BaseModel):
     status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
     domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
     site = models.ForeignKey(Site, null=True, on_delete=models.CASCADE)
+    is_requirements_updated = models.BooleanField(default=False)
+    website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
+    price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
 
     def __str__(self) -> str:
         return f"{self.url}"
