@@ -2,15 +2,16 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from unittest.mock import patch, AsyncMock
 from rest_framework import status
-from .models import Website, Backlink, UserBacklink, Site, Collaborator
+from .models import Website, Backlink, UserBacklink, Site, Collaborator, SearchResult
 from accounts.models import UserPlan, Subscription
 from rest_framework.test import APIRequestFactory, force_authenticate, APITestCase
 from . import views
-from .factories import WebsiteFactory, AISearchFactory, LinkListFactory
+from .factories import WebsiteFactory, AISearchFactory, LinkListFactory, SearchResultFactory
 from accounts.factories import UserFactory
 from rest_framework import status
 from django.contrib.auth import get_user_model
 from notifications.models import Notification
+from .enums import SearchType
 
 
 User = get_user_model()
@@ -339,3 +340,105 @@ class CollaboratorListViewTests(APITestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data["collaborators"]), 1)
+
+
+class MoveAllToInterestedTests(APITestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.user.set_password("testpass123")
+        self.user.save()
+        self.client.force_authenticate(self.user)
+        self.url = "/backlinks/ai-search/result/{}/intrested-all"
+
+    def test_updates_all_matching_root_domains(self):
+        ai_search = AISearchFactory(user=self.user)
+        target_result = SearchResultFactory(
+            ai_search=ai_search,
+            url="https://example.com/page-1"
+        )
+        # Related results with same root domain
+        related_results = [
+            SearchResultFactory(ai_search=ai_search, url="https://example.com/page-2"),
+            SearchResultFactory(ai_search=ai_search, url="https://example.com/about"),
+        ]
+        unrelated_result = SearchResultFactory(
+            ai_search=ai_search, url="https://othersite.com"
+        )
+
+        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/intrested-all")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["details"], "updated")
+
+        # Refresh and check
+        for sr in [target_result] + related_results:
+            sr.refresh_from_db()
+            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+
+        unrelated_result.refresh_from_db()
+        self.assertNotEqual(
+            unrelated_result.status, SearchType.INTERESTED.value
+        )
+
+    def test_forbidden_if_not_owner(self):
+        other_user = UserFactory()
+        ai_search = AISearchFactory(user=other_user)
+        target_result = SearchResultFactory(
+            ai_search=ai_search, url="https://example.com/page-1"
+        )
+
+        response = self.client.post(
+            f"/backlinks/ai-search/result/{target_result.uid}/intrested-all"
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data["details"], "Not allowed")
+
+
+class MoveAllToNotInterestedTests(APITestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.user.set_password("testpass123")
+        self.user.save()
+        self.client.force_authenticate(self.user)
+        self.url = "/backlinks/ai-search/result/{}/intrested-all"
+
+    def test_updates_all_matching_root_domains(self):
+        ai_search = AISearchFactory(user=self.user)
+        target_result = SearchResultFactory(
+            ai_search=ai_search,
+            url="https://example.com/page-1"
+        )
+        # Related results with same root domain
+        related_results = [
+            SearchResultFactory(ai_search=ai_search, url="https://example.com/page-2"),
+            SearchResultFactory(ai_search=ai_search, url="https://example.com/about"),
+        ]
+        unrelated_result = SearchResultFactory(
+            ai_search=ai_search, url="https://othersite.com"
+        )
+
+        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/intrested-all")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["details"], "updated")
+
+        # Refresh and check
+        for sr in [target_result] + related_results:
+            sr.refresh_from_db()
+            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+
+        unrelated_result.refresh_from_db()
+        self.assertNotEqual(
+            unrelated_result.status, SearchType.INTERESTED.value
+        )
+
+    def test_forbidden_if_not_owner(self):
+        other_user = UserFactory()
+        ai_search = AISearchFactory(user=other_user)
+        target_result = SearchResultFactory(
+            ai_search=ai_search, url="https://example.com/page-1"
+        )
+
+        response = self.client.post(
+            f"/backlinks/ai-search/result/{target_result.uid}/intrested-all"
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data["details"], "Not allowed")

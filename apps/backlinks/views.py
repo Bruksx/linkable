@@ -864,6 +864,42 @@ class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class MoveAllToInterested(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        root_domain = get_root_domain(search_result.url)
+        related_results = SearchResult.objects.filter(url__icontains=root_domain)
+        related_results.update(status=backlink_enums.SearchType.INTERESTED.value)
+        return Response({
+            "details": "updated"
+        })
+
+
+class MoveAllToNotInterested(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        root_domain = get_root_domain(search_result.url)
+        related_results = SearchResult.objects.filter(url__icontains=root_domain)
+        related_results.update(status=backlink_enums.SearchType.NOT_INTERESTED.value)
+        return Response({
+            "details": "updated"
+        })
+
+
 class AISearchResultsStats(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
