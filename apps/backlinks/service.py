@@ -16,7 +16,7 @@ from asgiref.sync import async_to_sync
 
 def create_search_result_csv(ai_search: AISearch):
     search_results =  SearchResult.objects.filter(ai_search=ai_search)
-    headings = ["Backlink On", "Preview", "AI Score", "Price", "Anchor Text", "Directions"]
+    headings = ["Backlink On", "Your Link", "Preview", "AI Score", "Price", "Anchor Text", "Directions", "industry"]
     file = io.StringIO()
     writer = csv.writer(file)
     writer.writerow(headings)
@@ -24,7 +24,7 @@ def create_search_result_csv(ai_search: AISearch):
         sentences = ResultSentence.objects.filter(search_result=result)
         sentence_texts = "...".join([i.complete_sentence for i in sentences])
         cost = result.site.cost if result.site else ""
-        row = [result.url, sentence_texts, "", cost, result.anchor_text, result.directions]
+        row = [result.url, result.your_link ,sentence_texts, "N/A", cost, result.anchor_text, result.directions, "N/A"]
         writer.writerow(row)
     file.seek(0)
     return file
@@ -36,13 +36,13 @@ def create_search_result_csv_response(ai_search: AISearch):
     )
     search_results =  SearchResult.objects.filter(ai_search=ai_search)
     writer = csv.writer(response)
-    headings = ["Backlink On", "Preview", "AI Score", "Price", "Anchor Text", "Directions"]
+    headings = ["Backlink On", "Your Link", "Preview", "AI Score", "Price", "Anchor Text", "Directions", "industry"]
     writer.writerow(headings)
     for result in search_results:
         sentences = ResultSentence.objects.filter(search_result=result)
         sentence_texts = "...".join([i.complete_sentence for i in sentences])
         cost = result.site.cost if result.site else ""
-        row = [result.url, sentence_texts, "", cost, result.anchor_text, result.directions]
+        row = [result.url, result.your_link ,sentence_texts, "N/A", cost, result.anchor_text, result.directions, "N/A"]
         writer.writerow(row)
     return response
 

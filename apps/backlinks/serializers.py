@@ -165,6 +165,8 @@ class ResultSerializer(serializers.ModelSerializer):
                 ).exists()
     
     def get_price(self, obj: SearchResult):
+        if obj.price:
+            return str(obj.price)
         if obj.url:
             root_address = get_root_domain(obj.url)
             site = Site.objects.filter(domain__root__address=root_address, link_list=obj.ai_search.source).first()
@@ -483,3 +485,11 @@ class AddScreenshotsSerializer(serializers.Serializer):
 
 class DeleteBacklinkSerializer(serializers.Serializer):
     backlink_uids = serializers.ListField(child=serializers.UUIDField())
+
+
+class PutUpdateSearchResultSerializer(serializers.Serializer):
+    anchor_text = serializers.CharField()
+    directions = serializers.CharField(allow_null=True, allow_blank=True)
+    your_link = serializers.URLField()
+    price = serializers.DecimalField(max_digits=11, decimal_places=2)
+    attachments = serializers.ListField(child=Base64ImageField(), required=False)
