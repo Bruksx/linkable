@@ -62,7 +62,8 @@ def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=N
         landing_page = ai_search.website.url
         topics = ai_search.generated_phrases + [ai_search.primary_keyword]
         sites = Site.objects.filter(link_list=ai_search.source, is_active=True)
-        if is_rerun:
+        search_result = SearchResult.objects.filter(ai_search=ai_search)
+        if is_rerun and search_result.exists():
             last_search = UserSearch.objects.filter(ai_search=ai_search).order_by("-created_at")[1]
             last_search_timestamp = last_search.created_at
             sites = sites.filter(created_at__gte=last_search_timestamp)
