@@ -676,6 +676,7 @@ class RetrieveAIsearch(GenericAPIView):
 class RerunSearch(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
@@ -689,34 +690,40 @@ class RerunSearch(GenericAPIView):
             }, 400)
         last_search = UserSearch.objects.filter(ai_search=ai_search).last()
         last_search_timestamp = last_search.created_at
-        sites = Site.objects.filter(created_at__gte=last_search_timestamp)
-        if not sites.count():
+
+        sites = Site.objects.filter(
+            created_at__gte=last_search_timestamp, 
+            link_list=ai_search.source
+        )
+
+        search_result = SearchResult.objects.filter(ai_search=ai_search)
+
+        if not sites.exists() and search_result.exists():
             return Response({
                 "details": f"No new sites detected on your source: {ai_search.source.name}, please add new sites to rerun search"
             }, 400)
         ai_search.state = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.save()
-        user_search = UserSearch.objects.filter(user=user, ai_search=None, is_used=False).first()
 
-        if user_search:
-            user_search.ai_search = ai_search
-            user_search.is_used = True
-            user_search.save()
-            async_task(
-                fetch_search_results, 
-                search_uid=str(ai_search.uid),
-                user_search=user_search,
-                is_rerun=True,
-                q_options={
-                    "retry": 60 * 6,
-                    "timeout": 60 * 5,
-                }
-            )
-            context = {"request": request}
-            return Response({
-                "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
-            })
+        user_search = UserSearch.objects.create(
+            user=user,
+            ai_search=ai_search
+        )
+        async_task(
+            fetch_search_results, 
+            search_uid=str(ai_search.uid),
+            user_search=user_search,
+            is_rerun=True,
+            q_options={
+                "retry": 60 * 6,
+                "timeout": 60 * 5,
+            }
+        )
+        context = {"request": request}
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
+        })
 
 
 class DeleteAISearch(APIView):
