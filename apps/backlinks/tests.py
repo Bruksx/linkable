@@ -1,17 +1,16 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-from unittest.mock import patch, AsyncMock
 from rest_framework import status
-from .models import Website, Backlink, UserBacklink, Site, Collaborator, SearchResult
+from .models import Website, Backlink, UserBacklink, Site, Collaborator, SearchResult, UserSearch, AISearch
 from accounts.models import UserPlan, Subscription
 from rest_framework.test import APIRequestFactory, force_authenticate, APITestCase
 from . import views
-from .factories import WebsiteFactory, AISearchFactory, LinkListFactory, SearchResultFactory
+from .factories import WebsiteFactory, AISearchFactory, LinkListFactory, SearchResultFactory, SiteFactory
 from accounts.factories import UserFactory
 from rest_framework import status
 from django.contrib.auth import get_user_model
 from notifications.models import Notification
-from .enums import SearchType
+from .enums import SearchType, SearchStatus
 
 
 User = get_user_model()
@@ -442,3 +441,56 @@ class MoveAllToNotInterestedTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.data["details"], "Not allowed")
+
+
+class RerunSearchTests(APITestCase):
+
+    def setUp(self):
+        self.user = UserFactory()
+        self.client.force_authenticate(user=self.user)
+        self.website = WebsiteFactory()
+        self.source = LinkListFactory.create(user=self.user)
+        self.ai_search = AISearchFactory(user=self.user, website=self.website, source=self.source)
+        self.last_search = UserSearch.objects.create(
+            user=self.user,
+            ai_search=self.ai_search,
+        )
+
+    def test_user_not_owner_returns_403(self):
+        other_user = UserFactory()
+        self.ai_search.user = other_user
+        self.ai_search.save()
+
+        url = f"/backlinks/ai-search/{self.ai_search.uid}/rerun"
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Not allowed", response.data["details"])
+
+    def test_website_removed_returns_400(self):
+        self.ai_search.website.is_removed = True
+        self.ai_search.website.save()
+
+        url = f"/backlinks/ai-search/{self.ai_search.uid}/rerun"
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("paused website", response.data["details"])
+
+    def test_no_new_sites_returns_400(self):
+        url = f"/backlinks/ai-search/{self.ai_search.uid}/rerun"
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("No new sites", response.data["details"])
+
+    def test_rerun_success_with_unused_user_search(self):
+
+
+        # Create new sites after the last search timestamp
+        SiteFactory.create(link_list=self.ai_search.source)
+
+        url = url = f"/backlinks/ai-search/{self.ai_search.uid}/rerun"
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.ai_search.refresh_from_db()
+        self.assertEqual(self.ai_search.status, SearchStatus.IN_PROGRESS.value)
+        self.assertIn("ai_search", response.data)
