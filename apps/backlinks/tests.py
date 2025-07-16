@@ -476,6 +476,7 @@ class RerunSearchTests(APITestCase):
         self.assertIn("paused website", response.data["details"])
 
     def test_no_new_sites_returns_400(self):
+        SearchResultFactory.create(ai_search=self.ai_search)
         url = f"/backlinks/ai-search/{self.ai_search.uid}/rerun"
         response = self.client.post(url)
         self.assertEqual(response.status_code, 400)
