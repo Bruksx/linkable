@@ -697,8 +697,7 @@ class RerunSearch(GenericAPIView):
         )
 
         search_result = SearchResult.objects.filter(ai_search=ai_search)
-
-        if not sites.exists() and search_result.exists():
+        if (not sites.exists()) and search_result.exists():
             return Response({
                 "details": f"No new sites detected on your source: {ai_search.source.name}, please add new sites to rerun search"
             }, 400)
