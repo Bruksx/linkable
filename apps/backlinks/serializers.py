@@ -133,12 +133,14 @@ class ResultSerializer(serializers.ModelSerializer):
     price = serializers.SerializerMethodField()
     backlink_exists = serializers.SerializerMethodField()
     attachments = AttachmentSerializer(many=True, read_only=True, source='attachment_set')
+    has_comment = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "your_link", "backlink_exists", "available_author", "anchor_text", "directions", "price", 
-            "is_requirements_edited", "sent_author_request", "sentences", "attachments",
+            "uid", "url", "your_link", "backlink_exists", "available_author", "anchor_text", "directions", 
+            "type", "price", "is_requirements_edited", "sent_author_request", "sentences", "attachments",
+            "has_comment",
         ]
     
     def get_sentences(self, obj):
@@ -195,6 +197,9 @@ class ResultSerializer(serializers.ModelSerializer):
         return RequestedLink.objects.filter(
             search_result=obj
         ).exists()
+    
+    def get_has_comment(self, obj: SearchResult):
+        return Comment.objects.filter(search_result=obj).exists()
 
 
 class WebsiteMiniSerializer(serializers.ModelSerializer):

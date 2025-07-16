@@ -36,13 +36,16 @@ def create_search_result_csv_response(ai_search: AISearch):
     )
     search_results =  SearchResult.objects.filter(ai_search=ai_search)
     writer = csv.writer(response)
-    headings = ["Backlink On", "Your Link", "Preview", "AI Score", "Price", "Anchor Text", "Directions", "industry"]
+    headings = ["Backlink On", "Your Link", "Preview", "AI Score", "Price", "Anchor Text", "Directions", "industry", "type"]
     writer.writerow(headings)
     for result in search_results:
         sentences = ResultSentence.objects.filter(search_result=result)
         sentence_texts = "...".join([i.complete_sentence for i in sentences])
         cost = result.site.cost if result.site else ""
-        row = [result.url, result.your_link ,sentence_texts, "N/A", cost, result.anchor_text, result.directions, "N/A"]
+        row = [
+            result.url, result.your_link ,sentence_texts, "N/A", cost, result.anchor_text, 
+            result.directions, "N/A", result.type
+        ]
         writer.writerow(row)
     return response
 
