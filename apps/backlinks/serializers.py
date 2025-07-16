@@ -129,7 +129,7 @@ class ResultSerializer(serializers.ModelSerializer):
     available_author = serializers.SerializerMethodField()
     sent_author_request = serializers.SerializerMethodField()
     #backlink_exists_on_domain = serializers.SerializerMethodField()
-    #backlink_exists_on_page = serializers.SerializerMethodField()
+    backlink_exists_on_page = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
     backlink_exists = serializers.SerializerMethodField()
     attachments = AttachmentSerializer(many=True, read_only=True, source='attachment_set')
@@ -140,7 +140,7 @@ class ResultSerializer(serializers.ModelSerializer):
         fields = [
             "uid", "url", "your_link", "backlink_exists", "available_author", "anchor_text", "directions", 
             "type", "price", "is_requirements_edited", "sent_author_request", "sentences", "attachments",
-            "has_comment",
+            "has_comment", "backlink_exists_on_page",
         ]
     
     def get_sentences(self, obj):
