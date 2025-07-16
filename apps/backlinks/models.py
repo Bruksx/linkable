@@ -195,6 +195,10 @@ class UserSite(BaseModel):
 
 
 class SearchResult(BaseModel):
+    class TypeEnum(BaseEnum):
+        LINK_INSERT = "Link Insert"
+        GUEST_POST = "Guest Post"
+
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
     your_link = models.URLField(max_length=512, null=True)
@@ -208,6 +212,7 @@ class SearchResult(BaseModel):
     is_requirements_updated = models.BooleanField(default=False)
     website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
     price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
+    type = models.CharField(null=True, default=TypeEnum.LINK_INSERT.value, choices=TypeEnum.choices())
 
     def __str__(self) -> str:
         return f"{self.url}"
