@@ -130,6 +130,7 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
 
 
 async def run_check(backlink: Backlink, user_plan) -> bool:
+    print(f"checking ")
     semaphore = asyncio.Semaphore(200)
     async with semaphore:
         async with httpx.AsyncClient() as client:
@@ -144,23 +145,28 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
                     )
                 )
                 if response.status_code == 200:
+                    print(f"{backlink.backlink_on} 200 page loaded")
                     soup = BeautifulSoup(response.text, "html.parser")
                     if backlink.linking_to:
                         found = False
                         for a_tag in soup.find_all("a", href=True):
                             if backlink.linking_to in a_tag["href"]:
+                                print(f"{backlink.backlink_on} link found")
                                 backlink.check_count = F("check_count") + 1
                                 backlink.status = BacklinkStatus.LIVE.value
                                 found = True
                                 break
 
                         if not found:
+                            print(f"{backlink.backlink_on} link not found")
                             backlink.check_count = F("check_count") + 1
                             backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
 
                     else:
+                        print(f"{backlink.backlink_on} no linking to")
                         backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
                 else:
+                    print(f"{backlink.backlink_on} error fetching page")
                     backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                     backlink.check_count = F("check_count") + 1
             except Exception as e:
@@ -171,19 +177,22 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
-            except:
+            except Exception as e:
+                print(f"{backlink.backlink_on} error saving/refreshing {e}")
                 pass
             
 
 
 def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
+    print("1")
     last_plan = UserPlan.objects.filter(user=user).last()
     if not last_plan:
         return
+    print("2")
     available_checks = user.available_backlink_checks
     if available_checks <= 0:
         return 
-
+    print("3")
     if not backlinks:
         backlinks = Backlink.objects.filter(
                 user=user
@@ -191,9 +200,11 @@ def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
                 status=BacklinkStatus.LIVE.value
             ).select_related("user").order_by("check_count", "created_at")
     backlinks = backlinks[:available_checks]
+    print("4")
     print(f"{user=} {len(backlinks)}")
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     tasks = [run_check(backlink, last_plan) for backlink in backlinks]
+    print("5")
     loop.run_until_complete(asyncio.gather(*tasks))
     loop.close()

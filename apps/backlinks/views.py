@@ -1083,6 +1083,7 @@ class BacklinkViews(GenericAPIView):
         data = serializer.validated_data
 
         available_checks = user.available_backlink_checks
+        print(available_checks)
         if not user.plan.backlink_checks:
             return  Response({
             "details": "your subscription plan does not support this feature"
@@ -1090,8 +1091,13 @@ class BacklinkViews(GenericAPIView):
 
         if available_checks <= 0:
             return  Response({
-            "details": "You have no available backlink checks"
-        }, 400)
+                "details": "You have no available backlink checks"
+            }, 400)
+
+        if available_checks < len(data["backlinks"]):
+            return  Response({
+                "details": "You have do not have the required backlink checks to perform this action"
+            }, 400)
 
         backlinks = []
         for obj in data["backlinks"]:
