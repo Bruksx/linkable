@@ -188,7 +188,7 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
 
 
 def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
-    last_plan = UserPlan.objects.filter(user=user).last()
+    last_plan = UserPlan.objects.filter(user=user).order_by("-created_at").first()
     logger.debug(f"{user=} {last_plan=} {user.available_backlink_checks=}")
     if not last_plan:
         return
