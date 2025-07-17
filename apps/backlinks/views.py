@@ -1083,7 +1083,6 @@ class BacklinkViews(GenericAPIView):
         data = serializer.validated_data
 
         available_checks = user.available_backlink_checks
-        print(available_checks)
         if not user.plan.backlink_checks:
             return  Response({
             "details": "your subscription plan does not support this feature"
