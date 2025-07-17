@@ -946,6 +946,43 @@ class SearchResultViews(GenericAPIView):
                 "details": "Not allowed"
             }, 403)
         return Response(serializers.ResultSerializer(search_result).data)
+    
+    @transaction.atomic
+    def patch(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        serializer = serializers.PatchUpdateSearchResultSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        your_link_domain = get_root_domain(data["your_link"])
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": f"Not allowed!"
+            }, 403)
+        website = Website.objects.filter(user=user, url__iexact=your_link_domain).first()
+
+        if not website:
+            return Response({
+                "details": f"Not allowed! {your_link_domain} is not on your website list"
+            }, 403)
+        search_result.website = website
+
+        for key in data:
+            if hasattr(search_result, key):
+                setattr(search_result, key, data.get(key))
+        search_result.save()
+
+        for attch in data.get("attachments", []):
+            attachment = Attachment(
+                search_result=search_result,
+                image = attch
+            )
+            attachment.save()
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        return Response(serializers.ResultSerializer(search_result).data)
 
 
 
