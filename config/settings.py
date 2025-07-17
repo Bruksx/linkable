@@ -269,3 +269,28 @@ SWAGGER_SETTINGS = {
         "bearerFormat": "Bearer", # or whatever prefix you wish
     }    
 }
+
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False, 
+    'formatters': {
+        'simple': {
+            'format': '[{levelname}] {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'loggers': {
+        'backlinks': {
+            'handlers': ['console'],
+            'level': 'DEBUG',  # You can set to DEBUG/INFO/WARNING/ERROR
+            'propagate': True,
+        },
+    }
+}
