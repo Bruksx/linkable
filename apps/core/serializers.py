@@ -6,6 +6,7 @@ class NameUIDSerializer(serializers.Serializer):
     name = serializers.CharField()
 
 
+
 class CustomDecimalField(serializers.DecimalField):
     def to_internal_value(self, data):
         if data == "":
