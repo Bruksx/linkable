@@ -933,6 +933,7 @@ class SearchResultViews(GenericAPIView):
         for key in data:
             if hasattr(search_result, key):
                 setattr(search_result, key, data.get(key))
+
         search_result.save()
 
         for attch in data.get("attachments", []):
