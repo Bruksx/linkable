@@ -189,6 +189,7 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
 
 def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
     last_plan = UserPlan.objects.filter(user=user).last()
+    logger.debug(f"{user=} {len(backlinks)} {user.available_backlink_checks=}")
     if not last_plan:
         return
     available_checks = user.available_backlink_checks
@@ -201,7 +202,6 @@ def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
                 status=BacklinkStatus.LIVE.value
             ).select_related("user").order_by("check_count", "created_at")
     backlinks = backlinks[:available_checks]
-    logger.debug(f"{user=} {len(backlinks)}")
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     tasks = [run_check(backlink, last_plan) for backlink in backlinks]
