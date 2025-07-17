@@ -36,6 +36,7 @@ class UserBacklinkCheckAdmin(admin.ModelAdmin):
 
 class BacklinkAdmin(admin.ModelAdmin):
     list_display = ("user", "linking_to", "backlink_on", "status", "check_count", )
+    list_per_page = 200
 
 
 # Register your models here.
