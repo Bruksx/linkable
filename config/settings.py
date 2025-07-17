@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'authors',
     'webhooks',
     'core',
+    'notifications',
 
     #3rd party
     'storages',
@@ -237,7 +238,8 @@ Q_CLUSTER = {
     'name': 'main',
     'workers': 1,
     'recycle': 500,
-    'timeout': 60,
+    'timeout': 600,
+    'retry': 3600,
     'compress': True,
     'save_limit': 250,
     'queue_limit': 1000,
@@ -251,6 +253,11 @@ Q_CLUSTER = {
             'retry': 3600,
             'max_attempts': 10,
         },
+        'backlink_checks': {
+            'timeout': 600,
+            'retry': 1200,
+            'max_attempts': 1,
+        },
     }
 }
 
@@ -261,4 +268,29 @@ SWAGGER_SETTINGS = {
         "scheme": "bearer",
         "bearerFormat": "Bearer", # or whatever prefix you wish
     }    
+}
+
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False, 
+    'formatters': {
+        'simple': {
+            'format': '[{levelname}] {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'loggers': {
+        'backlinks': {
+            'handlers': ['console'],
+            'level': 'DEBUG',  # You can set to DEBUG/INFO/WARNING/ERROR
+            'propagate': True,
+        },
+    }
 }

@@ -8,14 +8,18 @@ from rest_framework.permissions import IsAuthenticated
 from .permissions import IsLinkableAdmin
 from accounts.models import User
 from accounts.enums import TypeChoice
-from accounts.serializers import AuthUserSerializer
+from accounts.serializers import AuthUserSerializer, ResourceSerializer
 from . import serializers
 from core.mixins import ValidateSerializerMixin
 from django.core.mail import send_mail
 from config import settings
-from .models import Subscription
+from .models import Subscription, Resource
 from authors.models import LinkICanBuild
 from core.emails import send_passoword_reset_email
+from .services import send_bulk_password_reset_emails
+from django_q.tasks import async_task
+from core.utils.helpers import get_ordering_from_request
+from backlinks.models import RootDomain
 
 
 class UserCounts(APIView):
@@ -106,16 +110,36 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
         })
     
     def patch(self, request, user_uid, **args):
-        data = self.validate_serializer(request)
+        serializer = serializers.UpdateUserSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         user = get_object_or_404(User, uid=user_uid)
         for field in data:
+            value = data.get(field)
+            if field == "username":
+                if value == "":
+                    value = None
+            if field == "type":
+                value = value.value
             if hasattr(user, field):
-                setattr(user, field, data[field])
+                setattr(user, field, value)
         user.save()
         return Response({
             "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
 
+
+class BulkDeleteUsers(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, *args):
+        serializer = serializers.BulkDeleteUsersSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        users = User.objects.filter(uid__in=data["user_uids"])
+        users.delete()
+        return Response({})
+        
 
 
 class ChangeRole(GenericAPIView, ValidateSerializerMixin):
@@ -132,16 +156,44 @@ class ChangeRole(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class BulkChangeRole(GenericAPIView, ValidateSerializerMixin):
+    serializer_class = serializers.BulkChangeRoleSerializer
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request,  **args):
+        serializer = serializers.BulkChangeRoleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        User.objects.filter(uid__in=data["user_uids"]).update(type=data["role"])
+        return Response({
+            "details": "updated"
+        })
+
+
 class SuspendUserToggle(APIView):
-    serializer_class = serializers.ChangeRoleSerializer
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
     def patch(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
         user.is_suspended = not user.is_suspended
         user.save()
+        context = {"request": request}
         return Response({
-            "user": serializers.UserDetailSerializer(user).data
+            "user": serializers.UserDetailSerializer(user, context=context).data
+        })
+
+
+class BulkSuspendUser(APIView):
+    serializer_class = serializers.ChangeRoleSerializer
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, **args):
+        serializer = serializers.BulkSuspendUserSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        User.objects.filter(uid__in=data["user_uids"]).update(is_suspended=data["suspend"])
+        return Response({
+            "details": "updated"
         })
 
 
@@ -169,6 +221,22 @@ class SendPasswordResetEmail(APIView):
             [user.email,]
         )
         return Response({
+        })
+
+class BulkSendPasswordResetEmail(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.BulkSendPasswordResetEmailsSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.BulkSendPasswordResetEmailsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        users = User.objects.filter(uid__in=data["user_uids"])
+        async_task(
+            send_bulk_password_reset_emails(users)
+        )
+        return Response({
+            "details": "success"
         })
     
 
@@ -236,7 +304,25 @@ class AuthorSiteList(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
     def get(self, request, **args):
-        links = LinkICanBuild.objects.distinct("domain")
+        filter_type = request.GET.get("filter_type", "all")
+        filter_status = request.GET.get("filter_status")
+        sort_dict = {
+            "sort_status": "status",
+            "sort_price": "price",
+            "sort_type": "type",
+            "sort_restrictions": "restrictions",
+            "sort_author": "author__first_name",
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-created_at"],
+        )
+        links = LinkICanBuild.objects.all().order_by(*orders)
+        if filter_type == "all":
+            links = links.filter(domain__root__is_blocked_for_authors=False)
+        if filter_type == "blocked":
+            links = links.filter(domain__root__is_blocked_for_authors=True)
         search = request.GET.get("search")
         filter_author = request.GET.get("filter_author")
         if search:
@@ -246,9 +332,26 @@ class AuthorSiteList(GenericAPIView):
         if filter_author:
             author = get_object_or_404(User, type=TypeChoice.AUTHOR.value, uid=filter_author)
             links = links.filter(author=author)
+        if filter_status:
+            if filter_status == LinkICanBuild.StatusEnum.BLOCKED.value:
+                links = links.filter(domain__root__is_blocked_for_authors=True)
+            else:
+                links = links.filter(status=filter_status)
         page = self.paginate_queryset(links)
+        data = serializers.AuthorSitesSerializer(page, many=True).data
+        res = self.get_paginated_response(data)
+        return res
+
+
+class AuthorSiteCounts(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, *args, **kwargs):
+        all = LinkICanBuild.objects.filter(domain__root__is_blocked_for_authors=False).count()
+        blocked = LinkICanBuild.objects.filter(domain__root__is_blocked_for_authors=True).distinct("domain__root").count()
         return Response({
-            "links": serializers.AuthorSitesSerializer(page, many=True).data
+            "all": all,
+            "blocked": blocked,
         })
     
 
@@ -286,13 +389,106 @@ class RejectAuthorLink(APIView):
         })
 
 
-class DeleteAuthorLink(APIView):
+class BlockAuthorLink(APIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
+    @transaction.atomic
     def post(self, request, **args):
         author_link_uids = request.data.get("author_link_uids", [])
         links = LinkICanBuild.objects.filter(uid__in=author_link_uids)
-        links.delete()
+        links.update(status=LinkICanBuild.StatusEnum.REJECTED.value)
+        for link in links.select_related("domain__root"):
+            if link.domain and link.domain.root:
+                link.domain.root.is_blocked_for_authors = True
+                link.domain.root.save(update_fields=["is_blocked_for_authors"])
         return Response({
-            "details": "deleted"
+            "details": "blocked"
         })
+
+
+class BlockedLinks(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, **args):
+        search = request.GET.get("search")
+        domains = RootDomain.objects.filter(is_blocked_for_authors=True)
+        if search:
+            domains = domains.filter(address__icontains=search)
+        page = self.paginate_queryset(domains)
+        data = serializers.RootDomainSerializer(page, many=True).data
+        return self.get_paginated_response(data)
+
+
+class UnBlockAuthorLink(APIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @transaction.atomic
+    def post(self, request, **args):
+        domain_uids = request.data.get("domain_uids", [])
+        root_domains = RootDomain.objects.filter(uid__in=domain_uids)
+        LinkICanBuild.objects.filter(domain__uid__in=domain_uids).update(status=LinkICanBuild.StatusEnum.PENDING.value)
+        root_domains.update(is_blocked_for_authors=False)
+        return Response({
+            "details": "un-blocked"
+        })
+
+
+class ResourceViews(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, *args, **kwargs):
+        search = request.GET.get("search")
+        resources = Resource.objects.all()
+        if search:
+            resources = resources.filter(
+                Q(name__icontains=search) |
+                Q(subtitle__icontains=search) |
+                Q(link__icontains=search) |
+                Q(description__icontains=search)
+            )
+        page = self.paginate_queryset(resources)
+        data = ResourceSerializer(page, many=True).data
+        return self.get_paginated_response(data)
+    
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.PutResourceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        resource = Resource(
+            created_by=request.user,
+            **data
+        )
+        resource.save()
+        return Response(ResourceSerializer(resource).data)
+    
+
+class ResourceDetailViews(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.PatchResourceSerializer
+
+    def patch(self, request, resource_uid, *args, **kwargs):
+        resource = get_object_or_404(Resource, uid=resource_uid)
+        serializer = serializers.PatchResourceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        for i in data:
+            if hasattr(resource, i):
+                setattr(resource, i, data.get(i))
+        resource.save()
+        return Response(ResourceSerializer(resource).data)
+    
+    def put(self, request, resource_uid, *args, **kwargs):
+        resource = get_object_or_404(Resource, uid=resource_uid)
+        serializer = serializers.PutResourceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        for i in data:
+            if hasattr(resource, i):
+                setattr(resource, i, data[i])
+        resource.save()
+        return Response(ResourceSerializer(resource).data)
+    
+    def delete(self, request, resource_uid, *args, **kwargs):
+        resource = get_object_or_404(Resource, uid=resource_uid)
+        resource.delete()
+        return Response({})

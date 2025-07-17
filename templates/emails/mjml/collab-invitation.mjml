@@ -1,0 +1,46 @@
+<mjml>
+    <mj-head>
+      <mj-title>{{collaborator.ai_search.user.first_name}} invited you to collaborate on Link-able</mj-title>
+      <mj-preview>Join Becky on a backlink search — it only takes a minute</mj-preview>
+      <mj-attributes>
+        <mj-all font-family="Arial, sans-serif" />
+        <mj-text font-size="16px" color="#333333" line-height="1.6" />
+        <mj-button background-color="#28a745" color="#ffffff" font-size="16px" padding="20px" border-radius="4px" />
+      </mj-attributes>
+    </mj-head>
+  
+    <mj-body background-color="#ffffff">
+      <mj-section background-color="#ffffff" padding="20px">
+        <mj-column>
+          <mj-text font-size="20px" font-weight="bold" color="#333333" padding-bottom="10px">
+            {{collaborator.ai_search.user.first_name}} invited you to collaborate on Link-able
+          </mj-text>
+  
+          <mj-text>
+            Hi {{collaborator.user.first_name}},
+          </mj-text>
+  
+          <mj-text>
+            {{first_name}} &amp; {{last_name}} has invited you to collaborate on a backlink search in Link-able.
+          </mj-text>
+  
+          <mj-text>
+            To get started, just create your free Link-able account — it only takes a minute:
+          </mj-text>
+  
+          <mj-text>
+            <a href="{{url}}" style="color: #28a745; text-decoration: none;"> Create your Link-able account</a>
+            
+          </mj-text>
+  
+          <mj-text>
+            Once you're in, you’ll be able to view the search results and start collaborating with {{collaborator.ai_search.user.first_name}} right away.
+          </mj-text>
+  
+          <mj-text padding-top="20px">
+            — The Link-able Team
+          </mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-body>
+  </mjml>

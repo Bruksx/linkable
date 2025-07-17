@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, UserWebsite,
-    UserSite, RootDomain, StarredSearch, Collaborator
+    UserSite, RootDomain, StarredSearch, Collaborator, UserBacklinkCheck
 )
 
 class UserSiteAdmin(admin.ModelAdmin):
@@ -24,12 +24,27 @@ class SiteAdmin(admin.ModelAdmin):
     list_filter = ("link_list__user", "created_at")
 
 
+class RootDomainAdmin(admin.ModelAdmin):
+    list_display = ("address", "is_blocked_for_authors", "created_at")
+    ordering = ("-created_at", )
+    search_fields = ("address", )
+
+
+class UserBacklinkCheckAdmin(admin.ModelAdmin):
+    list_display = ("user", )
+
+
+class BacklinkAdmin(admin.ModelAdmin):
+    list_display = ("user", "linking_to", "backlink_on", "status", "check_count", )
+    list_per_page = 200
+
+
 # Register your models here.
 admin.site.register(Domain, DomainAdmin)
 admin.site.register(AISearch, AISearchAdmin)
 admin.site.register(Website)
 admin.site.register(SearchResult)
-admin.site.register(Backlink)
+admin.site.register(Backlink, BacklinkAdmin)
 admin.site.register(Site, SiteAdmin)
 admin.site.register(LinkList)
 admin.site.register(ResultSentence)
@@ -37,6 +52,7 @@ admin.site.register(UserWebsite)
 admin.site.register(UserSearch)
 admin.site.register(UserBacklink)
 admin.site.register(UserSite, UserSiteAdmin)
-admin.site.register(RootDomain)
+admin.site.register(RootDomain, RootDomainAdmin)
 admin.site.register(StarredSearch)
 admin.site.register(Collaborator)
+admin.site.register(UserBacklinkCheck, UserBacklinkCheckAdmin)

@@ -37,7 +37,10 @@ class WebsiteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Website
-        fields = ["uid", "url", "name", "industry", "company_name", "is_removed", "searches", "backlinks", "state", "icon"]
+        fields = [
+            "uid", "url", "name", "industry", "company_name", "is_removed", "searches", "backlinks", "state", "icon",
+            "author_access_state"
+        ]
     
     def get_searches(self, obj):
         return AISearch.objects.filter(website=obj).count()
@@ -68,12 +71,10 @@ class SiteDetailSerializer(SiteSerializer):
     domain = serializers.CharField()
     class Meta:
         model = Site
-        fields = ["uid", "url", "cost", "status", "link_list", "domain"]
+        fields = ["uid", "url", "cost", "status", "link_list", "domain", "created_at"]
 
     def get_status(self, obj):
-        if not obj.is_active:
-            return "Plan Limit Reached"
-        return obj.domain.status
+        return obj.computed_status
 
 
 
@@ -128,16 +129,18 @@ class ResultSerializer(serializers.ModelSerializer):
     available_author = serializers.SerializerMethodField()
     sent_author_request = serializers.SerializerMethodField()
     #backlink_exists_on_domain = serializers.SerializerMethodField()
-    #backlink_exists_on_page = serializers.SerializerMethodField()
+    backlink_exists_on_page = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
     backlink_exists = serializers.SerializerMethodField()
     attachments = AttachmentSerializer(many=True, read_only=True, source='attachment_set')
+    has_comment = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "backlink_exists", "available_author", "anchor_text", "directions", "price", 
-            "is_requirements_edited", "sent_author_request", "sentences", "attachments",
+            "uid", "url", "your_link", "backlink_exists", "available_author", "anchor_text", "directions", 
+            "type", "price", "is_requirements_edited", "sent_author_request", "sentences", "attachments",
+            "has_comment", "backlink_exists_on_page",
         ]
     
     def get_sentences(self, obj):
@@ -164,6 +167,8 @@ class ResultSerializer(serializers.ModelSerializer):
                 ).exists()
     
     def get_price(self, obj: SearchResult):
+        if obj.price:
+            return str(obj.price)
         if obj.url:
             root_address = get_root_domain(obj.url)
             site = Site.objects.filter(domain__root__address=root_address, link_list=obj.ai_search.source).first()
@@ -182,21 +187,25 @@ class ResultSerializer(serializers.ModelSerializer):
     def get_available_author(self, obj: SearchResult):
         root_domain_url = get_root_domain(obj.url)
         return LinkICanBuild.objects.exclude(
-                author=obj.ai_search.user
+                author=obj.ai_search.user,
             ).filter(
-                domain__root__address=root_domain_url
+                domain__root__address=root_domain_url,
+                status=LinkICanBuild.StatusEnum.ACCEPTED.value,
             ).exists()
     
     def get_sent_author_request(self, obj: SearchResult):
         return RequestedLink.objects.filter(
             search_result=obj
         ).exists()
+    
+    def get_has_comment(self, obj: SearchResult):
+        return Comment.objects.filter(search_result=obj).exists()
 
 
 class WebsiteMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = Website
-        fields = ["uid", "name", "company_name"]
+        fields = ["uid", "name", "company_name", "is_removed", "url"]
 
 
 class CollaboratorSerializer(serializers.ModelSerializer):
@@ -207,7 +216,7 @@ class CollaboratorSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Collaborator
-        fields = ["uid", "email", "is_accepted", "first_name", "last_name", "user_uid"]
+        fields = ["uid", "email", "is_accepted", "first_name", "last_name", "user_uid", "type"]
 
     def get_first_name(self, obj: Collaborator):
         if obj.user:
@@ -348,12 +357,13 @@ class BacklinkSerializer(serializers.ModelSerializer):
     backlink_on = serializers.SerializerMethodField()
     linking_to = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
+    created_by = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
         fields = [
             "uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to",
-            "attachments"
+            "attachments", "created_at", "created_by",
         ]
 
     def get_anchor_text(self, obj: Backlink):
@@ -384,6 +394,12 @@ class BacklinkSerializer(serializers.ModelSerializer):
             )
         )
         return AttachmentSerializer(attachments, many=True).data
+    
+    def get_created_by(self, obj:Backlink):
+        if obj.search_result:
+            return "AI Link Finder"
+        else:
+            return "Added By User"
 
 
 
@@ -454,7 +470,7 @@ class CreateBacklinkSerializer(serializers.Serializer):
     backlink_on = serializers.URLField()
     linking_to = serializers.URLField()
     anchor_text = serializers.CharField()
-    price = serializers.DecimalField(required=False, max_digits=11, decimal_places=2)
+    price = serializers.DecimalField(required=False, max_digits=11, decimal_places=2, allow_null=True)
 
 
 class CreateBacklinkListSerializer(serializers.Serializer):
@@ -470,3 +486,15 @@ class AddScreenshotsSerializer(serializers.Serializer):
         if not attrs.get("backlink_uid") and not attrs.get("search_result_uid"):
             raise serializers.ValidationError("one of 'search_result_uid' or 'backlink_uid' is required")
         return attrs
+
+
+class DeleteBacklinkSerializer(serializers.Serializer):
+    backlink_uids = serializers.ListField(child=serializers.UUIDField())
+
+
+class PutUpdateSearchResultSerializer(serializers.Serializer):
+    anchor_text = serializers.CharField()
+    directions = serializers.CharField(allow_null=True, allow_blank=True)
+    your_link = serializers.URLField()
+    price = serializers.DecimalField(max_digits=11, decimal_places=2)
+    attachments = serializers.ListField(child=Base64ImageField(), required=False)

@@ -1,14 +1,26 @@
-from .models import AISearch, SearchResult, ResultSentence, Site, Website, Domain, RootDomain
+from .models import (
+    AISearch, SearchResult, ResultSentence, Site, Website, Domain, RootDomain, Backlink, UserBacklinkCheck
+)
+from .enums import BacklinkStatus
 import csv
 import io
 from django.http import HttpResponse
-from accounts.models import User, Subscription
+from django.db.models import F
+from accounts.models import User, Subscription, UserPlan
 from core.utils.domain import get_domain, get_root_domain
+import httpx
+import asyncio
+from bs4 import BeautifulSoup
+from asgiref.sync import async_to_sync
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def create_search_result_csv(ai_search: AISearch):
     search_results =  SearchResult.objects.filter(ai_search=ai_search)
-    headings = ["Backlink On", "Preview", "AI Score", "Price", "Anchor Text", "Directions"]
+    headings = ["Backlink On", "Your Link", "Preview", "AI Score", "Price", "Anchor Text", "Directions", "industry"]
     file = io.StringIO()
     writer = csv.writer(file)
     writer.writerow(headings)
@@ -16,7 +28,7 @@ def create_search_result_csv(ai_search: AISearch):
         sentences = ResultSentence.objects.filter(search_result=result)
         sentence_texts = "...".join([i.complete_sentence for i in sentences])
         cost = result.site.cost if result.site else ""
-        row = [result.url, sentence_texts, "", cost, result.anchor_text, result.directions]
+        row = [result.url, result.your_link ,sentence_texts, "N/A", cost, result.anchor_text, result.directions, "N/A"]
         writer.writerow(row)
     file.seek(0)
     return file
@@ -28,22 +40,27 @@ def create_search_result_csv_response(ai_search: AISearch):
     )
     search_results =  SearchResult.objects.filter(ai_search=ai_search)
     writer = csv.writer(response)
-    headings = ["Backlink On", "Preview", "AI Score", "Price", "Anchor Text", "Directions"]
+    headings = ["Backlink On", "Your Link", "Preview", "AI Score", "Price", "Anchor Text", "Directions", "industry", "type"]
     writer.writerow(headings)
     for result in search_results:
         sentences = ResultSentence.objects.filter(search_result=result)
         sentence_texts = "...".join([i.complete_sentence for i in sentences])
         cost = result.site.cost if result.site else ""
-        row = [result.url, sentence_texts, "", cost, result.anchor_text, result.directions]
+        row = [
+            result.url, result.your_link ,sentence_texts, "N/A", cost, result.anchor_text, 
+            result.directions, "N/A", result.type
+        ]
         writer.writerow(row)
     return response
 
 
 def update_site_statuses(user: User):
     plan: Subscription = user.plan
+    deactivate_count = 0
+    activate_count = 0
     if plan:
         allowed_sites = plan.sites_on_linked_list
-        user_sites = Site.objects.filter(link_list__user=user).order_by("-created_at")
+        user_sites = Site.objects.filter(link_list__user=user).order_by("-pk")
         active_site_count = user_sites.filter(is_active=True).count()
         if allowed_sites:
             if active_site_count > allowed_sites:
@@ -59,8 +76,8 @@ def update_site_statuses(user: User):
                 for site in sites:
                     site.is_active = True
                     site.save()
+    return activate_count, deactivate_count
                 
-
 
 def update_website_statuses(user: User):
     plan: Subscription = user.plan
@@ -82,26 +99,6 @@ def update_website_statuses(user: User):
                 for website in websites:
                     website.is_removed = False
                     website.save()
-
-def filter_site_orders(request):
-    sort_dict = {
-        "sort_link_list": "link_list__name",
-        "sort_status": "status",
-        "sort_cost": "cost",
-        "sort_restrictions": "link_list__restriction_text"
-    }
-    sort_value = {
-        "asc": "",
-        "desc": "-"
-    }
-    sort_list = []
-    for i in request.GET:
-        if sort_dict.get(i):
-            field_name = sort_dict[i]
-            order = sort_value[request.GET[i]]
-            sort_list.append(f"{order}{field_name}")
-    return sort_list
-
 
 def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
     """
@@ -134,3 +131,79 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
         root_domain = domain.root
 
     return root_domain, domain
+
+
+async def run_check(backlink: Backlink, user_plan) -> bool:
+    logger.debug("checking")
+    semaphore = asyncio.Semaphore(200)
+    async with semaphore:
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.get(
+                    backlink.backlink_on,
+                    timeout=httpx.Timeout(
+                        connect=30.0, 
+                        read=60.0,
+                        write=10.0,
+                        pool=10.0,
+                    )
+                )
+                if response.status_code == 200:
+                    logger.debug(f"{backlink.backlink_on} 200 page loaded")
+                    soup = BeautifulSoup(response.text, "html.parser")
+                    if backlink.linking_to:
+                        found = False
+                        for a_tag in soup.find_all("a", href=True):
+                            if backlink.linking_to in a_tag["href"]:
+                                logger.debug(f"{backlink.backlink_on} link found")
+                                backlink.check_count = F("check_count") + 1
+                                backlink.status = BacklinkStatus.LIVE.value
+                                found = True
+                                break
+
+                        if not found:
+                            logger.debug(f"{backlink.backlink_on} link not found")
+                            backlink.check_count = F("check_count") + 1
+                            backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+
+                    else:
+                        logger.debug(f"{backlink.backlink_on} no linking to")
+                        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
+                else:
+                    logger.debug(f"{backlink.backlink_on} error fetching page")
+                    backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                    backlink.check_count = F("check_count") + 1
+            except Exception as e:
+                logger.debug(f"{e=} {backlink.backlink_on=}")
+                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                backlink.check_count = F("check_count") + 1
+            
+            try:
+                await backlink.arefresh_from_db(fields=["pk"])
+                await backlink.asave()
+            except Exception as e:
+                logger.debug(f"{backlink.backlink_on} error saving/refreshing {e}")
+                pass
+            
+
+
+def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
+    last_plan = UserPlan.objects.filter(user=user).order_by("-created_at").first()
+    logger.debug(f"{user=} {last_plan=} {user.available_backlink_checks=}")
+    if not last_plan:
+        return
+    available_checks = user.available_backlink_checks
+    if available_checks <= 0:
+        return 
+    if not backlinks:
+        backlinks = Backlink.objects.filter(
+                user=user
+            ).exclude(
+                status=BacklinkStatus.LIVE.value
+            ).select_related("user").order_by("check_count", "created_at")
+    backlinks = backlinks[:available_checks]
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    tasks = [run_check(backlink, last_plan) for backlink in backlinks]
+    loop.run_until_complete(asyncio.gather(*tasks))
+    loop.close()

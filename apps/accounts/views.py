@@ -17,7 +17,7 @@ from .enums import PlanStatus
 from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.urls import reverse
-from django.db.models import Avg
+from django.db.models import Avg, Q
 from backlinks.models import (
     Website, LinkList, AISearch, UserSearch, UserWebsite, SearchResult, Backlink, UserSite, Collaborator
 )
@@ -320,7 +320,7 @@ class SetPlan(generics.GenericAPIView):
                     user_website = UserWebsite(user=user)
                     user_website.save()
             sub = user.create_stripe_subscription()
-            url = user.get_latest_subscription_invoice_url()
+            url = ""
             if plan.price_per_month:
                 client_secret = sub.latest_invoice.payment_intent.client_secret
             else:
@@ -343,7 +343,7 @@ class SetPlan(generics.GenericAPIView):
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
             user.save()
-            url = user.get_latest_subscription_invoice_url()
+            url = ""
             async_task(user.add_subscription_items)
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
@@ -445,7 +445,15 @@ class ResourceList(generics.GenericAPIView):
     serializer_class = account_serializers.CreateSupportSerializer
 
     def get(self, request, **args):
+        search = request.GET.get("search")
         resources = Resource.objects.all()
+        if search:
+            resources = resources.filter(
+                Q(name__icontains=search) |
+                Q(subtitle__icontains=search) |
+                Q(link__icontains=search) |
+                Q(description__icontains=search)
+            )
         return Response({
             "resources": account_serializers.ResourceSerializer(resources, many=True).data
         })

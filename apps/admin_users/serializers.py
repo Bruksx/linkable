@@ -2,10 +2,12 @@ from rest_framework import serializers
 from accounts.models import User
 from accounts.enums import TypeChoice
 from accounts.serializers import SubScriptionSerializer
-from backlinks.models import Backlink
-from authors.models import WorkingLinkRequest, LinkICanBuild
+from backlinks.models import Backlink, RootDomain
+from authors.serializers import LinkICanBuildSerializer
+from authors.models import WorkingLinkRequest, LinkICanBuild, RequestedLink
 from .models import Subscription
 from accounts.enums import TypeChoice
+from drf_extra_fields.fields import Base64ImageField
 
 
 class UserListSerializer(serializers.ModelSerializer):
@@ -33,7 +35,12 @@ class UserDetailSerializer(UserListSerializer):
             "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
             "profile_picture","last_login", "links_requested", "links_built", "ip_address"
         ]
-
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Add context to nested serializer if `plan` exists
+        if hasattr(self, 'fields') and 'plan' in self.fields:
+            self.fields['plan'].context.update(self.context)
 
 class ChangeRoleSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=TypeChoice.choices())
@@ -48,14 +55,6 @@ class SubScriptionSerializer(serializers.ModelSerializer):
         ]
 
         extra_kwargs = {field: {"required": False} for field in fields}
-    
-    def validate(self, attrs):
-        if attrs.get("infinite_websites") and attrs.get("websites_per_month"):
-            raise serializers.ValidationError("Cannot set infinite websites and website per month")
-        if not attrs.get("infinite_websites") and not attrs.get("websites_per_month"):
-            raise serializers.ValidationError("One of infinite websites and website per month must be set")
-        super().validate(attrs)
-        return attrs
 
 
 class AuthorSerializer(serializers.ModelSerializer):
@@ -71,14 +70,21 @@ class RelatedLinkSerializer(serializers.ModelSerializer):
         fields = ["uid", "site", "author", "price", "status"]
 
 
-class AuthorSitesSerializer(serializers.Serializer):
-    uid = serializers.UUIDField()
-    site = serializers.CharField()
-    related_links = serializers.SerializerMethodField()
+class AuthorSitesSerializer(LinkICanBuildSerializer):
+    author = AuthorSerializer()
+    status = serializers.SerializerMethodField()
 
-    def get_related_links(self, obj: LinkICanBuild):
-        related_links = LinkICanBuild.objects.filter(domain=obj.domain)
-        return RelatedLinkSerializer(related_links, many=True).data
+    class Meta:
+        model = LinkICanBuild
+        fields = ["uid", "site", "price", "status", "type", "restrictions", "author"]
+    
+    def get_status(self, obj:LinkICanBuild):
+        if obj.domain:
+            if obj.domain.root:
+                if obj.domain.root.is_blocked_for_authors:
+                    return "Blocked"
+        return obj.status
+    
 
 
 class CreateUserSerializer(serializers.ModelSerializer):
@@ -103,6 +109,47 @@ class UpdateUserSerializer(serializers.ModelSerializer):
     )
     password = serializers.CharField(required=False)
     label = "UpdateUser"
+    username = serializers.CharField(required=False, allow_blank=True)
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "password", "type"]
+        fields = ["first_name", "last_name", "email", "password", "type", "username"]
+
+
+class BulkChangeRoleSerializer(serializers.Serializer):
+    user_uids = serializers.ListField(child=serializers.UUIDField())
+    role = serializers.ChoiceField(choices=TypeChoice.choices())
+
+
+class BulkSuspendUserSerializer(serializers.Serializer):
+    user_uids = serializers.ListField(child=serializers.UUIDField())
+    suspend = serializers.BooleanField()
+
+
+class BulkSendPasswordResetEmailsSerializer(serializers.Serializer):
+    user_uids = serializers.ListField()
+
+
+class BulkDeleteUsersSerializer(serializers.Serializer):
+    user_uids = serializers.ListField()
+
+
+class PatchResourceSerializer(serializers.Serializer):
+    name = serializers.CharField(required=True)
+    subtitle = serializers.CharField(required=False, allow_blank=True)
+    link = serializers.URLField(required=False, allow_blank=True)
+    image = Base64ImageField(required=False, allow_null=True)
+    description = serializers.CharField(required=False, allow_blank=True)
+
+
+class PutResourceSerializer(serializers.Serializer):
+    name = serializers.CharField(required=True)
+    subtitle = serializers.CharField(required=True)
+    link = serializers.URLField(required=False)
+    image = Base64ImageField(required=False)
+    description = serializers.CharField(required=False)
+
+
+class RootDomainSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RootDomain
+        fields = ["uid", "address", "is_blocked_for_authors"]

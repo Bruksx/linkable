@@ -63,8 +63,10 @@ jobs:
 
     - name: Run Tests
       run: |
-        python manage.py test accounts
-        python manage.py test backlinks
+        python manage.py test accounts --keepdb
+        python manage.py test backlinks --keepdb
+        python manage.py test authors --keepdb
+        python manage.py test notifications --keepdb
 
     - name: Deploy to AWS EC2
       run: |

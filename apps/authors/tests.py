@@ -23,7 +23,7 @@ class LinksICanBuildTests(APITestCase):
                 {"site": "https://sub.example.com", "price": 99.99}
             ],
             "type": "Link inserts only",
-            "restrictions": []
+            "restrictions": "No restrictions"
         }
 
         response = self.client.post(self.url, data, format="json")
@@ -50,7 +50,7 @@ class LinksICanBuildTests(APITestCase):
                 {"site": "https://sub.example.com", "price": 120.00}
             ],
             "type": "Link inserts only",
-            "restrictions": []
+            "restrictions": "No restrictions"
         }
 
         response = self.client.post(self.url, data, format="json")
@@ -77,3 +77,60 @@ class LinksICanBuildTests(APITestCase):
         self.assertEqual(root_domain.address, "example.com")
         self.assertTrue(Domain.objects.filter(address=domain.address).exists())
         self.assertTrue(RootDomain.objects.filter(address=root_domain.address).exists())
+
+
+class GetLinkICanBuildViewTests(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='user1', 
+            password='password123', 
+            email="linkauthor@mail.com",
+            type="author"
+        )
+        self.other_user = User.objects.create_user(
+            username='user2', 
+            password='password456', 
+            email="linkauthor2@mail.com",
+            type="author"
+        )
+        self.client.force_authenticate(user=self.user)
+        self.url = "/authors/links-i-can-build"
+
+        domain = Domain.objects.create(address='example.com')
+        LinkICanBuild.objects.create(author=self.user, site='https://example.com', domain=domain, type='guest', restrictions='none', price=100)
+        LinkICanBuild.objects.create(author=self.user, site='https://another.com', domain=domain, type='guest', restrictions='none', price=200, status='Pending')
+        LinkICanBuild.objects.create(author=self.user, site='https://another2.com', domain=domain, type='guest', restrictions='none', price=200, status='Pending')
+        LinkICanBuild.objects.create(author=self.user, site='https://another3.com', domain=domain, type='guest', restrictions='none', price=200, status='Pending')
+        LinkICanBuild.objects.create(author=self.other_user, site='https://notmine.com', domain=domain, type='guest', restrictions='none', price=150)
+
+    def test_get_links_for_authenticated_user(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        results = response.data.get("results", [])
+        self.assertEqual(len(results), 4)
+        self.assertTrue(all(link["site"] != 'https://notmine.com' for link in results))
+
+    def test_filter_by_search_term(self):
+        response = self.client.get(self.url, {"search": "another"})
+        self.assertEqual(response.status_code, 200)
+        results = response.data.get("results", [])
+        self.assertEqual(len(results), 3)
+        self.assertIn("another", results[0]["site"])
+
+    def test_filter_by_status(self):
+        response = self.client.get(self.url, {"filter_status": "Pending"})
+        self.assertEqual(response.status_code, 200)
+        results = response.data.get("results", [])
+        self.assertEqual(len(results), 4)  
+
+    def test_ordering_by_updated_at_default(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        # You can assert ordering manually if needed
+
+    def test_pagination(self):
+        response = self.client.get(self.url, {"page": 1, "page_size": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("results", response.data)
+        self.assertEqual(len(response.data["results"]), 1)

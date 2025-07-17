@@ -26,10 +26,17 @@ REQUIRED_SCHEDULES = [
         "cron": "0 */6 * * *", #every 6 hours (i.e., 0:00, 6:00, 12:00, 18:00)
     },
     {
-        "func": "backlinks.schedules.update_pending_sites",
-        "name": "Update Pending Sites",
+        "func": "backlinks.schedules.forward_domains_for_scraping",
+        "name": "Forward Domains For Scraping",
         "schedule_type": Schedule.CRON,
-        "cron": "0 0 * * *", #everyday at midnight
+        "cron": "0 * * * *", #every hour
+    },
+    {
+        "func": "backlinks.schedules.update_backlink_states",
+        "name": "Update all users backlink states",
+        "schedule_type": Schedule.CRON,
+        "cron": "0 5 * * *",
+        "cluster": "main",
     },
 ]
 
@@ -51,6 +58,8 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------
     def _ensure_schedules(self, noop=False):
         created = []
+        deleted = []
+
         for spec in REQUIRED_SCHEDULES:
             schedule = Schedule.objects.filter(name=spec["name"]).first()
             if schedule:
@@ -65,7 +74,18 @@ class Command(BaseCommand):
             if not noop and not schedule:
                 Schedule.objects.create(**spec)
                 created.append(spec["name"])
-        return created
+
+        schedule_names = [i["name"] for i in REQUIRED_SCHEDULES]
+        removed_schedules = Schedule.objects.exclude(name__in=schedule_names)
+        for i in removed_schedules:
+            if noop:
+                self.stdout.write(
+                    self.style.WARNING(f"[NOOP] would delete schedule: {i.name}")
+                )
+            if not noop:
+                i.delete()
+                deleted.append(i)
+        return created, deleted
 
     # ------------------------------------------------------------------
     # main entry
@@ -75,10 +95,14 @@ class Command(BaseCommand):
         qcluster_args = options.pop("qcluster_args", [])
 
         self.stdout.write("⇢ Checking for required schedules …")
-        new_jobs = self._ensure_schedules(noop=noop)
+        new_jobs, deleted_jobs = self._ensure_schedules(noop=noop)
         if new_jobs and not noop:
             self.stdout.write(
                 self.style.SUCCESS(f"✓ Created {len(new_jobs)} new schedules: {', '.join(new_jobs)}")
+            )
+        if deleted_jobs and not noop:
+            self.stdout.write(
+                self.style.NOTICE(f"✓ Deleted {len(deleted_jobs)} deleted schedules: {', '.join(deleted_jobs)}")
             )
         elif not new_jobs:
             self.stdout.write(self.style.SUCCESS("✓ All schedules already present."))

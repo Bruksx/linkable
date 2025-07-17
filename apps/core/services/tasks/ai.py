@@ -3,7 +3,7 @@ from backlinks.models import AISearch, Site, SearchResult, LinkList, Domain, Res
 from backlinks.enums import SearchStatus, LinkFinderStatus
 from django.db import transaction
 from core.utils.domain import get_domain
-from requests.exceptions import JSONDecodeError
+from requests.exceptions import JSONDecodeError, ConnectTimeout
 
 
 ai_crawler = AICRAWLER
@@ -22,6 +22,7 @@ def scrape_urls(link_list_uid):
             if json.get("message") == "All domains were successfully scraped." or json.get("message") == 'All requested domains have been previously scraped.","domains_scraped':
                 for site in sites:
                     site.domain.status = Domain.StatusEnum.READY.value
+                    site.domain.forwarded_for_scraping = True
                     site.domain.is_scraped = True
                     site.domain.save()
                     site.status = Site.StatusEnum.READY.value
@@ -35,11 +36,13 @@ def scrape_urls(link_list_uid):
                     site.save()
             for address in json.get("domains_already_scraped", []):
                 domain_instance = Domain.objects.filter(address=address).first()
+                domain_instance.forwarded_for_scraping = True
                 domain_instance.is_scraped = True
                 domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.save()
             for address in json.get("domains_scraped", []):
                 domain_instance = Domain.objects.filter(address=address).first()
+                domain_instance.forwarded_for_scraping = True
                 domain_instance.status = Site.StatusEnum.READY.value
                 domain_instance.is_scraped = True
                 domain_instance.save()
@@ -53,23 +56,34 @@ def scrape_urls(link_list_uid):
         return r.text
 
 
-def fetch_search_results(search_uid, *, is_rerun=False):
+def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=None):
     ai_search = AISearch.objects.filter(uid=search_uid).first()
-    last_search = UserSearch.objects.filter(ai_search=ai_search).last()
-    last_search_timestamp = last_search.created_at
     if ai_search:
         landing_page = ai_search.website.url
         topics = ai_search.generated_phrases + [ai_search.primary_keyword]
         sites = Site.objects.filter(link_list=ai_search.source, is_active=True)
-        if is_rerun:
+        search_result = SearchResult.objects.filter(ai_search=ai_search)
+        if is_rerun and search_result.exists():
+            last_search = UserSearch.objects.filter(ai_search=ai_search).order_by("-created_at")[1]
+            last_search_timestamp = last_search.created_at
             sites = sites.filter(created_at__gte=last_search_timestamp)
         urls = ",".join([site.url for site in sites])
-        r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
-        if r.status_code != 200:
+        try:
+            r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
+            if r.status_code != 200:
+                ai_search.status = SearchStatus.FAILED.value
+                ai_search.state = SearchStatus.FAILED.value
+                ai_search.save()
+                user_search.is_used = False
+                user_search.save()
+            try: 
+                return r.json()
+            except JSONDecodeError:
+                return r.text
+        except ConnectTimeout:
+            user_search.is_used = False
+            user_search.save()
             ai_search.status = SearchStatus.FAILED.value
-            ai_search.save()
-        try: 
-            return r.json()
-        except JSONDecodeError:
-            return r.text
+            ai_search.state = SearchStatus.FAILED.value
+            return "timed out"
     return r.text

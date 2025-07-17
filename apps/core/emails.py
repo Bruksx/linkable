@@ -7,6 +7,7 @@ import requests
 import os
 from accounts.models import User
 import jwt
+from backlinks.models import Collaborator
 
 
 def send_verification_code(otp, receiver_email, first_name):
@@ -77,3 +78,19 @@ def download_attachment(attachment: SupportAttatchment):
             for chunk in response.iter_content(chunk_size=8192):
                 file.write(chunk)
             return file
+
+
+def send_collaboration_email(collaborator:Collaborator):
+    context = {
+        "collaborator": collaborator,
+        "url": f"{FRONTEND_BASEURL}register?email={collaborator.email}"
+    }
+    plain_text = render_to_string("emails/text/collab-invitation.txt", context)
+    html = render_to_string("emails/html/collab-invitation.html", context)
+    send_mail(
+        "Join a backlink search ",
+        plain_text,
+        "no-reply@link-able.com",
+        [collaborator.email,],
+        html_message=html
+    )

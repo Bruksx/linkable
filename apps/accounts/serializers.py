@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import User, UserInterest, UserPlan, Transaction
 from admin_users.models import Subscription, Support, SupportAttatchment, Resource
 from drf_extra_fields.fields import Base64ImageField
-from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite, Site, Website
+from backlinks.models import UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite, Site, Website, Backlink
 from core.serializers import NameUIDSerializer
 from datetime import datetime, timedelta
 from django.utils import timezone
@@ -34,7 +34,7 @@ class UserPlanSerializer(serializers.ModelSerializer):
             "export_link_opportunities", "websites_per_month"
         ]
     
-    def get_websites_per_mont(self, obj: Subscription):
+    def get_websites_per_month(self, obj: Subscription):
         if obj.infinite_websites:
             return "unlimited"
         return obj.websites_per_month
@@ -135,8 +135,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
         return Website.objects.filter(user=obj, is_removed=False).count()
     
     def get_used_backlink_checks(self, obj:User):
-        last_plan = UserPlan.objects.filter(user=obj).last()
-        return UserBacklink.objects.filter(user=obj, user_plan=last_plan).count()
+        return Backlink.objects.filter(user=obj).count()
 
 
 class UserProfileSerializer(AuthUserSerializer):

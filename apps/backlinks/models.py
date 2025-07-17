@@ -21,6 +21,12 @@ class Industry(BaseModel):
 
 
 class Website(BaseModel):
+    class AuthorAccessEnum(BaseEnum):
+        NOT_REQUESTED = "Not Requested"
+        ENABLED = "Enabled"
+        INELIGIBLE = "Ineligible"
+        PENDING = "Pending"
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     name = models.CharField(max_length=32)
     industry = models.ForeignKey(Industry, null=True, on_delete=models.SET_NULL)
@@ -29,6 +35,11 @@ class Website(BaseModel):
     url = DomainField(null=True)
     state = models.CharField(default=WebsiteState.CONTACT_SALES.value, choices=WebsiteState.choices())
     icon = models.ImageField(null=True, upload_to="media/website-icon", blank=True)
+    author_access_state = models.CharField(
+        default=AuthorAccessEnum.NOT_REQUESTED.value, 
+        choices=AuthorAccessEnum.choices()
+    )
+    author_access_request_timestamp = models.DateTimeField(null=True)
 
     def __str__(self) -> str:
         return self.name
@@ -53,10 +64,15 @@ class LinkList(BaseModel):
 
 
 class Collaborator(BaseModel):
+    class TypeEnum(BaseEnum):
+        OWNER = "owner"
+        AUTHOR_PLUS = "author plus"
+        COLLABORATOR = "collaborator"
     email = models.EmailField()
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     ai_search = models.ForeignKey("AISearch", on_delete=models.CASCADE)
     is_accepted = models.BooleanField(default=False)
+    type = models.CharField(null=True)
     
 
 class AISearch(BaseModel):
@@ -84,6 +100,7 @@ class StarredSearch(BaseModel):
 
 class RootDomain(BaseModel):
     address = models.CharField(max_length=256)
+    is_blocked_for_authors = models.BooleanField(default=False)
 
     def __str__(self):
         return self.address
@@ -98,6 +115,7 @@ class Domain(BaseModel):
     address = models.CharField(max_length=256)
     is_scraped = models.BooleanField(default=False)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
+    forwarded_for_scraping = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return f"{self.address}"
@@ -177,6 +195,10 @@ class UserSite(BaseModel):
 
 
 class SearchResult(BaseModel):
+    class TypeEnum(BaseEnum):
+        LINK_INSERT = "Link Insert"
+        GUEST_POST = "Guest Post"
+
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
     your_link = models.URLField(max_length=512, null=True)
@@ -187,6 +209,10 @@ class SearchResult(BaseModel):
     status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
     domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
     site = models.ForeignKey(Site, null=True, on_delete=models.CASCADE)
+    is_requirements_updated = models.BooleanField(default=False)
+    website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
+    price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
+    type = models.CharField(null=True, default=TypeEnum.LINK_INSERT.value, choices=TypeEnum.choices())
 
     def __str__(self) -> str:
         return f"{self.url}"
@@ -218,16 +244,10 @@ class Backlink(BaseModel):
 
     backlink_on = models.URLField(max_length=512, null=True)
     linking_to = models.URLField(max_length=512, null=True)
-    anchor_text = models.CharField(max_length=64, null=True, blank=True)
+    anchor_text = models.CharField(max_length=512, null=True, blank=True)
     directions = models.TextField(null=True)
 
-
-
-    """def __str__(self) -> str:
-        return str(self.search_result.anchor_text)"""
-    
-    
-
+    check_count = models.IntegerField(default=0)
     
     def create_stripe_price(self, stripe_account=None):
         price = stripe.Price.create(
@@ -260,6 +280,14 @@ class Backlink(BaseModel):
         self.save()
         return payment_link
 
+
+class UserBacklinkCheck(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    is_used = models.BooleanField(default=True)
+    backlink = models.ForeignKey(Backlink, on_delete=models.DO_NOTHING)
+    status = models.CharField(max_length=32, choices=BacklinkStatus.choices())
+    plan = models.ForeignKey(UserPlan, on_delete=models.DO_NOTHING)
+    
 
 class Folder(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)

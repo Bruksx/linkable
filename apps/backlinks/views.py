@@ -5,12 +5,17 @@ from .models import (
     Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
     RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
 )
-from .service import create_search_result_csv_response, update_site_statuses, filter_site_orders
+from django.db.models import Case, When, Value, CharField, F, IntegerField
+from .service import (
+    create_search_result_csv_response, update_site_statuses, check_user_backlinks
+)
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from . import serializers
 from rest_framework.generics import GenericAPIView
 from core.mixins import ValidateSerializerMixin
+from core.utils.helpers import get_ordering_from_request
+
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
@@ -28,6 +33,9 @@ from accounts.enums import PlanStatus
 from datetime import timedelta
 from core.services.ai import ai_results_fetcher
 from authors.models import RequestedLink, LinkICanBuild
+from core.utils.helpers import get_ordering_from_request
+from core.emails import send_collaboration_email
+from notifications.services import NotificationService
 
 
 # Create your views here.
@@ -80,10 +88,11 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         }, 403)
 
         active_sites = Website.objects.filter(user=user, is_removed=False)
-        if active_sites.count() >= user.plan.websites_per_month:
-            return Response({
-            "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
-        }, 403)
+        if user.plan.websites_per_month != None:
+            if active_sites.count() >= user.plan.websites_per_month:
+                return Response({
+                "details": "It looks like you currently have no additional websites left on your current plan. Please upgrade to enjoy more website additions."
+            }, 403)
 
         #industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
         existing_website = Website.objects.filter(user=request.user, url=get_root_domain(valid_data["url"])).exists()
@@ -162,29 +171,14 @@ class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         website = get_object_or_404(Website, uid=website_uid, user=user)
         website.is_removed = valid_data["is_removed"]
-        website.save()
-        if website.is_removed:
-            website_slot = UserWebsite.objects.filter(website=website).first()
-            if website_slot:
-                website_slot.is_used = False
-                website_slot.website = None
-                website_slot.save()
-        else:
-            website_slot = UserWebsite.objects.filter(is_used=False).first()
-            unlimited_websites = user.plan.infinite_websites
-            if unlimited_websites:
-                website_slot = UserWebsite(
-                    user=user
-                )
-                website_slot.save()
-            if website_slot:
-                website_slot.website = website
-                website_slot.is_used = True
-                website_slot.save()
-            else:
+        if not website.is_removed:
+            slots = user.plan.websites_per_month
+            active_websites = Website.objects.filter(user=user, is_removed=False).count()
+            if active_websites >= slots:
                 return Response({
-                    "details": "You have no free website slot"
+                    "details": "websites plan limit reached"
                 }, 403)
+        website.save()
         return Response({
             "details": "success"
         })
@@ -260,6 +254,12 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         valid_data = self.validate_serializer(request)
         site_urls = [i["url"].lower() for i in valid_data.get("sites", [])]
         addresses = [get_domain(i) for i in site_urls]
+
+        if not user.plan.sites_on_linked_list:
+            return Response({
+                "detail": f"not allowed, your plan does not support this feature",
+            }, 400)
+
         if valid_data.get("sites"):
             old_sites = Site.objects.filter(domain__address__in=addresses, link_list=link_list)
             new_sites = len(valid_data["sites"]) - old_sites.count()
@@ -268,6 +268,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
                 return Response({
                 "detail": f"Unable to add sites, you have {site_slots - old_sites.count()} sites left",
             }, 400)
+
         for attr in dict(**valid_data):
             setattr(link_list, attr, dict(**valid_data).get(attr))
         link_list.save()
@@ -292,6 +293,7 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
             site.link_list = link_list
             site.save()
 
+        update_site_statuses(user)
         async_task(
             scrape_urls, 
             link_list_uid=str(link_list.uid),
@@ -311,7 +313,8 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
 
     @transaction.atomic()
     def post(self, request, **args):
-        available_search = UserSearch.objects.filter(user=request.user, is_used=False).first()
+        user: User = request.user
+        available_search = user.available_searches
         if not available_search:
             return Response({
                 "detail": "You have used up all searches, Upgrade plan"
@@ -331,18 +334,22 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         )
         ai_search.save()
         collaborator = Collaborator(
-            user=request.user,
+            user=user,
             ai_search=ai_search,
             is_accepted=True,
-            email=request.user.email,
+            email=user.email,
+            type=Collaborator.TypeEnum.OWNER.value,
         )
         collaborator.save()
-        available_search.is_used= True
-        available_search.ai_search = ai_search
-        available_search.save()
+        user_search = UserSearch.objects.create(
+            user=request.user,
+            ai_search=ai_search,
+            is_used=True,
+        )
         async_task(
             fetch_search_results, 
             search_uid=str(ai_search.uid),
+            user_search=user_search,
             q_options={
                 "retry": 60 * 6,
                 "timeout": 60 * 5,
@@ -371,9 +378,14 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         status = request.GET.get("status")
         sort_by = request.GET.get("sort_by")
 
-        ai_searches = AISearch.objects.filter(user=request.user).order_by("-updated_at")
-        ai_searches = ai_searches.annotate(
-            is_collaborator=Exists(Collaborator.objects.filter(user=request.user))
+        ai_searches = AISearch.objects.order_by(
+            "-updated_at"
+        ).annotate(
+            is_collaborator=Exists(Collaborator.objects.filter(user=request.user, ai_search__pk=OuterRef("pk")))
+        )
+        ai_searches = ai_searches.filter(
+            Q(user=request.user) | 
+            Q(is_collaborator=True)
         )
         ai_searches = ai_searches.filter(is_collaborator=True)
         query = """
@@ -402,15 +414,25 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             folder = get_object_or_404(Folder, uid=filter_folder_uid)
             ai_searches = ai_searches.filter(folder=folder)
         if website_uids:
-            websites = Website.objects.filter(user=request.user, uid__in=website_uids)
+            websites = Website.objects.filter(uid__in=website_uids)
             ai_searches = ai_searches.filter(website__in=websites)
         if source_uids:
             sources = LinkList.objects.filter(user=request.user, uid__in=source_uids)
             ai_searches = ai_searches.filter(source__in=sources)
         if collaborator_uids:
+            collaborators = Collaborator.objects.filter(uid__in=collaborator_uids)
+            users = [c.user for c in collaborators if c.user != None]
+            emails = [c.email for c in collaborators if c.email != None]
             ai_searches = ai_searches.annotate(
                 is_collaboration=Exists(
-                    Collaborator.objects.filter(uid__in=collaborator_uids, ai_search__pk=OuterRef("pk"))
+                    Collaborator.objects.filter(
+                        Q(
+                            Q(uid__in=collaborator_uids) |
+                            Q(email__in=emails) |
+                            Q(user__in=users)
+                        ) & 
+                        Q(ai_search__pk=OuterRef("pk"))
+                    )
                 )
             )
             ai_searches = ai_searches.filter(is_collaboration=True)
@@ -571,7 +593,21 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
-        results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at").prefetch_related("cartitem_set")
+        sort_dict = {
+            "sort_anchor_text": "anchor_text",
+            "sort_price": "site__cost",
+            "sort_type": "site__link_list__link_type",
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-created_at"]
+        )
+        results = SearchResult.objects.filter(
+            ai_search=ai_search
+        ).order_by(
+            *orders
+        ).prefetch_related("cartitem_set")
 
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
@@ -640,31 +676,53 @@ class RetrieveAIsearch(GenericAPIView):
 class RerunSearch(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
-        ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=user)
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        if ai_search.user != user:
+            return Response({
+                "details": f"Not allowed!"
+            }, 403)
+        if ai_search.website.is_removed:
+            return Response({
+                "details": f"Not allowed! You cannot run search on paused website; please un-pause website to continue this action"
+            }, 400)
+        last_search = UserSearch.objects.filter(ai_search=ai_search).last()
+        last_search_timestamp = last_search.created_at
+
+        sites = Site.objects.filter(
+            created_at__gte=last_search_timestamp, 
+            link_list=ai_search.source
+        )
+
+        search_result = SearchResult.objects.filter(ai_search=ai_search)
+        if (not sites.exists()) and search_result.exists():
+            return Response({
+                "details": f"No new sites detected on your source: {ai_search.source.name}, please add new sites to rerun search"
+            }, 400)
         ai_search.state = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.status = backlink_enums.SearchStatus.IN_PROGRESS.value
         ai_search.save()
-        user_search = UserSearch.objects.filter(user=user, ai_search=None, is_used=False).first()
 
-        if user_search:
-            user_search.ai_search = ai_search
-            user_search.is_used = True
-            user_search.save()
-            async_task(
-                fetch_search_results, 
-                search_uid=str(ai_search.uid),
-                is_rerun=True,
-                q_options={
-                    "retry": 60 * 6,
-                    "timeout": 60 * 5,
-                }
-            )
-            context = {"request": request}
-            return Response({
-                "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
-            })
+        user_search = UserSearch.objects.create(
+            user=user,
+            ai_search=ai_search
+        )
+        async_task(
+            fetch_search_results, 
+            search_uid=str(ai_search.uid),
+            user_search=user_search,
+            is_rerun=True,
+            q_options={
+                "retry": 60 * 6,
+                "timeout": 60 * 5,
+            }
+        )
+        context = {"request": request}
+        return Response({
+            "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
+        })
 
 
 class DeleteAISearch(APIView):
@@ -699,17 +757,24 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AddToCartSerializer
 
+    @transaction.atomic
     def post(self, request, search_result_uid ,**args):
         valid_data = self.validate_serializer(request)
         search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
         search_result.anchor_text = valid_data.get("anchor_text")
         search_result.directions = valid_data.get("directions")
+        search_result.your_link = valid_data.get("linking_to")
         search_result.save()
+        if Backlink.objects.filter(search_result=search_result).exists():
+            return Response({
+            "details": "this item is already on your backlinks"
+        }, 400)
         for attch in valid_data.get("attachments", []):
             attachment = Attachment(
                 image=attch
             )
             attachment.save()
+
         Backlink.objects.create(
             user=request.user,
             search_result=search_result,
@@ -736,7 +801,8 @@ class SendRequestToAuthor(GenericAPIView):
             }, 403)
         root_url = get_root_domain(search_result.url)
         link_i_can_build = LinkICanBuild.objects.filter(
-            domain__root__address=root_url
+            domain__root__address=root_url,
+            status=LinkICanBuild.StatusEnum.ACCEPTED.value
         ).exclude(author=user).order_by("created_at").first()
         if not link_i_can_build:
             return Response({
@@ -804,6 +870,101 @@ class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class MoveAllToInterested(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        root_domain = get_root_domain(search_result.url)
+        related_results = SearchResult.objects.filter(url__icontains=root_domain)
+        related_results.update(status=backlink_enums.SearchType.INTERESTED.value)
+        return Response({
+            "details": "updated"
+        })
+
+
+class MoveAllToNotInterested(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        root_domain = get_root_domain(search_result.url)
+        related_results = SearchResult.objects.filter(url__icontains=root_domain)
+        related_results.update(status=backlink_enums.SearchType.NOT_INTERESTED.value)
+        return Response({
+            "details": "updated"
+        })
+
+
+class SearchResultViews(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.PutUpdateSearchResultSerializer()
+
+    @transaction.atomic
+    def put(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        serializer = serializers.PutUpdateSearchResultSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        your_link_domain = get_root_domain(data["your_link"])
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": f"Not allowed!"
+            }, 403)
+        website = Website.objects.filter(user=user, url__iexact=your_link_domain).first()
+
+        if not website:
+            return Response({
+                "details": f"Not allowed! {your_link_domain} is not on your website list"
+            }, 403)
+        search_result.website = website
+
+        for key in data:
+            if hasattr(search_result, key):
+                setattr(search_result, key, data.get(key))
+        search_result.save()
+
+        for attch in data.get("attachments", []):
+            attachment = Attachment(
+                search_result=search_result,
+                image = attch
+            )
+            attachment.save()
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        return Response(serializers.ResultSerializer(search_result).data)
+
+
+
+class DeleteSearchResultAttachments(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.PutUpdateSearchResultSerializer()
+
+    def post(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": f"Not allowed!"
+            }, 403)
+        attachments = Attachment.objects.filter(uid__in=request.data.get("attachment_uids", []))
+        attachments.delete()
+        return Response(serializers.ResultSerializer(search_result).data)
+
+
 class AISearchResultsStats(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
@@ -825,16 +986,36 @@ class MySites(GenericAPIView):
     pagination_class = MediumPagination
 
     def get(self, request, **args):
-        sites = Site.objects.filter(link_list__user=request.user).order_by("-created_at").select_related("link_list")
+        sites = Site.objects.filter(link_list__user=request.user).select_related("link_list")
         search = request.GET.get("search")
         link_list_uid = request.GET.get("filter_link_list_uid")
+        filter_status = request.GET.get("filter_status")
+        sites = sites.annotate(
+            computed_status=Case(
+                When(is_active=True, then=F('domain__status')),
+                default=Value("Plan Limit Reached"),
+                output_field=CharField()
+            )
+        )
         if search:
             sites = sites.filter(Q(url__icontains=search) | Q(link_list__name__icontains=search))
         if link_list_uid:
             link_list = get_object_or_404(LinkList, uid=link_list_uid)
             if link_list:
                 sites = sites.filter(link_list=link_list)
-        orders = filter_site_orders(request)
+        if filter_status:
+            sites = sites.filter(computed_status=filter_status)
+        sort_dict = {
+            "sort_link_list": "link_list__name",
+            "sort_status": "computed_status",
+            "sort_cost": "cost",
+            "sort_restrictions": "link_list__restriction_text"
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-updated_at"]
+        )
         sites = sites.order_by(*orders)
         page = self.paginate_queryset(sites)
         return self.get_paginated_response(serializers.SiteDetailSerializer(page, many=True).data)
@@ -857,6 +1038,7 @@ class DeleteSites(APIView):
         site_uids = request.data.get("site_uids", [])
         sites = Site.objects.filter(link_list__user=request.user, uid__in=site_uids)
         sites.delete()
+
         return Response({
             "detail": "deleted"
         })
@@ -866,7 +1048,16 @@ class BacklinkViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, **args):
-        backlinks = Backlink.objects.filter(user=request.user).order_by("-created_at")
+        sort_dict = {
+            "sort_status": "status",
+            "sort_price": "price"
+        }
+        orders = get_ordering_from_request(
+            request=request,
+            sort_dict=sort_dict,
+            default_order=["-updated_at"]
+        )
+        backlinks = Backlink.objects.filter(user=request.user).order_by(*orders)
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_status = request.GET.get("filter_status")
@@ -874,29 +1065,46 @@ class BacklinkViews(GenericAPIView):
             backlinks = backlinks.filter(search_result__anchor_text__icontains=search)
         if filter_website_uid:
             website = get_object_or_404(Website, uid=filter_website_uid)
-            backlinks = backlinks.filter(search_result__ai_search__website=website)
+            root_domain = get_root_domain(website.url)
+            backlinks = backlinks.filter(
+                Q(search_result__ai_search__website=website) |
+                Q(linking_to__icontains=root_domain)
+            )
         if filter_status:
             backlinks = backlinks.filter(status=filter_status)
         page = self.paginate_queryset(backlinks)
         return self.get_paginated_response(serializers.BacklinkSerializer(page, many=True).data)
     
-    @transaction.atomic()
+    #@transaction.atomic()
     def post(self, request, *args, **kwargs):
         user: User = request.user
         serializer = serializers.CreateBacklinkListSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        last_plan = UserPlan.objects.filter(user=request.user).last()
-        used_backlink_checks = UserBacklink.objects.filter(user=user, user_plan=last_plan).count()
+
+        available_checks = user.available_backlink_checks
         if not user.plan.backlink_checks:
             return  Response({
             "details": "your subscription plan does not support this feature"
         }, 400)
-        if used_backlink_checks >= user.plan.backlink_checks:
+
+        if available_checks <= 0:
             return  Response({
-            "details": "You have no available backlink checks"
-        }, 400)
+                "details": "You have no available backlink checks"
+            }, 400)
+
+        if available_checks < len(data["backlinks"]):
+            return  Response({
+                "details": "You have do not have the required backlink checks to perform this action"
+            }, 400)
+
+        backlinks = []
         for obj in data["backlinks"]:
+            root_domain = get_root_domain(obj["linking_to"])
+            if not Website.objects.filter(url__icontains=root_domain).exists():
+                return Response({
+                    "details": f"{root_domain}: You can only add backlinks for websites listed in My Websites." 
+                }, 403)
             backlink = Backlink(
                 user=request.user,
                 backlink_on = obj["backlink_on"],
@@ -905,16 +1113,30 @@ class BacklinkViews(GenericAPIView):
                 price = obj.get("price"),
                 order_id=Backlink.get_new_order_id(),
             )
-            backlink.save()
-            user_backlink = UserBacklink(
-                user=request.user,
-                backlink=backlink,
-                user_plan=UserPlan.objects.filter(user=request.user).last()
-            )
-            user_backlink.save()
+            backlinks.append(backlink)
+        created_backlinks = Backlink.objects.bulk_create(backlinks)
+        async_task(
+            check_user_backlinks, 
+            user, 
+            backlinks=created_backlinks,
+        )
+        #check_user_backlinks(user, backlinks=created_backlinks)
         return Response({
-            "details": "success"
+            "backlink": serializers.BacklinkSerializer(created_backlinks, many=True).data
         })
+
+
+class DeleteBacklinks(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.DeleteBacklinkSerializer
+
+    def post(self, request, *agrs, **kwargs):
+        serializer = serializers.DeleteBacklinkSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        Backlink.objects.filter(uid__in=data["backlink_uids"], user=request.user).delete()
+        return Response({})
+
 
 
 class GenerateCheckOutUrl(APIView):
@@ -1008,10 +1230,50 @@ class CollaboratorList(APIView):
 
     def get(self, request, *args):
         user: User = request.user
-        collaborators = Collaborator.objects.filter(ai_search__user=user).distinct("email")
+        collaborators = Collaborator.objects.all()
+        collaborators = collaborators.annotate(
+            distinct_user=F("user")
+        )
+        collaborators = collaborators.annotate(
+            is_team_member=Exists(Collaborator.objects.filter(user=user, ai_search=OuterRef("ai_search")))
+        )
+        collaborators = collaborators.annotate(
+            priority=Case(
+                When(user__id=user.id, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        collaborators = collaborators.filter(
+            is_team_member=True
+        ).order_by(
+            "priority", "distinct_user"
+        ).distinct(
+            "priority", "distinct_user"
+        )
         return Response({
             "collaborators": serializers.CollaboratorSerializer(collaborators, many=True).data
         })
+
+
+class CollaboratorWebsites(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        user: User = request.user
+        websites = Website.objects.all()
+        websites = websites.annotate(
+            is_collaborator=Exists(
+                Collaborator.objects.filter(
+                    user=user,
+                    ai_search__website=OuterRef("pk")
+                )
+            )
+        ).filter(is_collaborator=True)
+        return Response({
+            "websites": serializers.WebsiteMiniSerializer(websites, many=True).data
+        })
+        
 
 
 class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
@@ -1022,12 +1284,17 @@ class AddCollaborator(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request)
         ai_search = get_object_or_404(AISearch, user=user, uid=ai_search_uid)
+        invited_user = User.objects.filter(email=valid_data["email"]).first()
         collaborator, _ = Collaborator.objects.get_or_create(
             email=valid_data["email"],
-            ai_search=ai_search
+            ai_search=ai_search,
+            type=Collaborator.TypeEnum.COLLABORATOR.value,
+            user=invited_user,
         )
         collaborator.user = User.objects.filter(email=valid_data["email"]).first()
         collaborator.save()
+        send_collaboration_email(collaborator)
+        NotificationService.create_collaboration_notification(collaborator)
         return Response({
             "detail": "added"
         })
@@ -1054,6 +1321,9 @@ class RemoveCollaborator(GenericAPIView, ValidateSerializerMixin):
         return Response({
             "detail": "removed"
         })
+
+
+
 
 
 class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
@@ -1158,4 +1428,51 @@ class AddScreenShots(GenericAPIView):
             attachment.save()
         return Response({
             "details": "uploaded successfully"
+        })
+
+
+class RequestAuthorAccessForWebsite(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, website_uid, *args, **kwargs):
+        user: User = request.user
+        website = get_object_or_404(Website, uid=website_uid)
+        if website.user != user:
+            return Response({
+                "details": "not allowed"
+            }, 403)
+        if website.is_removed:
+            return Response({
+                "details": "not allowed!"
+            }, 403)
+        if website.author_access_state == Website.AuthorAccessEnum.ENABLED.value:
+            return Response({
+                "details": "this website is already enabled!"
+            }, 400)
+        website.author_access_state = Website.AuthorAccessEnum.PENDING.value
+        website.author_access_request_timestamp = timezone.now()
+        website.save()
+        return Response({
+            "details": "success"
+        })
+
+
+class RemoveSelf(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ai_search_uid, *args, **kwargs):
+        user: User = request.user
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        if ai_search.user == user:
+            return Response({
+                "details": "not allowed!"
+            }, 403)
+        collaborator = Collaborator.objects.filter(ai_search=ai_search, user=user).first()
+        if not collaborator:
+            return Response({
+                "details": "you are not a collaborator on this search"
+            }, 403)
+        collaborator.delete()
+        return Response({
+            "details": "removed!"
         })

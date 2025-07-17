@@ -21,11 +21,12 @@ class LinkICanBuild(BaseModel):
         ACCEPTED = "Accepted"
         PENDING = "Pending"
         REJECTED = "Rejected"
+        BLOCKED = "Blocked"
 
     author = models.ForeignKey(User, on_delete=models.CASCADE)
     site = models.URLField()
     domain = models.ForeignKey(Domain, on_delete=models.DO_NOTHING, null=True)
-    price = models.DecimalField(decimal_places=2, max_digits=11)
+    price = models.DecimalField(decimal_places=2, max_digits=11, null=True)
     type = models.CharField(max_length=64, choices=TypeEnum.choices(), null=True)
     restrictions = models.CharField(max_length=64, choices=RestrictionEnum.choices())
     status = models.CharField(max_length=16, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
@@ -46,7 +47,14 @@ class WorkingLinkRequest(BaseModel):
 
 
 class RequestedLink(BaseModel):
+    class StateEnum(BaseEnum):
+        REQUESTED = "Requested"
+        ACCEPTED = "Accepted"
+        DECLINED = "Declined"
     backlink = models.ForeignKey(Backlink, null=True, on_delete=models.CASCADE)
     search_result = models.ForeignKey(SearchResult, null=True, on_delete=models.CASCADE)
     link_i_can_build = models.ForeignKey(LinkICanBuild, on_delete=models.CASCADE)
     is_new = models.BooleanField(default=True)
+    state = models.CharField(default=StateEnum.REQUESTED.value, choices=StateEnum.choices())
+    date_accepted = models.DateTimeField(null=True)
+    decline_reason = models.TextField(null=True)
