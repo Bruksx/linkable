@@ -14,6 +14,7 @@ from bs4 import BeautifulSoup
 from asgiref.sync import async_to_sync
 import logging
 from playwright.async_api import async_playwright, Browser
+from config.settings import WEBKIT_EXECUTABLE_PATH
 
 
 logger = logging.getLogger(__name__)
@@ -217,7 +218,10 @@ async def run_check(backlink: Backlink, user_plan, browser: Browser) -> bool:
 
 async def start_async(last_plan, backlinks):
     async with async_playwright() as playwright:
-        browser = await playwright.webkit.launch(headless=True)
+        if WEBKIT_EXECUTABLE_PATH:
+            browser = await playwright.webkit.launch(executable_path=WEBKIT_EXECUTABLE_PATH)
+        else:
+            browser = await playwright.webkit.launch()
         tasks = [run_check(backlink, last_plan, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
         await browser.close()
