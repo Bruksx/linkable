@@ -15,6 +15,7 @@ from asgiref.sync import async_to_sync
 import logging
 from playwright.async_api import async_playwright, Browser
 from config.settings import WEBKIT_EXECUTABLE_PATH
+from asgiref.sync import sync_to_async
 
 
 logger = logging.getLogger(__name__)
@@ -151,7 +152,7 @@ async def run_headless_check(browser: Browser, backlink):
     return link
 
 
-async def run_check(backlink: Backlink, user_plan, browser: Browser) -> bool:
+async def run_check(backlink: Backlink, browser: Browser) -> bool:
     logger.debug("checking")
     semaphore = asyncio.Semaphore(200)
     async with semaphore:
@@ -216,41 +217,56 @@ async def run_check(backlink: Backlink, user_plan, browser: Browser) -> bool:
                 pass
 
 
-async def start_async(last_plan, backlinks):
+@sync_to_async
+def get_last_plan(user):
+    return UserPlan.objects.filter(user=user).order_by("-created_at").first()
+
+
+@sync_to_async
+def get_backlinks(user, available_checks):
+    return list(
+        Backlink.objects.filter(user=user)
+        .exclude(status=BacklinkStatus.LIVE.value)
+        .select_related("user")
+        .order_by("check_count", "created_at", "user", "accepted_by")[:available_checks]
+    )
+
+
+async def start_async(backlinks):
     async with async_playwright() as playwright:
         if WEBKIT_EXECUTABLE_PATH:
             browser = await playwright.webkit.launch(executable_path=WEBKIT_EXECUTABLE_PATH)
         else:
             browser = await playwright.webkit.launch()
-        tasks = [run_check(backlink, last_plan, browser) for backlink in backlinks]
+        tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
         await browser.close()
 
 
 def check_user_backlinks(user: User, backlinks: list[Backlink] = []):
-    last_plan = UserPlan.objects.filter(user=user).order_by("-created_at").first()
-    logger.debug(f"{user=} {last_plan=} {user.available_backlink_checks=}")
-    if not last_plan:
-        return
+    logger.debug(f"{user=} {user.available_backlink_checks=}")
     available_checks = user.available_backlink_checks
     if available_checks <= 0:
-        return 
-    if not backlinks:
-        backlinks = Backlink.objects.filter(
-            user=user
-        ).exclude(
-            status=BacklinkStatus.LIVE.value
-        ).select_related("user").order_by("check_count", "created_at")
-    backlinks = backlinks[:available_checks]
+        return
 
-    # Run async only if not in existing loop
+    async def orchestrate():
+        logger.debug("Fetching last plan and backlinks...")
+        last_plan = await get_last_plan(user)
+        if not last_plan:
+            return
+        if not backlinks:
+            backlinks_data = await get_backlinks(user, available_checks)
+        else:
+            backlinks_data = backlinks[:available_checks]
+        await start_async(backlinks_data)
+
+    # Run async orchestration depending on the loop state
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         loop = None
 
     if loop and loop.is_running():
-        # Schedule task if already in event loop (e.g., Jupyter or Django async context)
-        asyncio.create_task(start_async(last_plan, backlinks))
+        asyncio.create_task(orchestrate())
     else:
-        asyncio.run(start_async(last_plan, backlinks))
+        asyncio.run(orchestrate())
