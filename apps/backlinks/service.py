@@ -217,7 +217,7 @@ async def run_check(backlink: Backlink, user_plan, browser: Browser) -> bool:
 
 async def start_async(last_plan, backlinks):
     async with async_playwright() as playwright:
-        browser = await playwright.firefox.launch(headless=True)
+        browser = await playwright.webkit.launch(headless=True)
         tasks = [run_check(backlink, last_plan, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
         await browser.close()
