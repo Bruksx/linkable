@@ -201,17 +201,17 @@ class SearchResult(BaseModel):
 
     ai_search = models.ForeignKey(AISearch, on_delete=models.CASCADE)
     url = models.URLField(max_length=512)
-    your_link = models.URLField(max_length=512, null=True)
+    your_link = models.URLField(max_length=512, null=True, blank=True)
     is_interested = models.BooleanField(null=True)
     is_ordered = models.BooleanField(default=False)
     anchor_text = models.CharField(max_length=64, null=True, blank=True)
     directions = models.TextField(null=True, blank=True)
     status = models.CharField(max_length=16, default=BacklinkStatus.IN_PROGRESS.value, choices=BacklinkStatus.choices())
     domain = models.ForeignKey(Domain, null=True, on_delete=models.DO_NOTHING)
-    site = models.ForeignKey(Site, null=True, on_delete=models.CASCADE)
+    site = models.ForeignKey(Site, null=True, on_delete=models.CASCADE, blank=True)
     is_requirements_updated = models.BooleanField(default=False)
-    website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True)
-    price = models.DecimalField(null=True, decimal_places=2, max_digits=11)
+    website = models.ForeignKey(Website, on_delete=models.SET_NULL, null=True, blank=True)
+    price = models.DecimalField(null=True, decimal_places=2, max_digits=11, blank=True)
     type = models.CharField(null=True, default=TypeEnum.LINK_INSERT.value, choices=TypeEnum.choices())
 
     def __str__(self) -> str:

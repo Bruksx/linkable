@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction
 from dacite import from_dict
 from backlinks.dataclasses import Data
+from backlinks.service import create_domain_and_root
 
 
 class StripeWebhook(APIView):
@@ -94,21 +95,15 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         sentence_objs = []
         for result in data.result:
             site = None
-            domain_url = get_domain(result.url)
-            root_domain = get_root_domain(result.url)
+            root_domain_address = get_root_domain(result.url)
             if ai_search.source:
-                site = Site.objects.filter(link_list__user=ai_search.user, domain__root__address=root_domain).first()
+                site = Site.objects.filter(link_list=ai_search.source, domain__root__address=root_domain_address).first()
             search_result = SearchResult(
                 ai_search= ai_search, 
                 url = result.url,
                 site = site,
             )
-            domain = Domain.objects.filter(address=domain_url).first()
-            if not domain:
-                domain = Domain(
-                    address=domain_url
-                )
-                domain.save()
+            _, domain = create_domain_and_root(result.url)
             search_result.domain = domain
             result_objs.append(search_result)
             for sentence in result.sentences:

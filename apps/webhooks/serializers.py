@@ -11,5 +11,5 @@ class ReceiveScrapedWebsiteSerializer(serializers.Serializer):
 
 
 class SubmitSearchResultsSerializer(serializers.Serializer):
-    generated_phrases = serializers.ListField(child=serializers.CharField())
+    generated_phrases = serializers.ListField(child=serializers.CharField(), required=False)
     result = serializers.ListField(required=False)
