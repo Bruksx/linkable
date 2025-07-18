@@ -13,6 +13,7 @@ import asyncio
 from bs4 import BeautifulSoup
 from asgiref.sync import async_to_sync
 import logging
+from playwright.async_api import async_playwright, Browser
 
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,23 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
     return root_domain, domain
 
 
-async def run_check(backlink: Backlink, user_plan) -> bool:
+def find_link(html_str: str, target_link):
+    soup = BeautifulSoup(html_str, "html.parser")
+    for a_tag in soup.find_all("a", href=True):
+        if target_link in a_tag["href"]:
+            return True
+
+async def run_headless_check(browser: Browser, backlink):
+    ua = (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+    )
+    page = await browser.new_page(user_agent=ua)
+    await page.goto(backlink.backlink_on, wait_until="domcontentloaded")
+    link = page.locator(f'a[href="{backlink.linking_to}"]')
+    return link
+
+
+async def run_check(backlink: Backlink, user_plan, browser: Browser) -> bool:
     logger.debug("checking")
     semaphore = asyncio.Semaphore(200)
     async with semaphore:
@@ -143,36 +160,48 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
                     backlink.backlink_on,
                     timeout=httpx.Timeout(
                         connect=30.0, 
-                        read=60.0,
+                        read=10.0,
                         write=10.0,
                         pool=10.0,
                     )
                 )
                 if response.status_code == 200:
                     logger.debug(f"{backlink.backlink_on} 200 page loaded")
-                    soup = BeautifulSoup(response.text, "html.parser")
                     if backlink.linking_to:
-                        found = False
-                        for a_tag in soup.find_all("a", href=True):
-                            if backlink.linking_to in a_tag["href"]:
-                                logger.debug(f"{backlink.backlink_on} link found")
-                                backlink.check_count = F("check_count") + 1
-                                backlink.status = BacklinkStatus.LIVE.value
-                                found = True
-                                break
-
+                        found = find_link(response.content, backlink.linking_to)
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
                             backlink.check_count = F("check_count") + 1
                             backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-
+                        else:
+                            logger.debug(f"{backlink.backlink_on} link found")
+                            backlink.check_count = F("check_count") + 1
+                            backlink.status = BacklinkStatus.LIVE.value
                     else:
                         logger.debug(f"{backlink.backlink_on} no linking to")
                         backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
+                    logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
+                    link = run_headless_check(browser, backlink)
+                    if link:
+                        logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
+                        backlink.check_count = F("check_count") + 1
+                        backlink.status = BacklinkStatus.LIVE.value
+                    else:
+                        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                        backlink.check_count = F("check_count") + 1
+            except httpx.ReadTimeout:
+                logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
+                link = run_headless_check(browser, backlink)
+                if link:
+                    logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
+                    backlink.check_count = F("check_count") + 1
+                    backlink.status = BacklinkStatus.LIVE.value
+                else:
                     backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                     backlink.check_count = F("check_count") + 1
+
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
@@ -184,10 +213,17 @@ async def run_check(backlink: Backlink, user_plan) -> bool:
             except Exception as e:
                 logger.debug(f"{backlink.backlink_on} error saving/refreshing {e}")
                 pass
-            
 
 
-def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
+async def start_async(last_plan, backlinks):
+    async with async_playwright() as playwright:
+        browser = await playwright.firefox.launch(headless=True)
+        tasks = [run_check(backlink, last_plan, browser) for backlink in backlinks]
+        await asyncio.gather(*tasks)
+        await browser.close()
+
+
+def check_user_backlinks(user: User, backlinks: list[Backlink] = []):
     last_plan = UserPlan.objects.filter(user=user).order_by("-created_at").first()
     logger.debug(f"{user=} {last_plan=} {user.available_backlink_checks=}")
     if not last_plan:
@@ -197,13 +233,20 @@ def check_user_backlinks(user:User, backlinks:list[Backlink]=[]):
         return 
     if not backlinks:
         backlinks = Backlink.objects.filter(
-                user=user
-            ).exclude(
-                status=BacklinkStatus.LIVE.value
-            ).select_related("user").order_by("check_count", "created_at")
+            user=user
+        ).exclude(
+            status=BacklinkStatus.LIVE.value
+        ).select_related("user").order_by("check_count", "created_at")
     backlinks = backlinks[:available_checks]
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    tasks = [run_check(backlink, last_plan) for backlink in backlinks]
-    loop.run_until_complete(asyncio.gather(*tasks))
-    loop.close()
+
+    # Run async only if not in existing loop
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+
+    if loop and loop.is_running():
+        # Schedule task if already in event loop (e.g., Jupyter or Django async context)
+        asyncio.create_task(start_async(last_plan, backlinks))
+    else:
+        asyncio.run(start_async(last_plan, backlinks))
