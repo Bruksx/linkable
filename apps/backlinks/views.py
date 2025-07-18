@@ -882,7 +882,7 @@ class MoveAllToInterested(GenericAPIView):
             }, 403)
         root_domain = get_root_domain(search_result.url)
         related_results = SearchResult.objects.filter(url__icontains=root_domain)
-        related_results.update(status=backlink_enums.SearchType.INTERESTED.value)
+        related_results.update(is_interested=True)
         return Response({
             "details": "updated"
         })
@@ -900,7 +900,7 @@ class MoveAllToNotInterested(GenericAPIView):
             }, 403)
         root_domain = get_root_domain(search_result.url)
         related_results = SearchResult.objects.filter(url__icontains=root_domain)
-        related_results.update(status=backlink_enums.SearchType.NOT_INTERESTED.value)
+        related_results.update(is_interested=False)
         return Response({
             "details": "updated"
         })

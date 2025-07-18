@@ -364,14 +364,14 @@ class MoveAllToInterestedTests(APITestCase):
             ai_search=ai_search, url="https://othersite.com"
         )
 
-        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/intrested-all")
+        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/interested-all")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["details"], "updated")
 
         # Refresh and check
         for sr in [target_result] + related_results:
             sr.refresh_from_db()
-            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+            self.assertEqual(sr.is_interested, True)
 
         unrelated_result.refresh_from_db()
         self.assertNotEqual(
@@ -386,7 +386,7 @@ class MoveAllToInterestedTests(APITestCase):
         )
 
         response = self.client.post(
-            f"/backlinks/ai-search/result/{target_result.uid}/intrested-all"
+            f"/backlinks/ai-search/result/{target_result.uid}/interested-all"
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.data["details"], "Not allowed")
@@ -398,7 +398,7 @@ class MoveAllToNotInterestedTests(APITestCase):
         self.user.set_password("testpass123")
         self.user.save()
         self.client.force_authenticate(self.user)
-        self.url = "/backlinks/ai-search/result/{}/intrested-all"
+        self.url = "/backlinks/ai-search/result/{}/not-intrested-all"
 
     def test_updates_all_matching_root_domains(self):
         ai_search = AISearchFactory(user=self.user)
@@ -415,18 +415,18 @@ class MoveAllToNotInterestedTests(APITestCase):
             ai_search=ai_search, url="https://othersite.com"
         )
 
-        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/intrested-all")
+        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/not-interested-all")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["details"], "updated")
 
         # Refresh and check
         for sr in [target_result] + related_results:
             sr.refresh_from_db()
-            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+            self.assertEqual(sr.is_interested, False)
 
         unrelated_result.refresh_from_db()
         self.assertNotEqual(
-            unrelated_result.status, SearchType.INTERESTED.value
+            unrelated_result.is_interested, False
         )
 
     def test_forbidden_if_not_owner(self):
@@ -437,7 +437,7 @@ class MoveAllToNotInterestedTests(APITestCase):
         )
 
         response = self.client.post(
-            f"/backlinks/ai-search/result/{target_result.uid}/intrested-all"
+            f"/backlinks/ai-search/result/{target_result.uid}/not-interested-all"
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.data["details"], "Not allowed")
