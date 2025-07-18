@@ -40,6 +40,11 @@ class BacklinkAdmin(admin.ModelAdmin):
     list_per_page = 200
 
 
+class SearchResultAdmin(admin.ModelAdmin):
+    list_display = ("-created_at", "ai_search", "url", "site", "price", "website", )
+    search_fields = ("ai_search__primary_keyword", "url", "site__domain__address", )
+
+
 # Register your models here.
 admin.site.register(Domain, DomainAdmin)
 admin.site.register(AISearch, AISearchAdmin)

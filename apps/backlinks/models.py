@@ -90,7 +90,7 @@ class AISearch(BaseModel):
     collaborators = models.ManyToManyField(User, through=Collaborator, related_name="collab_search")
 
     def __str__(self) -> str:
-        return f"{self.page_url}"
+        return f"{self.primary_keyword}"
 
 
 class StarredSearch(BaseModel):
@@ -111,7 +111,7 @@ class Domain(BaseModel):
         PENDING = "Pending"
         READY = "Ready"
         FAILED= "Failed"
-    root = models.ForeignKey(RootDomain, on_delete=models.SET_NULL, null=True)
+    root = models.ForeignKey(RootDomain, on_delete=models.SET_NULL, null=True, blank=True)
     address = models.CharField(max_length=256)
     is_scraped = models.BooleanField(default=False)
     status = models.CharField(max_length=32, choices=StatusEnum.choices(), default=StatusEnum.PENDING.value)
