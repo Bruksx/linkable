@@ -294,3 +294,5 @@ LOGGING = {
         },
     }
 }
+
+WEBKIT_EXECUTABLE_PATH = os.environ.get("WEBKIT_EXECUTABLE_PATH")
