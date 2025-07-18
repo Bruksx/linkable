@@ -371,7 +371,7 @@ class MoveAllToInterestedTests(APITestCase):
         # Refresh and check
         for sr in [target_result] + related_results:
             sr.refresh_from_db()
-            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+            self.assertEqual(sr.is_interested, True)
 
         unrelated_result.refresh_from_db()
         self.assertNotEqual(
@@ -422,11 +422,11 @@ class MoveAllToNotInterestedTests(APITestCase):
         # Refresh and check
         for sr in [target_result] + related_results:
             sr.refresh_from_db()
-            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+            self.assertEqual(sr.is_interested, False)
 
         unrelated_result.refresh_from_db()
         self.assertNotEqual(
-            unrelated_result.status, SearchType.INTERESTED.value
+            unrelated_result.is_interested, False
         )
 
     def test_forbidden_if_not_owner(self):
