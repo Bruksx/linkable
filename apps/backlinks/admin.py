@@ -42,7 +42,7 @@ class BacklinkAdmin(admin.ModelAdmin):
 
 class SearchResultAdmin(admin.ModelAdmin):
     list_display = ("created_at", "ai_search", "url", "site", "price", "website", )
-    search_fields = ("ai_search__primary_keyword", "url", "site__domain__address", )
+    search_fields = ("ai_search__primary_keyword", "url", "site__domain__address", "uid", "backlink_on")
 
 
 # Register your models here.
