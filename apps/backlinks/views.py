@@ -1100,7 +1100,11 @@ class BacklinkViews(GenericAPIView):
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_status = request.GET.get("filter_status")
         if search:
-            backlinks = backlinks.filter(search_result__anchor_text__icontains=search)
+            backlinks = backlinks.filter(
+                Q(search_result__anchor_text__icontains=search) |
+                Q(backlink_on=search) |
+                Q(linking_to=search)
+            )
         if filter_website_uid:
             website = get_object_or_404(Website, uid=filter_website_uid)
             root_domain = get_root_domain(website.url)
