@@ -140,9 +140,9 @@ class ResultSerializer(serializers.ModelSerializer):
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "your_link", "backlink_exists", "available_author", "anchor_text", "directions", 
-            "type", "price", "is_requirements_edited", "sent_author_request", "sentences", "attachments",
-            "has_comment", "backlink_exists_on_page",
+            "uid", "url", "your_link", "backlink_exists", "backlink_exists_on_page","available_author", "anchor_text", 
+            "directions", "type", "price", "is_requirements_edited", "sent_author_request", "sentences", "attachments",
+            "has_comment", 
         ]
     
     def get_sentences(self, obj):
@@ -159,7 +159,7 @@ class ResultSerializer(serializers.ModelSerializer):
         domain_address = get_root_domain(obj.url)
         return Backlink.objects.filter(
                     Q(user=obj.ai_search.source.user) &
-                    Q(search_result__domain=obj.domain | Q(backlink_on__icontains=domain_address))
+                    (Q(search_result__domain=obj.domain | Q(backlink_on__icontains=domain_address)))
                 ).exists()
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
@@ -181,9 +181,10 @@ class ResultSerializer(serializers.ModelSerializer):
             return str(obj.site.cost)"""
     
     def get_backlink_exists(self, obj: SearchResult):
+        domain_address = get_root_domain(obj.url)
         return Backlink.objects.filter(
-                    user=obj.ai_search.source.user,
-                    search_result__url=obj.url,
+                    Q(user=obj.ai_search.source.user) &
+                   (Q(search_result__domain=obj.domain) | Q(backlink_on__icontains=domain_address))
                 ).exists()
     
     def get_available_author(self, obj: SearchResult):
