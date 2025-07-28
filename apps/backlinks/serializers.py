@@ -135,6 +135,7 @@ class ResultSerializer(serializers.ModelSerializer):
     backlink_exists = serializers.SerializerMethodField()
     attachments = AttachmentSerializer(many=True, read_only=True, source='attachment_set')
     has_comment = serializers.SerializerMethodField()
+    your_link = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
@@ -201,6 +202,11 @@ class ResultSerializer(serializers.ModelSerializer):
     
     def get_has_comment(self, obj: SearchResult):
         return Comment.objects.filter(search_result=obj).exists()
+    
+    def get_your_link(self, obj: SearchResult):
+        if not obj.your_link:
+            return obj.ai_search.page_url
+        return obj.your_link
 
 
 class WebsiteMiniSerializer(serializers.ModelSerializer):
