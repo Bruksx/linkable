@@ -25,9 +25,17 @@ class NotificationAISearch(serializers.ModelSerializer):
 
 
 class NotificationSearchResultSerializer(serializers.ModelSerializer):
+    tab = serializers.SerializerMethodField()
     class Meta:
         model = SearchResult
-        fields = ["uid", "url"]
+        fields = ["uid", "url", "tab"]
+    
+    def get_tab(self, obj:SearchResult):
+        if obj.is_interested:
+            return "Interested"
+        if obj.is_interested == False:
+            return "Not Interested"
+        return "Opportunities"
 
 
 class NotificationSerializer(serializers.ModelSerializer):
