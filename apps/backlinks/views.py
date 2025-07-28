@@ -1101,7 +1101,7 @@ class BacklinkViews(GenericAPIView):
         filter_status = request.GET.get("filter_status")
         if search:
             backlinks = backlinks.filter(
-                Q(search_result__anchor_text__icontains__icontains=search) |
+                Q(search_result__anchor_text__icontains=search) |
                 Q(backlink_on__icontains=search) |
                 Q(linking_to__icontains=search)
             )
