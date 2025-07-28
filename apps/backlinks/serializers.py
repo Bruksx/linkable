@@ -156,10 +156,10 @@ class ResultSerializer(serializers.ModelSerializer):
         return bool(obj.anchor_text or obj.directions)
     
     def get_backlink_exists_on_domain(self, obj: SearchResult):
-        #return obj.backlink_set.filter(search_result__domain=obj.domain, user=obj.ai_search.source.user).exists()
+        domain_address = get_root_domain(obj.url)
         return Backlink.objects.filter(
-                    user=obj.ai_search.source.user,
-                    search_result__domain=obj.domain,
+                    Q(user=obj.ai_search.source.user) &
+                    Q(search_result__domain=obj.domain | Q(backlink_on__icontains=domain_address))
                 ).exists()
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
