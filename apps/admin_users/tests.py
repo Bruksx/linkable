@@ -72,15 +72,15 @@ class EnableAuthorPlusStatusTests(APITestCase):
 
 class MakeIneligibleAuthorPlusStatusTests(APITestCase):
     def setUp(self):
-        self.admin_user = UserFactory(is_staff=True)
+        self.admin_user = UserFactory(type=TypeChoice.ADMIN.value)
         self.client.force_authenticate(user=self.admin_user)
         self.website = WebsiteFactory(
-            author_access_state=Website.AuthorAccessEnum.INELIGIBLE.value
+            author_access_state=Website.AuthorAccessEnum.PENDING.value
         )
         self.url = f"/admin/author-plus/{self.website.uid}/ineligible"
 
     def test_make_ineligible_author_plus(self):
-        response = self.client.post(self.ineligible_url)
+        response = self.client.post(self.url)
         self.assertEqual(response.status_code, 200)
         self.website.refresh_from_db()
         self.assertEqual(self.website.author_access_state, Website.AuthorAccessEnum.INELIGIBLE.value)
