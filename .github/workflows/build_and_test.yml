@@ -67,6 +67,7 @@ jobs:
         python manage.py test backlinks --keepdb
         python manage.py test authors --keepdb
         python manage.py test notifications --keepdb
+        python manage.py test admin_users --keepdb
 
     - name: Deploy to AWS EC2
       run: |

@@ -1,8 +1,8 @@
 from rest_framework import serializers
 from accounts.models import User
 from accounts.enums import TypeChoice
-from accounts.serializers import SubScriptionSerializer
-from backlinks.models import Backlink, RootDomain
+from accounts.serializers import SubScriptionSerializer, BasicUserSerializer
+from backlinks.models import Backlink, RootDomain, Website
 from authors.serializers import LinkICanBuildSerializer
 from authors.models import WorkingLinkRequest, LinkICanBuild, RequestedLink
 from .models import Subscription
@@ -153,3 +153,10 @@ class RootDomainSerializer(serializers.ModelSerializer):
     class Meta:
         model = RootDomain
         fields = ["uid", "address", "is_blocked_for_authors"]
+
+
+class AuthorPlusSerializer(serializers.ModelSerializer):
+    user = BasicUserSerializer()
+    class Meta:
+        model = Website
+        fields = ["uid", "url", "author_access_state", "author_access_request_timestamp", "created_at", "user"]

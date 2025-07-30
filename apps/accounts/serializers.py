@@ -273,3 +273,9 @@ class TransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Transaction
         fields  = ["uid", "order_id", "status", "type", "invoice_url", "payment_method", "amount", "created_at"]
+
+
+class BasicUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["uid", "email", "first_name", "last_name"]

@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from django.db import transaction
-from django.db.models import Q, Subquery, OuterRef, Prefetch
+from django.db.models import Q, ExpressionWrapper, F, Value, CharField
+from django.db.models.functions import Coalesce, Concat
 from rest_framework.views import APIView
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
@@ -19,7 +20,9 @@ from core.emails import send_passoword_reset_email
 from .services import send_bulk_password_reset_emails
 from django_q.tasks import async_task
 from core.utils.helpers import get_ordering_from_request
-from backlinks.models import RootDomain
+from backlinks.models import RootDomain, Website
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
 
 
 class UserCounts(APIView):
@@ -492,3 +495,116 @@ class ResourceDetailViews(GenericAPIView):
         resource = get_object_or_404(Resource, uid=resource_uid)
         resource.delete()
         return Response({})
+
+
+class AuthorPlusViews(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @swagger_auto_schema(
+        operation_description="List websites with author access, with optional filters for search and status.",
+        manual_parameters=[
+            openapi.Parameter(
+                name="search",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                description="Search by user's first name, last name, or website URL"
+            ),
+            openapi.Parameter(
+                name="status",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                description="Filter by author access status"
+            ),
+            openapi.Parameter(
+                name="order_status",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+
+            ),
+            openapi.Parameter(
+                name="order_fullname",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+            ),
+            openapi.Parameter(
+                name="order_email",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+            ),
+            openapi.Parameter(
+                name="order_date_requested",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+            ),
+        ],
+        responses={200: serializers.AuthorPlusSerializer(many=True)},
+    )
+    def get(self, request, *args, **kwargs):
+        websites = Website.objects.exclude(author_access_state=Website.AuthorAccessEnum.NOT_REQUESTED.value)
+        websites = websites.annotate(
+            user__fullname=Concat(
+                Coalesce(F("user__first_name"), Value("")),
+                Value(" "),
+                Coalesce(F("user__last_name"), Value("")),
+                output_field=CharField()
+            )
+        )
+        search = request.GET.get("search")
+        filter_status = request.GET.get("status")
+        if search:
+            websites = websites.filter(
+                Q(user__first_name__icontains=search) |
+                Q(user__last_name__icontains=search) |
+                Q(url__icontains=search) 
+            )
+        if filter_status:
+            websites = websites.filter(author_access_state=filter_status)
+        sort_dict = {
+            "status": "author_access_state",
+            "fullname": "user__fullname",
+            "email": "email",
+            "date_requested": "author_access_request_timestamp",
+        }
+        ordering = get_ordering_from_request(
+            sort_dict=sort_dict, 
+            request=request, 
+            default_order=["author_access_request_timestamp"]
+        )
+        websites = websites.order_by(*ordering)
+        page = self.paginate_queryset(websites)
+        data = serializers.AuthorPlusSerializer(page, many=True).data
+        return self.get_paginated_response(data)
+
+
+class EnableAuthorPlus(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @swagger_auto_schema(
+        operation_description="Enable Author Plus access for a website.",
+        responses={200: openapi.Response(
+            description="Successfully enabled Author Plus access.",
+            examples={"application/json": {"message": "enabled"}}
+        )}
+    )
+    def post(self, request, website_uid, *args, **kwargs):
+        website = get_object_or_404(Website, uid=website_uid)
+        website.author_access_state = Website.AuthorAccessEnum.ENABLED.value
+        website.save()
+        return Response({"details": "enabled"})
+
+
+class MakeIneligibleAuthorPlus(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @swagger_auto_schema(
+        operation_description="Mark a website as ineligible for Author Plus access.",
+        responses={200: openapi.Response(
+            description="Successfully marked website as ineligible.",
+            examples={"application/json": {"details": "ineligible"}}
+        )}
+    )
+    def post(self, request, website_uid, *args, **kwargs):
+        website = get_object_or_404(Website, uid=website_uid)
+        website.author_access_state = Website.AuthorAccessEnum.INELIGIBLE.value
+        website.save()
+        return Response({"message": "ineligible"})
