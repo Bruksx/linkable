@@ -25,5 +25,8 @@ urlpatterns = [
     path("blocked-sites/", views.BlockedLinks.as_view()),
     path("blocked-sites/unblock", views.UnBlockAuthorLink.as_view()),
     path("resources", views.ResourceViews.as_view()),
-    path("resources/<resource_uid>", views.ResourceDetailViews.as_view())
+    path("resources/<resource_uid>", views.ResourceDetailViews.as_view()),
+    path("author-plus/", views.AuthorPlusViews.as_view()),
+    path("author-plus/<website_uid>/enable", views.EnableAuthorPlus.as_view()),
+    path("author-plus/<website_uid>/ineligible", views.EnableAuthorPlus.as_view()),
 ]

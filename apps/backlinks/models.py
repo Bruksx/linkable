@@ -99,8 +99,20 @@ class StarredSearch(BaseModel):
 
 
 class RootDomain(BaseModel):
+    class ScrapeStatus(BaseEnum):
+        IN_PROGRESS = "In Progress"
+        COMPLETED = "Completed"
+        IN_QUEUE = "In Queue"
+        FAILED = "Failed"
+
     address = models.CharField(max_length=256)
     is_blocked_for_authors = models.BooleanField(default=False)
+    scrape_status = models.CharField(null=True)
+    urls_crawled = models.IntegerField(null=True)
+    forwarded_for_scraping = models.BooleanField(default=False)
+    started_at = models.DateTimeField(null=True)
+    completed_at = models.DateTimeField(null=True)
+    time_taken = models.DurationField(null=True)
 
     def __str__(self):
         return self.address
@@ -111,6 +123,7 @@ class Domain(BaseModel):
         PENDING = "Pending"
         READY = "Ready"
         FAILED= "Failed"
+
     root = models.ForeignKey(RootDomain, on_delete=models.SET_NULL, null=True, blank=True)
     address = models.CharField(max_length=256)
     is_scraped = models.BooleanField(default=False)
