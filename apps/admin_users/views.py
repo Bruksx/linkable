@@ -23,6 +23,8 @@ from core.utils.helpers import get_ordering_from_request
 from backlinks.models import RootDomain, Website
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
+from django_q.tasks import async_task
+from core.services.tasks.ai import scrape_urls
 
 
 class UserCounts(APIView):
@@ -608,3 +610,111 @@ class MakeIneligibleAuthorPlus(GenericAPIView):
         website.author_access_state = Website.AuthorAccessEnum.INELIGIBLE.value
         website.save()
         return Response({"message": "ineligible"})
+
+
+
+
+class DomainViews(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @swagger_auto_schema(
+        operation_description="Ordering fields Options: `status`, `permission`, `urls_crawled`, `completed_at`, `created_at`, `started_at`, `time_taken`",
+        manual_parameters=[
+            openapi.Parameter(
+                "search", openapi.IN_QUERY, description="Search by root domain address", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_status", openapi.IN_QUERY, description="Filter by scrape status", type=openapi.TYPE_STRING,
+                enum=RootDomain.ScrapeStatus.choice_values()
+            ),
+            openapi.Parameter(
+                "filter_permission", openapi.IN_QUERY, description="Filter by permission", type=openapi.TYPE_STRING,
+                enum=RootDomain.PermissionEnum.choice_values()
+            ),
+        ],
+        responses={200: serializers.RootDomainAdminSerializer(many=True)}
+)
+    def get(self, request, *args, **kwargs):
+        root_domains = RootDomain.objects.all()
+        search = request.GET.get("search")
+        filter_status = request.GET.get("filter_status")
+        filter_permission = request.GET.get("filter_permission")
+        if search:
+            root_domains = root_domains.filter(address__icontains=search)
+        
+        if filter_status:
+            root_domains = root_domains.filter(scrape_status=filter_status)
+
+        if filter_permission:
+            root_domains = root_domains.filter(permission=filter_permission)
+        
+        sort_dict = {
+            "status": "scrape_status",
+            "permission": "permission",
+            "urls_crawled": "urls_crawled",
+            "completed_at": "completed_at",
+            "created_at": "created_at",
+            "started_at": "started_at",
+            "time_taken": "time_taken",
+        }
+
+        orders = get_ordering_from_request(
+            sort_dict=sort_dict,
+            request=request,
+            default_order=["-created_at"]
+        )
+        root_domains = root_domains.order_by(*orders)
+        page = self.paginate_queryset(root_domains)
+        data = serializers.RootDomainAdminSerializer(page, many=True).data
+        return self.get_paginated_response(data)
+
+
+class BlockDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, domain_uid, *args, **kwargs):
+        root_domain = get_object_or_404(RootDomain, uid=domain_uid)
+        root_domain.permission = RootDomain.PermissionEnum.BLOCKED.value
+        root_domain.save()
+        return Response({
+            "message": "success"
+        })
+
+
+class UnBlockDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, domain_uid, *args, **kwargs):
+        root_domain = get_object_or_404(RootDomain, uid=domain_uid)
+        root_domain.permission = RootDomain.PermissionEnum.ALLOWED.value
+        root_domain.save()
+        return Response({
+            "message": "success"
+        })
+    
+
+class RecrawlDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, domain_uid, *args, **kwargs):
+        root_domain = get_object_or_404(RootDomain, uid=domain_uid)
+        async_task(scrape_urls,
+            urls=[root_domain.address]
+        )
+        root_domain.scrape_status = RootDomain.ScrapeStatus.IN_PROGRESS.value
+        root_domain.save()
+        return Response({
+            "message": "success"
+        })
+
+
+class StopCrawlDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def post(self, request, domain_uid, *args, **kwargs):
+        root_domain = get_object_or_404(RootDomain, uid=domain_uid)
+        root_domain.scrape_status = None
+        root_domain.save()
+        return Response({
+            "message": "success"
+        })

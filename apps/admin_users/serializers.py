@@ -160,3 +160,9 @@ class AuthorPlusSerializer(serializers.ModelSerializer):
     class Meta:
         model = Website
         fields = ["uid", "url", "author_access_state", "author_access_request_timestamp", "created_at", "user"]
+
+
+class RootDomainAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RootDomain
+        fields = ["uid", "address", "scrape_status", "permission", "urls_crawled", "started_at", "completed_at", "time_taken", "created_at"]

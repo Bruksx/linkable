@@ -104,15 +104,20 @@ class RootDomain(BaseModel):
         COMPLETED = "Completed"
         IN_QUEUE = "In Queue"
         FAILED = "Failed"
+    
+    class PermissionEnum(BaseEnum):
+        ALLOWED = "Allowed"
+        BLOCKED = "Blocked"
 
     address = models.CharField(max_length=256)
     is_blocked_for_authors = models.BooleanField(default=False)
-    scrape_status = models.CharField(null=True)
+    scrape_status = models.CharField(null=True, choices=ScrapeStatus.choices())
     urls_crawled = models.IntegerField(null=True)
     forwarded_for_scraping = models.BooleanField(default=False)
     started_at = models.DateTimeField(null=True)
     completed_at = models.DateTimeField(null=True)
     time_taken = models.DurationField(null=True)
+    permission = models.CharField(default=PermissionEnum.ALLOWED.value, choices=PermissionEnum.choices())
 
     def __str__(self):
         return self.address
@@ -256,6 +261,7 @@ class Backlink(BaseModel):
     order_id = models.CharField(unique=True, null=True)
 
     backlink_on = models.URLField(max_length=512, null=True)
+    backlink_on_domain = models.ForeignKey(Domain, on_delete=models.SET_NULL, null=True)
     linking_to = models.URLField(max_length=512, null=True)
     anchor_text = models.CharField(max_length=512, null=True, blank=True)
     directions = models.TextField(null=True)

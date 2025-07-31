@@ -125,11 +125,9 @@ class AttachmentSerializer(serializers.ModelSerializer):
 
 class ResultSerializer(serializers.ModelSerializer):
     sentences = serializers.SerializerMethodField()
-    #is_added_to_cart = serializers.SerializerMethodField()
     is_requirements_edited = serializers.SerializerMethodField()
     available_author = serializers.SerializerMethodField()
     sent_author_request = serializers.SerializerMethodField()
-    #backlink_exists_on_domain = serializers.SerializerMethodField()
     backlink_exists_on_page = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
     backlink_exists = serializers.SerializerMethodField()
@@ -156,17 +154,10 @@ class ResultSerializer(serializers.ModelSerializer):
         return bool(obj.anchor_text or obj.directions)
     
     def get_backlink_exists_on_domain(self, obj: SearchResult):
-        domain_address = get_root_domain(obj.url)
-        return Backlink.objects.filter(
-                    Q(user=obj.ai_search.source.user) &
-                    (Q(search_result__domain=obj.domain | Q(backlink_on__icontains=domain_address)))
-                ).exists()
+        return obj.same_domain
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
-        return Backlink.objects.filter(
-                    user=obj.ai_search.source.user,
-                    search_result__url=obj.url,
-                ).exists()
+        return obj.same_page
     
     def get_price(self, obj: SearchResult):
         if obj.price:
@@ -181,11 +172,7 @@ class ResultSerializer(serializers.ModelSerializer):
             return str(obj.site.cost)"""
     
     def get_backlink_exists(self, obj: SearchResult):
-        domain_address = get_root_domain(obj.url)
-        return Backlink.objects.filter(
-                    Q(user=obj.ai_search.source.user) &
-                   (Q(search_result__domain=obj.domain) | Q(backlink_on__icontains=domain_address))
-                ).exists()
+        return obj.same_domain
     
     def get_available_author(self, obj: SearchResult):
         root_domain_url = get_root_domain(obj.url)
@@ -202,7 +189,7 @@ class ResultSerializer(serializers.ModelSerializer):
         ).exists()
     
     def get_has_comment(self, obj: SearchResult):
-        return Comment.objects.filter(search_result=obj).exists()
+        return obj.has_comments
     
     def get_your_link(self, obj: SearchResult):
         if not obj.your_link:
@@ -329,7 +316,6 @@ class AISearchDashboardSerializer(serializers.ModelSerializer):
 
 
 class AISearchFilterSerializer(serializers.Serializer):
-    existing_backlinks = serializers.ChoiceField(choices=ExistingBacklinkTypes.choices())
     shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
     type = serializers.ChoiceField(choices=SearchType.choices())
     """status = serializers.ChoiceField(

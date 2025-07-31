@@ -1,41 +1,48 @@
+import uuid
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import (
+    Q, F, Case, When, Value, Exists, OuterRef,
+    CharField, IntegerField
+)
+from django.db.models.expressions import RawSQL
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
+from django_q.tasks import async_task
 from rest_framework.views import APIView
+from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import (
-    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
-)
-from django.db.models import Case, When, Value, CharField, F, IntegerField
-from .service import (
-    create_search_result_csv_response, update_site_statuses, check_user_backlinks
-)
+
+from core.mixins import ValidateSerializerMixin
+from core.pagination import MediumPagination
+from core.emails import send_collaboration_email
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
-from . import serializers
-from rest_framework.generics import GenericAPIView
-from core.mixins import ValidateSerializerMixin
-from core.utils.helpers import get_ordering_from_request
-
-from django.shortcuts import get_object_or_404
-from django.db import transaction
-from django.db.models import Q, Exists, OuterRef
-from django.http import FileResponse
-from django.db.models.expressions import RawSQL
-from django.utils import timezone
-import uuid
-from django_q.tasks import async_task
-from core.utils.domain import get_domain, get_root_domain
-from . import enums as backlink_enums
-from accounts.models import CartItem, User, UserPlan
-from core.utils.screenshot import save_screenshot
-from core.pagination import MediumPagination
-from accounts.enums import PlanStatus
-from datetime import timedelta
 from core.services.ai import ai_results_fetcher
-from authors.models import RequestedLink, LinkICanBuild
+from core.services.tasks.ai import scrape_urls, fetch_search_results
+from backlinks.service import create_search_result_csv_response, update_site_statuses, check_user_backlinks, create_domain_and_root
+from core.utils.domain import get_domain, get_root_domain
 from core.utils.helpers import get_ordering_from_request
-from core.emails import send_collaboration_email
+from core.utils.screenshot import save_screenshot
+
+from . import serializers
+from . import enums as backlink_enums
+from .models import (
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite,
+    UserSearch, Backlink, UserSite, RootDomain, Folder, StarredSearch, Collaborator,
+    AIUsage, Comment, Attachment, UserBacklink
+)
+from accounts.enums import PlanStatus
+from accounts.models import CartItem, User, UserPlan
+from authors.models import RequestedLink, LinkICanBuild
 from notifications.services import NotificationService
+
 
 
 # Create your views here.
@@ -589,6 +596,43 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AISearchFilterSerializer
 
+    @swagger_auto_schema(
+        tags=["AI Search"],
+        operation_description="""
+            Retrieve paginated AI search results with filtering, backlink annotations, and cart status.
+            Ordering field. Options: `sort_anchor_text`, `sort_price`, `sort_type`. ASC for ascending, DESC for descending
+        """,
+        manual_parameters=[
+            openapi.Parameter(
+                name="type",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.SearchType.choice_values(),
+                description="Filter by interest type"
+            ),
+            openapi.Parameter(
+                name="backlink_filter",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.ExistingBacklinkTypes.choice_values(),
+                description="Filter by existing backlink type"
+            ),
+            openapi.Parameter(
+                name="shopping_cart",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.CartTypes.choice_values(),
+                description="Filter by shopping cart status"
+            ),
+            openapi.Parameter(
+                name="search",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                description="search; backlink_on, linking_to, anchor_text"
+            ),
+        ],
+        responses={200: serializers.ResultSerializer(many=True)}
+    )
     def get(self, request, ai_search_uid ,**args):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
@@ -609,6 +653,24 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             *orders
         ).prefetch_related("cartitem_set")
 
+        results = results.annotate(
+            same_domain=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(Q(backlink_on_domain=OuterRef("domain")) | Q(search_result__domain=OuterRef("domain")) )
+                )
+            ),
+            same_page=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(backlink_on=OuterRef("url"))
+                )
+            ),
+            has_comments=Exists(
+                Comment.objects.filter(search_result__id=OuterRef("id"))
+            )
+        )
+
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
             results = results.filter(is_interested=True)
@@ -617,25 +679,11 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         elif type_ == backlink_enums.SearchType.OPPORTUNITIES.value:
             results = results.filter(is_interested=None)
 
-        existing_backlinks = request.GET.get("existing_backlinks")
-        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
-            results = results.annotate(
-                same_domain=Exists(Backlink.objects.filter(
-                    user=user, 
-                    search_result__domain=OuterRef("domain"))
-                )
-            ).filter(
-                same_domain=False
-            )
-        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
-            results = results.annotate(
-                same_page=Exists(Backlink.objects.filter(
-                    user=user,
-                    search_result__url=OuterRef("url"))
-                )
-            ).filter(
-                same_page=False
-            )
+        backlink_filter = request.GET.get("backlink_filter")
+        if backlink_filter == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
+            results = results.filter(same_domain=True)
+        if backlink_filter == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
+            results = results.filter(same_page=True)
 
         shopping_cart = valid_data.get("shopping_cart")
         if shopping_cart == backlink_enums.CartTypes.IN_CART.value:
@@ -655,6 +703,14 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                 ))
             ).filter(
                 in_cart=False
+            )
+        
+        search = request.GET.get("search")
+        if search:
+            results = results.filter(
+                Q(url__iconatins=search) |
+                Q(your_link__iconatins=search) |
+                Q(anchor_text__iconatins=search) 
             )
             
         results = results.prefetch_related("backlink_set")
@@ -774,7 +830,7 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
                 image=attch
             )
             attachment.save()
-
+        _, domain = create_domain_and_root(search_result.url)
         Backlink.objects.create(
             user=request.user,
             search_result=search_result,
@@ -783,6 +839,7 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
             backlink_on=search_result.url,
             linking_to=valid_data.get("linking_to"),
             order_id=Backlink.get_new_order_id(),
+            backlink_on_domain=domain
         )
         return Response({
             "details": "added to backlinks"
@@ -865,6 +922,20 @@ class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
         search_result_uids = valid_data.get("search_result_uids")
         search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
         search_results.update(is_interested=False)
+        return Response({
+            "details": "Success"
+        })
+
+
+class SearchResultOpportunity(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.UpdateSearchResultsSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data.get("search_result_uids")
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        search_results.update(is_interested=None)
         return Response({
             "details": "Success"
         })
@@ -1147,9 +1218,11 @@ class BacklinkViews(GenericAPIView):
                 return Response({
                     "details": f"{root_domain}: You can only add backlinks for websites listed in My Websites." 
                 }, 403)
+            _, domain = create_domain_and_root(obj["backlink_on"])
             backlink = Backlink(
                 user=request.user,
                 backlink_on = obj["backlink_on"],
+                backlink_on_domain=domain,
                 linking_to = obj["linking_to"],
                 anchor_text = obj["anchor_text"],
                 price = obj.get("price"),

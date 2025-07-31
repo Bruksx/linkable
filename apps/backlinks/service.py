@@ -7,7 +7,7 @@ import io
 from django.http import HttpResponse
 from django.db.models import F
 from accounts.models import User, Subscription, UserPlan
-from core.utils.domain import get_domain, get_root_domain
+from core.utils.domain import get_domain, get_root_domain, get_url_variants
 import httpx
 import asyncio
 from bs4 import BeautifulSoup
@@ -103,6 +103,7 @@ def update_website_statuses(user: User):
                     website.is_removed = False
                     website.save()
 
+
 def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
     """
     Given a URL, extract the domain and root domain, ensure both exist in the database,
@@ -137,19 +138,21 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
 
 
 def find_link(html_str: str, target_link):
+    variants = get_url_variants(target_link)
     soup = BeautifulSoup(html_str, "html.parser")
     for a_tag in soup.find_all("a", href=True):
-        if target_link in a_tag["href"]:
+        href = a_tag["href"]
+        if href in variants:
             return True
 
-async def run_headless_check(browser: Browser, backlink):
-    ua = (
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
-    )
-    page = await browser.new_page(user_agent=ua)
+async def run_headless_check(browser: Browser, backlink:Backlink):
+    page = await browser.new_page()
     await page.goto(backlink.backlink_on, wait_until="domcontentloaded")
-    link = page.locator(f'a[href="{backlink.linking_to}"]')
-    return link
+    for variant in get_url_variants(backlink.linking_to):
+        link = await page.query_selector(f'a[href="{variant}"]')
+        logger.debug(f"{link=}")
+        if link:
+            return link
 
 
 async def run_check(backlink: Backlink, browser: Browser) -> bool:
@@ -185,7 +188,7 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
                     logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
-                    link = run_headless_check(browser, backlink)
+                    link = await run_headless_check(browser, backlink)
                     if link:
                         logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
                         backlink.check_count = F("check_count") + 1
@@ -237,7 +240,7 @@ async def start_async(backlinks):
         if WEBKIT_EXECUTABLE_PATH:
             browser = await playwright.webkit.launch(executable_path=WEBKIT_EXECUTABLE_PATH)
         else:
-            browser = await playwright.webkit.launch()
+            browser = await playwright.firefox.launch()
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
         await browser.close()
