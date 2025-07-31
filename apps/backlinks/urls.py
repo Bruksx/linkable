@@ -38,6 +38,7 @@ urlpatterns = [
     path("ai-search/result/<search_result_uid>/interested-all", views.MoveAllToInterested.as_view()),
     path("ai-search/result/<search_result_uid>/not-interested-all", views.MoveAllToNotInterested.as_view()),
     path("ai-search/result/<search_result_uid>/delete-attachments", views.DeleteSearchResultAttachments.as_view()),
+    path("ai-search/result/opportunity", views.SearchResultOpportunity.as_view()),
     path("ai-search/result/add-to-cart", views.AddSearchResultsToCart.as_view()),
     path("ai-search/result/interested", views.SearchResultInterested.as_view()),
     path("ai-search/result/not-interested", views.SearchResultNotInterested.as_view()),

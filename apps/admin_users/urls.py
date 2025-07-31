@@ -29,4 +29,9 @@ urlpatterns = [
     path("author-plus/", views.AuthorPlusViews.as_view()),
     path("author-plus/<website_uid>/enable", views.EnableAuthorPlus.as_view()),
     path("author-plus/<website_uid>/ineligible", views.MakeIneligibleAuthorPlus.as_view()),
+    path("domains/", views.DomainViews.as_view()),
+    path("domains/<domain_uid>/recrawl", views.RecrawlDomain.as_view()),
+    path("domains/<domain_uid>/stop-crawl", views.StopCrawlDomain.as_view()),
+    path("domains/<domain_uid>/block", views.BlockDomain.as_view()),
+    path("domains/<domain_uid>/unblock", views.UnBlockDomain.as_view()),
 ]
