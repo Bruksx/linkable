@@ -166,3 +166,7 @@ class RootDomainAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = RootDomain
         fields = ["uid", "address", "scrape_status", "permission", "urls_crawled", "started_at", "completed_at", "time_taken", "created_at"]
+
+
+class MutateAurthorPlusSerializer(serializers.Serializer):
+    website_uids = serializers.ListField(child=serializers.UUIDField())

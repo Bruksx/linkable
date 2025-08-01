@@ -26,6 +26,7 @@ from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from core.services.ai import ai_results_fetcher
 from core.services.tasks.ai import scrape_urls, fetch_search_results
+from core.tags import AI_SEARCH
 from backlinks.service import create_search_result_csv_response, update_site_statuses, check_user_backlinks, create_domain_and_root
 from core.utils.domain import get_domain, get_root_domain
 from core.utils.helpers import get_ordering_from_request
@@ -630,6 +631,13 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                 type=openapi.TYPE_STRING,
                 description="search; backlink_on, linking_to, anchor_text"
             ),
+            openapi.Parameter(
+                name="activity",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.Ba,
+                description="Filter by activity"
+            ),
         ],
         responses={200: serializers.ResultSerializer(many=True)}
     )
@@ -708,10 +716,19 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         search = request.GET.get("search")
         if search:
             results = results.filter(
-                Q(url__iconatins=search) |
-                Q(your_link__iconatins=search) |
-                Q(anchor_text__iconatins=search) 
+                Q(url__icontains=search) |
+                Q(your_link__icontains=search) |
+                Q(anchor_text__icontains=search) 
             )
+        
+        activity = request.GET.get("activity")
+        if activity == backlink_enums.SearchResultActivityEnum.EDITED_OPPORTUNITIES.value:
+            results = results.filter(
+                Q(anchor_text__isnull=False) | Q(directions__isnull=False)
+            )
+        
+        if activity == backlink_enums.SearchResultActivityEnum.WITH_COMMENTS:
+            results = results.filter(has_comments=True)
             
         results = results.prefetch_related("backlink_set")
         page = self.paginate_queryset(results)
@@ -981,6 +998,13 @@ class SearchResultViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.PutUpdateSearchResultSerializer()
 
+
+    @swagger_auto_schema(
+        tags=[AI_SEARCH],
+        operation_summary="Update a Search Result (Full)",
+        request_body=serializers.PutUpdateSearchResultSerializer,
+        responses={200: serializers.ResultSerializer}
+    )
     @transaction.atomic
     def put(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
@@ -1019,6 +1043,12 @@ class SearchResultViews(GenericAPIView):
             }, 403)
         return Response(serializers.ResultSerializer(search_result).data)
     
+    @swagger_auto_schema(
+        tags=[AI_SEARCH],
+        operation_summary="Update a Search Result (Partial)",
+        request_body=serializers.PatchUpdateSearchResultSerializer,
+        responses={200: serializers.ResultSerializer}
+    )
     @transaction.atomic
     def patch(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
@@ -1055,7 +1085,22 @@ class SearchResultViews(GenericAPIView):
                 "details": "Not allowed"
             }, 403)
         return Response(serializers.ResultSerializer(search_result).data)
-
+    
+    @swagger_auto_schema(
+        tags=[AI_SEARCH],
+        operation_summary="Retrieve a Search Result",
+        responses={200: serializers.ResultSerializer}
+    )
+    def get(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        collaborator = Collaborator.objects.filter(user=user, search_result=search_result).exists()
+        if not collaborator:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        data = serializers.ResultSerializer(search_result).data
+        return Response(data)
 
 
 class DeleteSearchResultAttachments(GenericAPIView):

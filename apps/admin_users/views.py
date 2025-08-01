@@ -595,6 +595,42 @@ class EnableAuthorPlus(GenericAPIView):
         return Response({"details": "enabled"})
 
 
+class BulkEnableAuthorPlus(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @swagger_auto_schema(
+        operation_description="Enable Author Plus access for a website.",
+        responses={200: openapi.Response(
+            description="Successfully enabled Author Plus access.",
+            examples={"application/json": {"message": "enabled"}}
+        )}
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.MutateAurthorPlusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        websites = Website.objects.filter(uid__in=serializer.validated_data["website_uids"])
+        websites.update(author_access_state=Website.AuthorAccessEnum.ENABLED.value)
+        return Response({"details": "enabled"})
+
+
+class BulkMakeIneligibleAuthorPlus(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @swagger_auto_schema(
+        operation_description="Disable Author Plus access for a website.",
+        responses={200: openapi.Response(
+            description="Successfully enabled Author Plus access.",
+            examples={"application/json": {"message": "ineligible"}}
+        )}
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.MutateAurthorPlusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        websites = Website.objects.filter(uid__in=serializer.validated_data["website_uids"])
+        websites.update(author_access_state=Website.AuthorAccessEnum.INELIGIBLE.value)
+        return Response({"details": "enabled"})
+
+
 class MakeIneligibleAuthorPlus(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 

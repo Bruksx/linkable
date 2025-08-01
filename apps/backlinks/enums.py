@@ -60,3 +60,9 @@ class WebsiteState(BaseEnum):
 class AISearchState(BaseEnum):
     SAVED = "saved"
     HIDDEN = "hidden"
+
+
+class SearchResultActivityEnum(BaseEnum):
+    SHOW_ALL = "show all"
+    EDITED_OPPORTUNITIES = "edited opportunities"
+    WITH_COMMENTS = "with comments"
