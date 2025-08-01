@@ -635,7 +635,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                 name="activity",
                 in_=openapi.IN_QUERY,
                 type=openapi.TYPE_STRING,
-                enum=backlink_enums.Ba,
+                enum=backlink_enums.SearchResultActivityEnum.choice_values(),
                 description="Filter by activity"
             ),
         ],
