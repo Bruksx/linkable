@@ -352,13 +352,24 @@ class BacklinkSerializer(serializers.ModelSerializer):
     linking_to = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
+    search_result_uid = serializers.SerializerMethodField()
+    ai_search_uid = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
         fields = [
             "uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to",
-            "attachments", "created_at", "created_by",
+            "attachments", "created_at", "search_result_uid", "ai_search_uid", "created_by",
         ]
+    
+    def get_search_result_uid(self, obj:Backlink):
+        if obj.search_result:
+            return str(obj.search_result.uid)
+        
+    def get_ai_search_uid(self, obj:Backlink):
+        if obj.search_result:
+            if obj.search_result.ai_search:
+                return str(obj.search_result.ai_search.uid)
 
     def get_anchor_text(self, obj: Backlink):
         if obj.search_result:
