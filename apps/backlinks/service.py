@@ -150,8 +150,8 @@ async def run_headless_check(browser: Browser, backlink:Backlink):
     await page.goto(backlink.backlink_on, wait_until="domcontentloaded")
     for variant in get_url_variants(backlink.linking_to):
         link = await page.query_selector(f'a[href="{variant}"]')
-        logger.debug(f"{link=}")
         if link:
+            logger.debug(f"{link=}")
             return link
 
 
@@ -176,8 +176,15 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         found = find_link(response.content, backlink.linking_to)
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
-                            backlink.check_count = F("check_count") + 1
-                            backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                            link = await run_headless_check(browser, backlink)
+                            if link:
+                                logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
+                                backlink.check_count = F("check_count") + 1
+                                backlink.status = BacklinkStatus.LIVE.value
+                            else:
+                                logger.debug(f"{backlink.backlink_on} link not found in HEADLESS mode")
+                                backlink.check_count = F("check_count") + 1
+                                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                         else:
                             logger.debug(f"{backlink.backlink_on} link found")
                             backlink.check_count = F("check_count") + 1
@@ -187,7 +194,6 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
-                    logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
                     link = await run_headless_check(browser, backlink)
                     if link:
                         logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
@@ -212,6 +218,16 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
             
+            except httpx.ReadTimeout:
+                logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
+                link = run_headless_check(browser, backlink)
+                if link:
+                    logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
+                    backlink.check_count = F("check_count") + 1
+                    backlink.status = BacklinkStatus.LIVE.value
+                else:
+                    backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                    backlink.check_count = F("check_count") + 1
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
@@ -241,19 +257,18 @@ async def start_async(backlinks):
             browser = await playwright.webkit.launch(executable_path=WEBKIT_EXECUTABLE_PATH)
         else:
             browser = await playwright.firefox.launch()
+            
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
         await browser.close()
 
 
 def check_user_backlinks(user: User, backlinks: list[Backlink] = []):
-    logger.debug(f"{user=} {user.available_backlink_checks=}")
     available_checks = user.available_backlink_checks
     if available_checks <= 0:
         return
 
     async def orchestrate():
-        logger.debug("Fetching last plan and backlinks...")
         last_plan = await get_last_plan(user)
         if not last_plan:
             return
