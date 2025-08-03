@@ -597,6 +597,7 @@ class EnableAuthorPlus(GenericAPIView):
 
 class BulkEnableAuthorPlus(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.MutateAurthorPlusSerializer
 
     @swagger_auto_schema(
         operation_description="Enable Author Plus access for a website.",
@@ -615,6 +616,7 @@ class BulkEnableAuthorPlus(GenericAPIView):
 
 class BulkMakeIneligibleAuthorPlus(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.MutateAurthorPlusSerializer
 
     @swagger_auto_schema(
         operation_description="Disable Author Plus access for a website.",
@@ -633,6 +635,7 @@ class BulkMakeIneligibleAuthorPlus(GenericAPIView):
 
 class MakeIneligibleAuthorPlus(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.MutateAurthorPlusSerializer
 
     @swagger_auto_schema(
         operation_description="Mark a website as ineligible for Author Plus access.",
@@ -717,6 +720,20 @@ class BlockDomain(GenericAPIView):
         })
 
 
+class BulkBlockDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.MutateDomianSerializer
+
+    def post(self, request,  *args, **kwargs):
+        serializer = serializers.MutateDomianSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
+        root_domains.update(permission=RootDomain.PermissionEnum.BLOCKED.value)
+        return Response({
+            "message": "success"
+        })
+
+
 class UnBlockDomain(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
@@ -724,6 +741,20 @@ class UnBlockDomain(GenericAPIView):
         root_domain = get_object_or_404(RootDomain, uid=domain_uid)
         root_domain.permission = RootDomain.PermissionEnum.ALLOWED.value
         root_domain.save()
+        return Response({
+            "message": "success"
+        })
+
+
+class BulkUnBlockDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.MutateDomianSerializer
+
+    def post(self, request,  *args, **kwargs):
+        serializer = serializers.MutateDomianSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
+        root_domains.update(permission=RootDomain.PermissionEnum.ALLOWED.value)
         return Response({
             "message": "success"
         })
@@ -744,6 +775,20 @@ class RecrawlDomain(GenericAPIView):
         })
 
 
+class BulkRecrawlDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.MutateDomianSerializer
+
+    def post(self, request,  *args, **kwargs):
+        serializer = serializers.MutateDomianSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
+        root_domains.update(scrape_status=RootDomain.ScrapeStatus.IN_PROGRESS.value)
+        return Response({
+            "message": "success"
+        })
+
+
 class StopCrawlDomain(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
@@ -751,6 +796,20 @@ class StopCrawlDomain(GenericAPIView):
         root_domain = get_object_or_404(RootDomain, uid=domain_uid)
         root_domain.scrape_status = None
         root_domain.save()
+        return Response({
+            "message": "success"
+        })
+
+
+class BulkStopCrawlDomain(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = serializers.MutateDomianSerializer
+
+    def post(self, request,  *args, **kwargs):
+        serializer = serializers.MutateDomianSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
+        root_domains.update(scrape_status=None)
         return Response({
             "message": "success"
         })

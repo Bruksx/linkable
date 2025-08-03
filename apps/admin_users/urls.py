@@ -36,4 +36,8 @@ urlpatterns = [
     path("domains/<domain_uid>/stop-crawl", views.StopCrawlDomain.as_view()),
     path("domains/<domain_uid>/block", views.BlockDomain.as_view()),
     path("domains/<domain_uid>/unblock", views.UnBlockDomain.as_view()),
+    path("domains/recrawl", views.BulkRecrawlDomain.as_view()),
+    path("domains/stop-crawl", views.BulkStopCrawlDomain.as_view()),
+    path("domains/block", views.BulkBlockDomain.as_view()),
+    path("domains/unblock", views.BulkUnBlockDomain.as_view()),
 ]

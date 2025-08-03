@@ -727,7 +727,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
                 Q(anchor_text__isnull=False) | Q(directions__isnull=False)
             )
         
-        if activity == backlink_enums.SearchResultActivityEnum.WITH_COMMENTS:
+        if activity == backlink_enums.SearchResultActivityEnum.WITH_COMMENTS.value:
             results = results.filter(has_comments=True)
             
         results = results.prefetch_related("backlink_set")
@@ -996,7 +996,7 @@ class MoveAllToNotInterested(GenericAPIView):
 
 class SearchResultViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
-    serializer_class = serializers.PutUpdateSearchResultSerializer()
+    serializer_class = serializers.PutUpdateSearchResultSerializer
 
 
     @swagger_auto_schema(
@@ -1093,8 +1093,28 @@ class SearchResultViews(GenericAPIView):
     )
     def get(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
-        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
-        collaborator = Collaborator.objects.filter(user=user, search_result=search_result).exists()
+        search_result = SearchResult.objects.filter(uid=search_result_uid).annotate(
+            same_domain=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(Q(backlink_on_domain=OuterRef("domain")) | Q(search_result__domain=OuterRef("domain")) )
+                )
+            ),
+            same_page=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(backlink_on=OuterRef("url"))
+                )
+            ),
+            has_comments=Exists(
+                Comment.objects.filter(search_result__id=OuterRef("id"))
+            )
+        ).first()
+        if not search_result:
+            return Response({
+                "details": "Search result not found"
+            }, 404)
+        collaborator = Collaborator.objects.filter(user=user, ai_search=search_result.ai_search).exists()
         if not collaborator:
             return Response({
                 "details": "Not allowed"
