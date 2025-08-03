@@ -170,3 +170,7 @@ class RootDomainAdminSerializer(serializers.ModelSerializer):
 
 class MutateAurthorPlusSerializer(serializers.Serializer):
     website_uids = serializers.ListField(child=serializers.UUIDField())
+
+
+class MutateDomianSerializer(serializers.Serializer):
+    domain_uids = serializers.ListField(child=serializers.UUIDField())

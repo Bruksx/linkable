@@ -316,12 +316,12 @@ class AISearchDashboardSerializer(serializers.ModelSerializer):
 
 
 class AISearchFilterSerializer(serializers.Serializer):
-    shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
-    type = serializers.ChoiceField(choices=SearchType.choices())
-    """status = serializers.ChoiceField(
+    shopping_cart = serializers.ChoiceField(choices=CartTypes.choices(), required=False)
+    type = serializers.ChoiceField(choices=SearchType.choices(), required=False)
+    status = serializers.ChoiceField(
         choices=["All", "Starred", "Not Starred"],
         required=False,
-    )"""
+    )
     sort_by = serializers.ChoiceField(
         choices=["newest to oldest", "oldest to newest", "last modified"],
         required=False,
