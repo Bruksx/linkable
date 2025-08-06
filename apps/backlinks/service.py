@@ -153,6 +153,7 @@ async def run_headless_check(browser: Browser, backlink:Backlink):
         if link:
             logger.debug(f"{link=}")
             return link
+    await page.close()
 
 
 async def run_check(backlink: Backlink, browser: Browser) -> bool:
