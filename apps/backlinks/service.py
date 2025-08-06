@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 from asgiref.sync import async_to_sync
 import logging
 from playwright.async_api import async_playwright, Browser
-from config.settings import FIREFOX_EXECUTABLE_PATH
+from config.settings import FIREFOX_EXECUTABLE_PATH, WEBKIT_EXECUTABLE_PATH
 from asgiref.sync import sync_to_async
 
 
@@ -164,7 +164,7 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                 response = await client.get(
                     backlink.backlink_on,
                     timeout=httpx.Timeout(
-                        connect=30.0, 
+                        connect=10.0, 
                         read=10.0,
                         write=10.0,
                         pool=10.0,
@@ -253,10 +253,10 @@ def get_backlinks(user, available_checks):
 
 async def start_async(backlinks):
     async with async_playwright() as playwright:
-        if FIREFOX_EXECUTABLE_PATH:
-            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH)
+        if WEBKIT_EXECUTABLE_PATH:
+            browser = await playwright.webkit.launch(executable_path=WEBKIT_EXECUTABLE_PATH)
         else:
-            browser = await playwright.firefox.launch()
+            browser = await playwright.webkit.launch()
             
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
