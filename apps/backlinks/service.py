@@ -167,7 +167,7 @@ def update_headless_check(link, backlink:Backlink):
 
 async def run_check(backlink: Backlink, browser: Browser) -> bool:
     logger.debug("checking")
-    semaphore = asyncio.Semaphore(200)
+    semaphore = asyncio.Semaphore(20)
     async with semaphore:
         async with httpx.AsyncClient() as client:
             try:
