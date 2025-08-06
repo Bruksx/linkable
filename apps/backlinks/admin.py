@@ -3,6 +3,7 @@ from .models import (
     Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, UserWebsite,
     UserSite, RootDomain, StarredSearch, Collaborator, UserBacklinkCheck
 )
+from .enums import BacklinkStatus
 from django.contrib import messages
 
 
@@ -38,10 +39,10 @@ class UserBacklinkCheckAdmin(admin.ModelAdmin):
 
 
 def update_to_not_run(modeladmin, request, queryset):
-    updated = queryset.update(status='published')
+    updated = queryset.update(status=BacklinkStatus.CHECK_NOT_RUN.value)
     modeladmin.message_user(
         request,
-        f"{updated} item(s) marked as published.",
+        f"{updated} item(s) marked as not run.",
         messages.SUCCESS
     )
     
