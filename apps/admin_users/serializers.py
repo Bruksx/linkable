@@ -10,14 +10,28 @@ from accounts.enums import TypeChoice
 from drf_extra_fields.fields import Base64ImageField
 
 
+class SubscriptionMiniSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Subscription
+        fields = ["uid", "plan"]
+
+
 class UserListSerializer(serializers.ModelSerializer):
     links_requested = serializers.SerializerMethodField()
     links_built = serializers.SerializerMethodField()
+    plan = SubscriptionMiniSerializer()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Add context to nested serializer if `plan` exists
+        if hasattr(self, 'fields') and 'plan' in self.fields:
+            self.fields['plan'].context.update(self.context)
+
     class Meta:
         model = User
         fields = [
             "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login",
-            "ip_address"
+            "ip_address", "plan"
         ]
     
     def get_links_requested(self, obj: User):

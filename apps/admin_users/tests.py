@@ -3,6 +3,7 @@ from backlinks.factories import WebsiteFactory
 from backlinks.models import Website
 from rest_framework.test import APITestCase
 from accounts.enums import TypeChoice
+from unittest.mock import patch
 
 
 class AuthorPlusViewsTests(APITestCase):
@@ -84,3 +85,36 @@ class MakeIneligibleAuthorPlusStatusTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.website.refresh_from_db()
         self.assertEqual(self.website.author_access_state, Website.AuthorAccessEnum.INELIGIBLE.value)
+
+
+class UserListViewTests(APITestCase):
+    def setUp(self):
+        self.admin_user = UserFactory.create(type="admin")
+        self.client.force_authenticate(user=self.admin_user)
+        self.url = "/admin/users"
+
+    def test_get_user_list(self):
+        UserFactory.create()
+        UserFactory.create()
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("results", response.data)
+        self.assertGreaterEqual(len(response.data["results"]), 2)
+
+    def test_get_user_list_with_search(self):
+        UserFactory.create(email="searchme@example.com", first_name="Find", last_name="Me", type="author")
+        url_params = f"search=find"
+        response = self.client.get(self.url, QUERY_STRING=url_params)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(any("Find" in u["first_name"] for u in response.data["results"]))
+
+    def test_get_user_list_with_type_filter(self):
+        UserFactory.create(email="filtered@example.com",  type="admin")
+        url_params = "type=admin"
+        response = self.client.get(self.url, QUERY_STRING=url_params)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(all(u["type"] == "admin" for u in response.data["results"]))
