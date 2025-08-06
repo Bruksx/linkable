@@ -1300,6 +1300,7 @@ class BacklinkViews(GenericAPIView):
             user, 
             backlinks=created_backlinks,
         )
+        #check_user_backlinks(user, created_backlinks)
         #check_user_backlinks(user, backlinks=created_backlinks)
         return Response({
             "backlink": serializers.BacklinkSerializer(created_backlinks, many=True).data
