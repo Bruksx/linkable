@@ -177,7 +177,7 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         found = find_link(response.content, backlink.linking_to)
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
-                            """link = await run_headless_check(browser, backlink)
+                            link = await run_headless_check(browser, backlink)
                             if link:
                                 logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
                                 backlink.check_count = F("check_count") + 1
@@ -185,7 +185,7 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                             else:
                                 logger.debug(f"{backlink.backlink_on} link not found in HEADLESS mode")
                                 backlink.check_count = F("check_count") + 1
-                                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value"""
+                                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                         else:
                             logger.debug(f"{backlink.backlink_on} link found")
                             backlink.check_count = F("check_count") + 1
@@ -195,24 +195,24 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
-                    """link = await run_headless_check(browser, backlink)
+                    link = await run_headless_check(browser, backlink)
                     if link:
                         logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
                         backlink.check_count = F("check_count") + 1
                         backlink.status = BacklinkStatus.LIVE.value
                     else:
                         backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                        backlink.check_count = F("check_count") + 1"""
+                        backlink.check_count = F("check_count") + 1
             except httpx.ReadTimeout:
                 logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
                 link = run_headless_check(browser, backlink)
-                """if link:
+                if link:
                     logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
                     backlink.check_count = F("check_count") + 1
                     backlink.status = BacklinkStatus.LIVE.value
                 else:
                     backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                    backlink.check_count = F("check_count") + 1"""
+                    backlink.check_count = F("check_count") + 1
 
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
@@ -221,14 +221,14 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
             
             except httpx.ReadTimeout:
                 logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
-                """link = run_headless_check(browser, backlink)
+                link = run_headless_check(browser, backlink)
                 if link:
                     logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
                     backlink.check_count = F("check_count") + 1
                     backlink.status = BacklinkStatus.LIVE.value
                 else:
                     backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                    backlink.check_count = F("check_count") + 1"""
+                    backlink.check_count = F("check_count") + 1
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
