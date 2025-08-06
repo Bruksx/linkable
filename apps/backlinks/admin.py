@@ -3,6 +3,8 @@ from .models import (
     Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, UserWebsite,
     UserSite, RootDomain, StarredSearch, Collaborator, UserBacklinkCheck
 )
+from django.contrib import messages
+
 
 class UserSiteAdmin(admin.ModelAdmin):
     list_display = ("user", "site", "is_used")
@@ -35,9 +37,18 @@ class UserBacklinkCheckAdmin(admin.ModelAdmin):
     list_display = ("user", )
 
 
+def update_to_not_run(modeladmin, request, queryset):
+    updated = queryset.update(status='published')
+    modeladmin.message_user(
+        request,
+        f"{updated} item(s) marked as published.",
+        messages.SUCCESS
+    )
+    
 class BacklinkAdmin(admin.ModelAdmin):
     list_display = ("user", "linking_to", "backlink_on", "status", "check_count", )
     list_per_page = 200
+    actions = (update_to_not_run, )
 
 
 class SearchResultAdmin(admin.ModelAdmin):

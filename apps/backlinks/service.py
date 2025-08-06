@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 from asgiref.sync import async_to_sync
 import logging
 from playwright.async_api import async_playwright, Browser
-from config.settings import WEBKIT_EXECUTABLE_PATH
+from config.settings import FIREFOX_EXECUTABLE_PATH
 from asgiref.sync import sync_to_async
 
 
@@ -253,8 +253,8 @@ def get_backlinks(user, available_checks):
 
 async def start_async(backlinks):
     async with async_playwright() as playwright:
-        if WEBKIT_EXECUTABLE_PATH:
-            browser = await playwright.webkit.launch(executable_path=WEBKIT_EXECUTABLE_PATH)
+        if FIREFOX_EXECUTABLE_PATH:
+            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH)
         else:
             browser = await playwright.firefox.launch()
             
