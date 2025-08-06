@@ -147,14 +147,23 @@ def find_link(html_str: str, target_link):
 
 async def run_headless_check(browser: Browser, backlink:Backlink):
     page = await browser.new_page()
-    await page.goto(backlink.backlink_on, wait_until="domcontentloaded")
+    await page.goto(backlink.backlink_on)
+    await asyncio.sleep(10)
     for variant in get_url_variants(backlink.linking_to):
         link = await page.query_selector(f'a[href="{variant}"]')
         if link:
             logger.debug(f"{link=}")
             return link
     await page.close()
+        
 
+def update_headless_check(link, backlink:Backlink):
+    if link:
+        logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
+        backlink.status = BacklinkStatus.LIVE.value
+    else:
+        logger.debug(f"{backlink.backlink_on} link not found in HEADLESS mode")
+        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
 
 async def run_check(backlink: Backlink, browser: Browser) -> bool:
     logger.debug("checking")
@@ -178,17 +187,9 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
                             link = await run_headless_check(browser, backlink)
-                            if link:
-                                logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
-                                backlink.check_count = F("check_count") + 1
-                                backlink.status = BacklinkStatus.LIVE.value
-                            else:
-                                logger.debug(f"{backlink.backlink_on} link not found in HEADLESS mode")
-                                backlink.check_count = F("check_count") + 1
-                                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                            update_headless_check(link, backlink)
                         else:
                             logger.debug(f"{backlink.backlink_on} link found")
-                            backlink.check_count = F("check_count") + 1
                             backlink.status = BacklinkStatus.LIVE.value
                     else:
                         logger.debug(f"{backlink.backlink_on} no linking to")
@@ -196,23 +197,11 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
                     link = await run_headless_check(browser, backlink)
-                    if link:
-                        logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
-                        backlink.check_count = F("check_count") + 1
-                        backlink.status = BacklinkStatus.LIVE.value
-                    else:
-                        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                        backlink.check_count = F("check_count") + 1
+                    update_headless_check(link, backlink)
             except httpx.ReadTimeout:
                 logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
-                link = run_headless_check(browser, backlink)
-                if link:
-                    logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
-                    backlink.check_count = F("check_count") + 1
-                    backlink.status = BacklinkStatus.LIVE.value
-                else:
-                    backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                    backlink.check_count = F("check_count") + 1
+                link = await run_headless_check(browser, backlink)
+                update_headless_check(link, backlink)
 
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
@@ -222,13 +211,7 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
             except httpx.ReadTimeout:
                 logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
                 link = run_headless_check(browser, backlink)
-                if link:
-                    logger.debug(f"{backlink.backlink_on} link found in HEADLESS mode")
-                    backlink.check_count = F("check_count") + 1
-                    backlink.status = BacklinkStatus.LIVE.value
-                else:
-                    backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                    backlink.check_count = F("check_count") + 1
+                update_headless_check(link, backlink)
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
@@ -254,14 +237,14 @@ def get_backlinks(user, available_checks):
 
 async def start_async(backlinks):
     async with async_playwright() as playwright:
-        if WEBKIT_EXECUTABLE_PATH:
-            browser = await playwright.webkit.launch(executable_path=WEBKIT_EXECUTABLE_PATH)
+        if FIREFOX_EXECUTABLE_PATH:
+            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH, headless=True, slow_mo=5000)
         else:
-            browser = await playwright.webkit.launch()
+            browser = await playwright.firefox.launch(headless=True, slow_mo=5000)
             
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
-        await browser.close()
+        #await browser.close()
 
 
 def check_user_backlinks(user: User, backlinks: list[Backlink] = []):
