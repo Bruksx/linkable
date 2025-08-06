@@ -238,9 +238,9 @@ def get_backlinks(user, available_checks):
 async def start_async(backlinks):
     async with async_playwright() as playwright:
         if FIREFOX_EXECUTABLE_PATH:
-            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH, headless=True, slow_mo=5000)
+            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH)
         else:
-            browser = await playwright.firefox.launch(headless=True, slow_mo=5000)
+            browser = await playwright.firefox.launch()
             
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
