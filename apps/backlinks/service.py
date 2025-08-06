@@ -148,7 +148,6 @@ def find_link(html_str: str, target_link):
 async def run_headless_check(browser: Browser, backlink:Backlink):
     page = await browser.new_page()
     await page.goto(backlink.backlink_on)
-    await asyncio.sleep(10)
     for variant in get_url_variants(backlink.linking_to):
         link = await page.query_selector(f'a[href="{variant}"]')
         if link:
@@ -238,9 +237,9 @@ def get_backlinks(user, available_checks):
 async def start_async(backlinks):
     async with async_playwright() as playwright:
         if FIREFOX_EXECUTABLE_PATH:
-            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH)
+            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH, slow_mo=5000)
         else:
-            browser = await playwright.firefox.launch()
+            browser = await playwright.firefox.launch(slow_mo=5000)
             
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
