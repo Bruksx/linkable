@@ -94,7 +94,7 @@ class UserDetailSerializer(UserListSerializer):
         model = User
         fields = [
             "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
-            "profile_picture","last_login", "links_requested", "links_built", "ip_address"
+            "profile_picture","last_login", "links_requested", "links_built", "ip_address", "admin_notes"
         ]
     
     def __init__(self, *args, **kwargs):
@@ -171,9 +171,11 @@ class UpdateUserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(required=False)
     label = "UpdateUser"
     username = serializers.CharField(required=False, allow_blank=True)
+    admin_notes = serializers.CharField(required=False, allow_blank=True)
+
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "password", "type", "username"]
+        fields = ["first_name", "last_name", "email", "password", "type", "username", "admin_notes"]
 
 
 class BulkChangeRoleSerializer(serializers.Serializer):
