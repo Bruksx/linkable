@@ -78,7 +78,7 @@ class UserListSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login",
-            "ip_address", "plan"
+            "ip_address", "plan", "admin_notes",
         ]
     
     def get_links_requested(self, obj: User):
