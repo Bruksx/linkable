@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from accounts.models import User
+from accounts.models import User, UserPlan
 from accounts.enums import TypeChoice
 from accounts.serializers import SubScriptionSerializer, BasicUserSerializer
 from backlinks.models import Backlink, RootDomain, Website
@@ -8,12 +8,59 @@ from authors.models import WorkingLinkRequest, LinkICanBuild, RequestedLink
 from .models import Subscription
 from accounts.enums import TypeChoice
 from drf_extra_fields.fields import Base64ImageField
+from datetime import datetime
+from django.utils import timezone
+import pytz
+from core.utils.helpers import format_datetime_to_iso_z
 
 
 class SubscriptionMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subscription
         fields = ["uid", "plan"]
+
+
+class SubScriptionDetailsSerializer(serializers.Serializer):
+    uid = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    plan = serializers.SerializerMethodField()
+    start_date = serializers.SerializerMethodField()
+    next_billing_date = serializers.SerializerMethodField()
+    stripe_customer_id = serializers.SerializerMethodField()
+
+    def get_uid(self, obj: User):
+        if obj.plan:
+            return str(obj.plan.uid)
+    
+    def get_status(self, obj: User):
+        return obj.plan_status
+    
+    def get_plan(self, obj: User):
+        if obj.plan:
+            return obj.plan.plan
+    
+    def get_start_date(self, obj: User):
+        last_plan = UserPlan.objects.filter(user=obj).last()
+        if last_plan:
+            last_plan.refresh_from_db()
+            return format_datetime_to_iso_z(last_plan.created_at)
+    
+    def get_next_billing_date(self, obj: User):
+        last_plan = UserPlan.objects.filter(user=obj).last()
+        if last_plan:
+            last_plan_date = last_plan.created_at
+            next_month = last_plan_date.month + 1
+            next_month = 1 if next_month > 12 else next_month
+            year = last_plan_date.year
+            year = year + 1 if next_month == 1 else year
+            try:
+                next_month_date = datetime(day=last_plan_date.day, month=next_month, year=year).replace(tzinfo=pytz.UTC)
+            except ValueError:
+                next_month_date = datetime(day=1, month=next_month.month + 1, year=next_month.year).replace(tzinfo=pytz.UTC)
+            return format_datetime_to_iso_z(next_month_date)
+    
+    def get_stripe_customer_id(self, obj:User):
+        return obj.stripe_customer_id
 
 
 class UserListSerializer(serializers.ModelSerializer):

@@ -1,3 +1,7 @@
+from django.utils.timezone import is_naive, make_aware
+import datetime
+
+
 def get_ordering_from_request(*, sort_dict:dict, request, default_order=[]):
     """
     Extracts and formats sorting parameters from a request's query parameters
@@ -27,3 +31,10 @@ def get_ordering_from_request(*, sort_dict:dict, request, default_order=[]):
     if sort_list:
         return sort_list + default_order
     return default_order
+
+
+def format_datetime_to_iso_z(dt: datetime.datetime) -> str:
+    if is_naive(dt):
+        from django.utils.timezone import utc
+        dt = make_aware(dt, utc)
+    return dt.astimezone(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
