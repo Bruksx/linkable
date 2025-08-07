@@ -118,3 +118,15 @@ class UserListViewTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(all(u["type"] == "admin" for u in response.data["results"]))
+
+
+class SubscriptionDetailsViewTest(APITestCase):
+    def setUp(self):
+        self.user = UserFactory.create(type="admin")
+        self.user2 = UserFactory.create()
+        self.client.force_authenticate(user=self.user)
+        self.url = f"/admin/users/{self.user2.uid}"
+
+    def test_get_subscription_details_success(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)

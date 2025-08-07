@@ -813,3 +813,26 @@ class BulkStopCrawlDomain(GenericAPIView):
         return Response({
             "message": "success"
         })
+    
+
+class UserSubscriptionDetails(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    @swagger_auto_schema(
+        operation_summary="Get subscription details of a user",
+        operation_description="Retrieves subscription details for the given user UID.",
+        responses={200: serializers.SubScriptionDetailsSerializer}
+    )
+    def get(self, request, user_uid, *args, **kwargs):
+        user = get_object_or_404(User, uid=user_uid)
+        data = serializers.SubScriptionDetailsSerializer(user).data
+        return Response(data)
+
+
+class UserInvoiceHistory(GenericAPIView):
+    permission_classes = [IsAuthenticated, IsLinkableAdmin]
+
+    def get(self, request, user_uid, *args, **kwargs):
+        user = get_object_or_404(User, uid=user_uid)
+        invoices = user.stripe_list_invoice()
+        return Response(invoices)

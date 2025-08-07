@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from django.utils import timezone
 import pytz
 
+
 class EmailInputSerializer(serializers.Serializer):
     email = serializers.CharField()
     first_name = serializers.CharField(required=False)

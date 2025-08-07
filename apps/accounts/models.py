@@ -266,6 +266,9 @@ class User(AbstractUser, BaseModel):
             return 0
         used_checks = Backlink.objects.filter(user=self).count()
         return last_plan.plan.backlink_checks - used_checks
+    
+    def stripe_list_invoice(self):
+        return stripe.Invoice.list(customer=self.stripe_customer_id, limit=100)
 
 
 class VerificationCode(BaseModel):

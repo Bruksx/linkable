@@ -14,6 +14,8 @@ urlpatterns = [
     path("users/<user_uid>/toggle-suspend", views.SuspendUserToggle.as_view()),
     path("users/<user_uid>/login", views.LoginAsUser.as_view()),
     path("users/<user_uid>/send-password-reset-email", views.SendPasswordResetEmail.as_view()),
+    path("users/<user_uid>/subscription", views.UserSubscriptionDetails.as_view()),
+    path("users/<user_uid>/invoices", views.UserInvoiceHistory.as_view()),
     path("subscription/", views.CreateSubscription.as_view()),
     path("subscription/<subscription_uid>", views.SubscriptionDetails.as_view()),
     path("authors", views.AuthorList.as_view()),
