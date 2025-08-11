@@ -149,9 +149,6 @@ async def run_headless_check(browser: Browser, backlink: Backlink, max_retries: 
     logger.debug(f"TRYING HEADLESS {backlink.backlink_on}")
 
     async def _check():
-        def handle_crash():
-            logger.debug("Page crashed - handling...")
-
         context = await browser.new_context(java_script_enabled=True)
         try:
             # Block heavy assets (images, fonts, media)
@@ -164,8 +161,7 @@ async def run_headless_check(browser: Browser, backlink: Backlink, max_retries: 
 
             # Attempt navigation
             logger.debug(f"GOTO {backlink.backlink_on}")
-            await page.goto(backlink.backlink_on, timeout=15000, wait_until="domcontentloaded")
-
+            await page.goto(backlink.backlink_on, timeout=10000, wait_until="domcontentloaded")
             for variant in get_url_variants(backlink.linking_to):
                 link = await page.query_selector(f'a[href="{variant}"]')
                 if link:
@@ -235,16 +231,16 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
                     link = await run_headless_check(browser, backlink)
                     update_headless_check(link, backlink)
-
+            
+            except (httpx.ReadTimeout, httpx.ConnectTimeout) as e:
+                logger.debug(f"{backlink.backlink_on} {e}, trying headless")
+                link = await run_headless_check(browser, backlink)
+                update_headless_check(link, backlink)
+            
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
                 backlink.check_count = F("check_count") + 1
-            
-            except httpx.ReadTimeout:
-                logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
-                link = run_headless_check(browser, backlink)
-                update_headless_check(link, backlink)
 
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
@@ -271,10 +267,22 @@ def get_backlinks(user, available_checks):
 
 async def start_async(backlinks):
     async with async_playwright() as playwright:
-        if CHROME_EXECUTABLE_PATH:
-            browser = await playwright.chromium.launch(executable_path=CHROME_EXECUTABLE_PATH)
+        if FIREFOX_EXECUTABLE_PATH:
+            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH, slow_mo= 20 * 1000, 
+                                                       args=[
+                                                           "--disable-http2", 
+                                                           "--single-process", 
+                                                           "--disable-gpu",
+                                                           "--disable-dev-shm-usage",
+                                                           "--disable-blink-features=AutomationControlled"])
         else:
-            browser = await playwright.chromium.launch()
+            browser = await playwright.chromium.launch(slow_mo= 20 * 1000, 
+                                                       args=[
+                                                           "--disable-http2", 
+                                                           "--single-process", 
+                                                           "--disable-gpu",
+                                                           "--disable-dev-shm-usage",
+                                                           "--disable-blink-features=AutomationControlled"])
             
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
