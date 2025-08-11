@@ -151,7 +151,6 @@ async def run_headless_check(browser: Browser, backlink: Backlink, max_retries: 
     async def _check():
         def handle_crash():
             logger.debug("Page crashed - handling...")
-            # No return value needed here as this is just a handler
 
         context = await browser.new_context(java_script_enabled=True)
         try:
@@ -162,43 +161,37 @@ async def run_headless_check(browser: Browser, backlink: Backlink, max_retries: 
             )
 
             page = await context.new_page()
-            page.on("crash", handle_crash)
 
             # Attempt navigation
             logger.debug(f"GOTO {backlink.backlink_on}")
-            try:
-                await page.goto(backlink.backlink_on, timeout=15000, wait_until="domcontentloaded")
-            except Exception as e:
-                logger.debug(f"Navigation failed: {str(e)}")
-                return None
+            await page.goto(backlink.backlink_on, timeout=15000, wait_until="domcontentloaded")
 
+            page.on("crash", handle_crash)
             for variant in get_url_variants(backlink.linking_to):
-                try:
-                    link = await page.query_selector(f'a[href="{variant}"]')
-                    if link:
-                        logger.debug(f"Found backlink variant: {variant}")
-                        return link
-                except Exception as e:
-                    logger.debug(f"Error checking variant {variant}: {str(e)}")
-                    continue
-            
+                link = await page.query_selector(f'a[href="{variant}"]')
+                if link:
+                    logger.debug(f"Found backlink variant: {variant}")
+                    return link
             return None
 
         finally:
             await context.close()
 
-    for attempt in range(max_retries + 1):
+    for attempt in range(1, max_retries + 1):
         try:
             result = await _check()
-            if result is not None:
+            if result:
                 return result
+            break  # No link found, no need to retry
         except Exception as e:
-            logger.debug(f"Attempt {attempt + 1} failed: {str(e)}")
-            if attempt == max_retries:
-                logger.debug("Max retries reached")
-                return None
-            await asyncio.sleep(1)  # Add delay between retries
-    
+            if "Page crashed" in str(e):
+                logger.warning(f"Page crashed on attempt {attempt}/{max_retries}, retrying...")
+                await asyncio.sleep(1)
+                continue
+            logger.error(f"Error in headless check: {e}")
+            break
+
+    logger.debug("No backlink found or page kept crashing.")
     return None
         
 
@@ -231,8 +224,8 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         found = find_link(response.content, backlink.linking_to)
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
-                            link = await run_headless_check(browser, backlink)
-                            update_headless_check(link, backlink)
+                            #link = await run_headless_check(browser, backlink)
+                            #update_headless_check(link, backlink)
                         else:
                             logger.debug(f"{backlink.backlink_on} link found")
                             backlink.status = BacklinkStatus.LIVE.value
@@ -241,8 +234,8 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
-                    link = await run_headless_check(browser, backlink)
-                    update_headless_check(link, backlink)
+                    #link = await run_headless_check(browser, backlink)
+                    #update_headless_check(link, backlink)
 
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
