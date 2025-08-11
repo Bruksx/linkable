@@ -145,18 +145,52 @@ def find_link(html_str: str, target_link):
         if href in variants:
             return True
 
-async def run_headless_check(browser: Browser, backlink:Backlink):
+async def run_headless_check(browser: Browser, backlink: Backlink, max_retries: int = 2):
     logger.debug("TRYING HEADLESS")
-    page = await browser.new_page()
-    logger.debug("PAGE OPENED")
-    await page.goto(backlink.backlink_on)
-    logger.debug("URL VISITED")
-    for variant in get_url_variants(backlink.linking_to):
-        link = await page.query_selector(f'a[href="{variant}"]')
-        if link:
-            logger.debug(f"{link=}")
-            return link
-    await page.close()
+
+    async def _check():
+        # Use a lightweight context to reduce memory usage
+        context = await browser.new_context(java_script_enabled=True)
+        try:
+            # Block heavy assets (images, fonts, media)
+            await context.route("**/*", lambda route: asyncio.create_task(
+                route.abort()) if route.request.resource_type in ["image", "media", "font"]
+                else asyncio.create_task(route.continue_())
+            )
+
+            page = await context.new_page()
+
+            # Attempt navigation
+            logger.debug(f"GOTO {backlink.backlink_on}")
+            await page.goto(backlink.backlink_on, timeout=15000, wait_until="domcontentloaded")
+
+            # Search for link variants
+            for variant in get_url_variants(backlink.linking_to):
+                link = await page.query_selector(f'a[href="{variant}"]')
+                if link:
+                    logger.debug(f"Found backlink variant: {variant}")
+                    return link
+            return None
+
+        finally:
+            await context.close()
+
+    for attempt in range(1, max_retries + 1):
+        try:
+            result = await _check()
+            if result:
+                return result
+            break  # No link found, no need to retry
+        except Exception as e:
+            if "Page crashed" in str(e):
+                logger.warning(f"Page crashed on attempt {attempt}/{max_retries}, retrying...")
+                await asyncio.sleep(1)
+                continue
+            logger.error(f"Error in headless check: {e}")
+            break
+
+    logger.debug("No backlink found or page kept crashing.")
+    return None
         
 
 def update_headless_check(link, backlink:Backlink):
