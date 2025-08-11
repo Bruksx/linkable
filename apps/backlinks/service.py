@@ -248,6 +248,7 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                 logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
                 #link = run_headless_check(browser, backlink)
                 #update_headless_check(link, backlink)
+                
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
