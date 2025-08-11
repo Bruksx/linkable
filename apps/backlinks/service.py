@@ -146,6 +146,7 @@ def find_link(html_str: str, target_link):
             return True
 
 async def run_headless_check(browser: Browser, backlink:Backlink):
+    logger.debug("TRYING HEADLESS")
     page = await browser.new_page()
     await page.goto(backlink.backlink_on)
     for variant in get_url_variants(backlink.linking_to):
