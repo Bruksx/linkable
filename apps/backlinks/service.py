@@ -234,10 +234,6 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
                     link = await run_headless_check(browser, backlink)
                     update_headless_check(link, backlink)
-            except httpx.ReadTimeout:
-                logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
-                link = await run_headless_check(browser, backlink)
-                update_headless_check(link, backlink)
 
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
@@ -248,7 +244,7 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                 logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
                 #link = run_headless_check(browser, backlink)
                 #update_headless_check(link, backlink)
-                
+
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
