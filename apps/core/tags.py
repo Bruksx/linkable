@@ -1,3 +1,3 @@
-AI_SEARCH = "AI Search"
-WEBSITE_TAG = "Website"
-SITE_TAG = "Site"
+AI_SEARCH_TAG = "ai search"
+WEBSITE_TAG = "website"
+SITE_TAG = "site"

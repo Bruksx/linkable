@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
-    Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, UserWebsite,
-    UserSite, RootDomain, StarredSearch, Collaborator, UserBacklinkCheck
+    Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, 
+    UserWebsite, RootDomain, StarredSearch, Collaborator, UserBacklinkCheck, Comment
 )
 from .enums import BacklinkStatus
 from django.contrib import messages
@@ -73,3 +73,4 @@ admin.site.register(RootDomain, RootDomainAdmin)
 admin.site.register(StarredSearch)
 admin.site.register(Collaborator)
 admin.site.register(UserBacklinkCheck, UserBacklinkCheckAdmin)
+admin.site.register(Comment)

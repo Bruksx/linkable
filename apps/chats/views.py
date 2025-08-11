@@ -66,15 +66,16 @@ class CreateCommentView(GenericAPIView):
                 'backlink_uid',
                 openapi.IN_QUERY,
                 description="Filter items by backlink",
-                type=openapi.TYPE_STRING
+                type=openapi.FORMAT_UUID
             ),
             openapi.Parameter(
                 'search_result_uid',
                 openapi.IN_QUERY,
                 description="Filter items by search result",
-                type=openapi.TYPE_STRING
+                type=openapi.FORMAT_UUID
             )
-        ]
+        ],
+        responses={200: CommentSerializer()},
     )
     def get(self, request):
         user: User = request.user

@@ -50,12 +50,27 @@ class UserList(GenericAPIView, ValidateSerializerMixin):
         if self.request.method == "POST":
             self.serializer_class = serializers.CreateUserSerializer
             return serializers.CreateUserSerializer
-        return super().get_serializer(*args, **kwargs)  
+        return super().get_serializer(*args, **kwargs)
 
-    def get(self, request, **args):
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                "search", openapi.IN_QUERY, description="Search by first name, last name or email", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_type", openapi.IN_QUERY, description="Filter by user type (or 'all')", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_plan", openapi.IN_QUERY, description="Filter by user subscription uid", type=openapi.FORMAT_UUID
+            ),
+        ],
+        responses={200: serializers.UserListSerializer(many=True)}
+    )
+    def get(self, request, *args, **kwargs):
         users = User.objects.order_by("updated_at")
         search = request.GET.get("search")
         type_ = request.GET.get("filter_type")
+        filter_plan = request.GET.get("filter_plan")
         if search:
             users = users.filter(
                 Q(first_name__icontains=search) |
@@ -68,10 +83,17 @@ class UserList(GenericAPIView, ValidateSerializerMixin):
             users = users.filter(
                 type=type_,
             )
+        if filter_plan:
+            plan = get_object_or_404(Subscription, uid=filter_plan)
+            users = users.filter(plan=plan)
         page = self.paginate_queryset(users)
         response = self.get_paginated_response(serializers.UserListSerializer(page, many=True).data)
         return response
     
+    @swagger_auto_schema(
+        request_body=serializers.CreateUserSerializer,
+        responses={200: serializers.UserDetailSerializer}
+    )
     def post(self, request, *args):
         data = self.validate_serializer(request)
         password = data.pop("password")
@@ -99,14 +121,20 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
         if self.request.method == "PATCH":
             self.serializer_class = serializers.UpdateUserSerializer
             return serializers.UpdateUserSerializer
-        return super().get_serializer(*args, **kwargs) 
+        return super().get_serializer(*args, **kwargs)
 
+    @swagger_auto_schema(
+        responses={200: serializers.UserDetailSerializer}
+    )
     def get(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
         return Response({
             "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
     
+    @swagger_auto_schema(
+        responses={200: serializers.UserDetailSerializer}
+    )
     def delete(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
         user.delete()
@@ -114,6 +142,10 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
             "user": serializers.UserDetailSerializer(user, context={"request": request}).data
         })
     
+    @swagger_auto_schema(
+        request_body=serializers.UpdateUserSerializer,
+        responses={200: serializers.UserDetailSerializer}
+    )
     def patch(self, request, user_uid, **args):
         serializer = serializers.UpdateUserSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -440,6 +472,7 @@ class UnBlockAuthorLink(APIView):
 
 class ResourceViews(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
+    serializer_class = ResourceSerializer
 
     def get(self, request, *args, **kwargs):
         search = request.GET.get("search")

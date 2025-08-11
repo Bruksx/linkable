@@ -324,6 +324,7 @@ class Comment(BaseModel):
         DECLINE = "decline"
         INVITE = "invite"
         REQUEST = "request"
+        ADDED = "added"
 
     backlink = models.ForeignKey(Backlink, on_delete=models.CASCADE, null=True)
     search_result = models.ForeignKey(SearchResult, on_delete=models.CASCADE, null=True)

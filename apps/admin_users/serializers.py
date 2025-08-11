@@ -153,7 +153,7 @@ class CreateUserSerializer(serializers.ModelSerializer):
     first_name = serializers.CharField(required=True)
     last_name = serializers.CharField(required=True)
     type = serializers.ChoiceField(
-        choices=TypeChoice
+        choices=TypeChoice.choices(),
     )
     label = "createUser"
     class Meta:
@@ -165,7 +165,7 @@ class UpdateUserSerializer(serializers.ModelSerializer):
     first_name = serializers.CharField(required=False)
     last_name = serializers.CharField(required=False)
     type = serializers.ChoiceField(
-        choices=TypeChoice,
+        choices=TypeChoice.choices(),
         required=False,
     )
     password = serializers.CharField(required=False)
