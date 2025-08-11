@@ -272,7 +272,7 @@ def get_backlinks(user, available_checks):
 async def start_async(backlinks):
     async with async_playwright() as playwright:
         if CHROME_EXECUTABLE_PATH:
-            browser = await playwright.firefox.launch(executable_path=CHROME_EXECUTABLE_PATH)
+            browser = await playwright.chromium.launch(executable_path=CHROME_EXECUTABLE_PATH)
         else:
             browser = await playwright.chromium.launch()
             
