@@ -75,7 +75,7 @@ class UserList(GenericAPIView, ValidateSerializerMixin):
         search = request.GET.get("search")
         type_ = request.GET.get("filter_type")
         filter_plan = request.GET.get("filter_plan")
-        filter_status = request.GET.get("status")
+        filter_status = request.GET.get("filter_status")
         if search:
             users = users.filter(
                 Q(first_name__icontains=search) |
@@ -166,8 +166,6 @@ class UserDetails(GenericAPIView, ValidateSerializerMixin):
             if field == "username":
                 if value == "":
                     value = None
-            if field == "type":
-                value = value.value
             if hasattr(user, field):
                 setattr(user, field, value)
         user.save()
