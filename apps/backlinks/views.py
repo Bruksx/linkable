@@ -19,6 +19,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
+from chats.services import CommentService
 from core.mixins import ValidateSerializerMixin
 from core.pagination import MediumPagination
 from core.emails import send_collaboration_email
@@ -26,7 +27,7 @@ from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from core.services.ai import ai_results_fetcher
 from core.services.tasks.ai import scrape_urls, fetch_search_results
-from core.tags import AI_SEARCH
+from core.tags import AI_SEARCH_TAG
 from backlinks.service import create_search_result_csv_response, update_site_statuses, check_user_backlinks, create_domain_and_root
 from core.utils.domain import get_domain, get_root_domain
 from core.utils.helpers import get_ordering_from_request
@@ -319,6 +320,11 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateAISearchSerializer
 
+    @swagger_auto_schema(
+        request_body=serializers.CreateAISearchSerializer,
+        responses={200: serializers.AISearchSerializer},
+        tags=[AI_SEARCH_TAG]
+    )
     @transaction.atomic()
     def post(self, request, **args):
         user: User = request.user
@@ -368,6 +374,42 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             "ai_search": serializers.AISearchSerializer(ai_search, context={"request": request}).data
         })
     
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                "search", openapi.IN_QUERY, description="Search phrase (matches page_url, website name, source name, keyword, or generated phrases)", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_website_uid", openapi.IN_QUERY, description="Filter by specific website UID", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_source_uid", openapi.IN_QUERY, description="Filter by specific source UID", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_folder_uid", openapi.IN_QUERY, description="Filter by specific folder UID", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "website_uids", openapi.IN_QUERY, description="Comma-separated list of website UIDs", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "source_uids", openapi.IN_QUERY, description="Comma-separated list of source UIDs", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "collaborator_uids", openapi.IN_QUERY, description="Comma-separated list of collaborator UIDs", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter", openapi.IN_QUERY, description="One of: saved, hidden, or empty for default", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "status", openapi.IN_QUERY, description="One of: Starred, Not Starred", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "sort_by", openapi.IN_QUERY, description="One of: newest to oldest, oldest to newest, last modified", type=openapi.TYPE_STRING
+            )
+        ],
+        responses={200: serializers.AISearchSerializer(many=True)},
+        tags=[AI_SEARCH_TAG]
+    )
     def get(self, request, **args):
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
@@ -1000,7 +1042,7 @@ class SearchResultViews(GenericAPIView):
 
 
     @swagger_auto_schema(
-        tags=[AI_SEARCH],
+        tags=[AI_SEARCH_TAG],
         operation_summary="Update a Search Result (Full)",
         request_body=serializers.PutUpdateSearchResultSerializer,
         responses={200: serializers.ResultSerializer}
@@ -1044,7 +1086,7 @@ class SearchResultViews(GenericAPIView):
         return Response(serializers.ResultSerializer(search_result).data)
     
     @swagger_auto_schema(
-        tags=[AI_SEARCH],
+        tags=[AI_SEARCH_TAG],
         operation_summary="Update a Search Result (Partial)",
         request_body=serializers.PatchUpdateSearchResultSerializer,
         responses={200: serializers.ResultSerializer}
@@ -1087,7 +1129,7 @@ class SearchResultViews(GenericAPIView):
         return Response(serializers.ResultSerializer(search_result).data)
     
     @swagger_auto_schema(
-        tags=[AI_SEARCH],
+        tags=[AI_SEARCH_TAG],
         operation_summary="Retrieve a Search Result",
         responses={200: serializers.ResultSerializer}
     )
@@ -1125,8 +1167,25 @@ class SearchResultViews(GenericAPIView):
 
 class DeleteSearchResultAttachments(GenericAPIView):
     permission_classes = [IsAuthenticated]
-    serializer_class = serializers.PutUpdateSearchResultSerializer()
 
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "attachment_uids": openapi.Schema(
+                    type=openapi.TYPE_ARRAY,
+                    items=openapi.Items(type=openapi.TYPE_STRING),
+                    description="List of attachment UIDs to delete"
+                )
+            },
+            required=["attachment_uids"],
+            example={
+                "attachment_uids": ["uid1", "uid2", "uid3"]
+            }
+        ),
+        responses={200: serializers.ResultSerializer},
+        tags=[AI_SEARCH_TAG]
+    )
     def post(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
         search_result = get_object_or_404(SearchResult, uid=search_result_uid)
@@ -1142,6 +1201,33 @@ class DeleteSearchResultAttachments(GenericAPIView):
 class AISearchResultsStats(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                "ai_search_uid",
+                openapi.IN_PATH,
+                description="UID of the AI Search",
+                type=openapi.TYPE_STRING,
+                required=True
+            )
+        ],
+        responses={
+            200: openapi.Schema(
+                type=openapi.TYPE_OBJECT,
+                properties={
+                    "opportunities": openapi.Schema(type=openapi.TYPE_INTEGER, description="Count of opportunities"),
+                    "interested": openapi.Schema(type=openapi.TYPE_INTEGER, description="Count of interested results"),
+                    "not_interested": openapi.Schema(type=openapi.TYPE_INTEGER, description="Count of not interested results"),
+                },
+                example={
+                    "opportunities": 5,
+                    "interested": 8,
+                    "not_interested": 12
+                }
+            )
+        },
+        tags=[AI_SEARCH_TAG]
+    )
     def get(self, request, ai_search_uid ,**args):
         ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
@@ -1294,7 +1380,10 @@ class BacklinkViews(GenericAPIView):
                 order_id=Backlink.get_new_order_id(),
             )
             backlinks.append(backlink)
+            
         created_backlinks = Backlink.objects.bulk_create(backlinks)
+        for backlink in created_backlinks:
+            CommentService.create_new_backlink_comment(backlink)
         async_task(
             check_user_backlinks, 
             user, 
