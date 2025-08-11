@@ -39,7 +39,7 @@ class UserBacklinkCheckAdmin(admin.ModelAdmin):
 
 
 def update_to_not_run(modeladmin, request, queryset):
-    updated = queryset.update(status=BacklinkStatus.CHECK_NOT_RUN.value)
+    updated = queryset.update(status=BacklinkStatus.CHECK_NOT_RUN.value, check_count=0)
     modeladmin.message_user(
         request,
         f"{updated} item(s) marked as not run.",
