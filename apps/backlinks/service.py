@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 from asgiref.sync import async_to_sync
 import logging
 from playwright.async_api import async_playwright, Browser
-from config.settings import FIREFOX_EXECUTABLE_PATH, WEBKIT_EXECUTABLE_PATH
+from config.settings import FIREFOX_EXECUTABLE_PATH, WEBKIT_EXECUTABLE_PATH, CHROME_EXECUTABLE_PATH
 from asgiref.sync import sync_to_async
 
 
@@ -166,7 +166,6 @@ async def run_headless_check(browser: Browser, backlink: Backlink, max_retries: 
             logger.debug(f"GOTO {backlink.backlink_on}")
             await page.goto(backlink.backlink_on, timeout=15000, wait_until="domcontentloaded")
 
-            page.on("crash", handle_crash)
             for variant in get_url_variants(backlink.linking_to):
                 link = await page.query_selector(f'a[href="{variant}"]')
                 if link:
@@ -224,8 +223,8 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         found = find_link(response.content, backlink.linking_to)
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
-                            #link = await run_headless_check(browser, backlink)
-                            #update_headless_check(link, backlink)
+                            link = await run_headless_check(browser, backlink)
+                            update_headless_check(link, backlink)
                         else:
                             logger.debug(f"{backlink.backlink_on} link found")
                             backlink.status = BacklinkStatus.LIVE.value
@@ -234,8 +233,8 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
-                    #link = await run_headless_check(browser, backlink)
-                    #update_headless_check(link, backlink)
+                    link = await run_headless_check(browser, backlink)
+                    update_headless_check(link, backlink)
 
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
@@ -244,8 +243,8 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
             
             except httpx.ReadTimeout:
                 logger.debug(f"{backlink.backlink_on} read timeout, trying headless")
-                #link = run_headless_check(browser, backlink)
-                #update_headless_check(link, backlink)
+                link = run_headless_check(browser, backlink)
+                update_headless_check(link, backlink)
 
             try:
                 await backlink.arefresh_from_db(fields=["pk"])
@@ -272,10 +271,10 @@ def get_backlinks(user, available_checks):
 
 async def start_async(backlinks):
     async with async_playwright() as playwright:
-        if FIREFOX_EXECUTABLE_PATH:
-            browser = await playwright.firefox.launch(executable_path=FIREFOX_EXECUTABLE_PATH, args=["--disable-update"])
+        if CHROME_EXECUTABLE_PATH:
+            browser = await playwright.firefox.launch(executable_path=CHROME_EXECUTABLE_PATH)
         else:
-            browser = await playwright.firefox.launch()
+            browser = await playwright.chromium.launch()
             
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
