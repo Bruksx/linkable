@@ -146,7 +146,7 @@ def find_link(html_str: str, target_link):
             return True
 
 async def run_headless_check(browser: Browser, backlink: Backlink, max_retries: int = 2):
-    logger.debug("TRYING HEADLESS")
+    logger.debug(f"TRYING HEADLESS {backlink.backlink_on}")
 
     async def _check():
         # Use a lightweight context to reduce memory usage
@@ -277,7 +277,7 @@ async def start_async(backlinks):
             
         tasks = [run_check(backlink, browser) for backlink in backlinks]
         await asyncio.gather(*tasks)
-        #await browser.close()
+        await browser.close()
 
 
 def check_user_backlinks(user: User, backlinks: list[Backlink] = []):
