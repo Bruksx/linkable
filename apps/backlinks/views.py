@@ -890,7 +890,7 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
             )
             attachment.save()
         _, domain = create_domain_and_root(search_result.url)
-        Backlink.objects.create(
+        backlink = Backlink.objects.create(
             user=request.user,
             search_result=search_result,
             anchor_text=valid_data.get("anchor_text"),
@@ -900,6 +900,7 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
             order_id=Backlink.get_new_order_id(),
             backlink_on_domain=domain
         )
+        CommentService.create_new_backlink_comment(backlink)
         return Response({
             "details": "added to backlinks"
         })

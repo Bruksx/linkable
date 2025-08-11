@@ -63,6 +63,10 @@ class UserList(GenericAPIView, ValidateSerializerMixin):
             openapi.Parameter(
                 "filter_plan", openapi.IN_QUERY, description="Filter by user subscription uid", type=openapi.FORMAT_UUID
             ),
+            openapi.Parameter(
+                "filter_status", openapi.IN_QUERY, description="Filter by user is_suspeneded state", type=openapi.TYPE_STRING,
+                enum=["active", "suspended"]
+            ),
         ],
         responses={200: serializers.UserListSerializer(many=True)}
     )
@@ -71,6 +75,7 @@ class UserList(GenericAPIView, ValidateSerializerMixin):
         search = request.GET.get("search")
         type_ = request.GET.get("filter_type")
         filter_plan = request.GET.get("filter_plan")
+        filter_status = request.GET.get("status")
         if search:
             users = users.filter(
                 Q(first_name__icontains=search) |
@@ -86,6 +91,11 @@ class UserList(GenericAPIView, ValidateSerializerMixin):
         if filter_plan:
             plan = get_object_or_404(Subscription, uid=filter_plan)
             users = users.filter(plan=plan)
+        if filter_status:
+            if filter_status == "active":
+                users = users.filter(is_suspended=False)
+            if filter_status == "suspended":
+                users = users.filter(is_suspended=True)
         page = self.paginate_queryset(users)
         response = self.get_paginated_response(serializers.UserListSerializer(page, many=True).data)
         return response

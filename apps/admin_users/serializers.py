@@ -175,7 +175,7 @@ class UpdateUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "password", "type", "username", "admin_notes"]
+        fields = ["first_name", "last_name", "email", "password", "type", "username", "admin_notes", "is_suspended"]
 
 
 class BulkChangeRoleSerializer(serializers.Serializer):
