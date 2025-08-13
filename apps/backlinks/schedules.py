@@ -63,6 +63,7 @@ def check_non_live_backlinks():
             independent_headless_task,
             backlink,
             q_options={
-                "timeout": 60 * 2,
+                "timeout": 60 * 1,
+                "retries": 0,
             }
         )
