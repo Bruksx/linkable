@@ -38,6 +38,13 @@ REQUIRED_SCHEDULES = [
         "cron": "0 5 * * *",
         "cluster": "main",
     },
+    {
+        "func": "backlinks.schedules.check_non_live_backlinks",
+        "name": "Update all non live backlink states",
+        "schedule_type": Schedule.CRON,
+        "cron": "0 7 * * *",
+        "cluster": "main",
+    },
 ]
 
 
