@@ -1611,12 +1611,17 @@ class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
             return Response({
                 "detail": "not allowed!"
             }, 403)
-        res = ai_results_fetcher.generate_seed_keys(
-            valid_data["primary_keyword"],
-            str(user.uid),
-            valid_data["landing_page"],
-        )
-        return Response(res.json())
+        try:
+            res = ai_results_fetcher.generate_seed_keys(
+                valid_data["primary_keyword"],
+                str(user.uid),
+                valid_data["landing_page"],
+            )
+            return Response(res.json())
+        except:
+            return Response({
+                "details": "Service not available"
+            }, 400)
 
 
 class CommentViews(GenericAPIView, ValidateSerializerMixin):
