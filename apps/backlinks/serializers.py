@@ -160,7 +160,7 @@ class ResultSerializer(serializers.ModelSerializer):
         return Backlink.objects.filter(
                     Q(user=obj.ai_search.user) &  
                     Q(Q(backlink_on_domain=obj.domain) | Q(search_result__domain=obj.domain))
-                )
+                ).exists()
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
         if hasattr(obj, "same_page"):
@@ -168,7 +168,7 @@ class ResultSerializer(serializers.ModelSerializer):
         return Backlink.objects.filter(
                     Q(user=obj.ai_search.user) &  
                     Q(backlink_on=obj.url)
-                )
+                ).exists()
     
     def get_price(self, obj: SearchResult):
         if obj.price:
@@ -186,7 +186,7 @@ class ResultSerializer(serializers.ModelSerializer):
         return Backlink.objects.filter(
                     Q(user=obj.ai_search.user) &  
                     Q(Q(backlink_on_domain=obj.domain) | Q(search_result__domain=obj.domain))
-                )
+                ).exists()
     
     def get_available_author(self, obj: SearchResult):
         root_domain_url = get_root_domain(obj.url)
@@ -205,7 +205,7 @@ class ResultSerializer(serializers.ModelSerializer):
     def get_has_comment(self, obj: SearchResult):
         if hasattr(obj, "has_comments"):
             return obj.has_comments
-        return Comment.objects.filter(search_result=obj)
+        return Comment.objects.filter(search_result=obj).exists()
     
     def get_your_link(self, obj: SearchResult):
         if not obj.your_link:
