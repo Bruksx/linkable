@@ -232,7 +232,7 @@ class Login(generics.GenericAPIView, ValidateSerializerMixin):
             if user.check_password(valid_data["password"]):
                 if user.is_suspended:
                     return Response({
-                        "message": "Not allowed! Your account is currently suspended"
+                        "details": "Not allowed! Your account is currently suspended"
                     }, 403)
                 return Response({
                     "user": account_serializers.AuthUserSerializer(user).data
