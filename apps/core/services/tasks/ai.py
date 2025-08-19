@@ -59,8 +59,8 @@ def scrape_urls(link_list_uid=None, urls:list[str]=[]):
             domain_instance = Domain.objects.filter(address=address).first()
             domain_instance.is_scraped = False
             domain_instance.status = Site.StatusEnum.FAILED.value
-            site.domain.root.scrape_status = RootDomain.ScrapeStatus.FAILED.value
-            site.domain.root.save()
+            domain_instance.scrape_status = RootDomain.ScrapeStatus.FAILED.value
+            domain_instance.root.save()
             domain_instance.save()
     else:
         link_list.status = LinkFinderStatus.FAILED.value
