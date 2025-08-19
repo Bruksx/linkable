@@ -19,7 +19,7 @@ class AISearchAdmin(admin.ModelAdmin):
 
 
 class DomainAdmin(admin.ModelAdmin):
-    list_display = ("root", "address")
+    list_display = ("address", "root", "status", "root__scrape_status")
 
 
 class SiteAdmin(admin.ModelAdmin):
@@ -29,7 +29,7 @@ class SiteAdmin(admin.ModelAdmin):
 
 
 class RootDomainAdmin(admin.ModelAdmin):
-    list_display = ("address", "is_blocked_for_authors", "created_at")
+    list_display = ("address", "is_blocked_for_authors", "scrape_status", "created_at")
     ordering = ("-created_at", )
     search_fields = ("address", )
 
