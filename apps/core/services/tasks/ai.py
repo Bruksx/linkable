@@ -4,6 +4,7 @@ from backlinks.enums import SearchStatus, LinkFinderStatus
 from django.db import transaction
 from core.utils.domain import get_domain
 from requests.exceptions import JSONDecodeError, ConnectTimeout
+from authors.models import LinkICanBuild
 
 
 ai_crawler = AICRAWLER
@@ -79,6 +80,9 @@ def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=N
             last_search_timestamp = last_search.created_at
             sites = sites.filter(created_at__gte=last_search_timestamp)
         urls = ",".join([site.url for site in sites])
+        if not ai_search.source:
+            sites = LinkICanBuild.objects.all().select_related("site__domain__root")
+            urls = ",".join([site.domain.root.address for site in sites])
         try:
             r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
             if r.status_code != 200:
