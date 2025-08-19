@@ -189,13 +189,15 @@ class ResultSerializer(serializers.ModelSerializer):
                 ).exists()
     
     def get_available_author(self, obj: SearchResult):
-        root_domain_url = get_root_domain(obj.url)
-        return LinkICanBuild.objects.exclude(
-                author=obj.ai_search.user,
-            ).filter(
-                domain__root__address=root_domain_url,
-                status=LinkICanBuild.StatusEnum.ACCEPTED.value,
-            ).exists()
+        if not obj.ai_search.source:
+            root_domain_url = get_root_domain(obj.url)
+            return LinkICanBuild.objects.exclude(
+                    author=obj.ai_search.user,
+                ).filter(
+                    domain__root__address=root_domain_url,
+                    status=LinkICanBuild.StatusEnum.ACCEPTED.value,
+                ).exists()
+        return False
     
     def get_sent_author_request(self, obj: SearchResult):
         return RequestedLink.objects.filter(
