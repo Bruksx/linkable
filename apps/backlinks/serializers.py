@@ -3,6 +3,7 @@ from .models import (
     Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder, Collaborator, StarredSearch,
     Attachment, Comment
 )
+from django.db.models import OuterRef
 from accounts.models import User
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
@@ -154,10 +155,20 @@ class ResultSerializer(serializers.ModelSerializer):
         return bool(obj.anchor_text or obj.directions)
     
     def get_backlink_exists_on_domain(self, obj: SearchResult):
-        return obj.same_domain
+        if hasattr(obj, "same_domain"):
+            return obj.same_domain
+        return Backlink.objects.filter(
+                    Q(user=obj.ai_search.user) &  
+                    Q(Q(backlink_on_domain=obj.domain) | Q(search_result__domain=obj.domain))
+                )
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
-        return obj.same_page
+        if hasattr(obj, "same_page"):
+            return obj.same_page
+        return Backlink.objects.filter(
+                    Q(user=obj.ai_search.user) &  
+                    Q(backlink_on=obj.url)
+                )
     
     def get_price(self, obj: SearchResult):
         if obj.price:
@@ -168,11 +179,14 @@ class ResultSerializer(serializers.ModelSerializer):
             if site:
                 if site.cost:
                     return str(site.cost)
-        """if obj.site:
-            return str(obj.site.cost)"""
     
     def get_backlink_exists(self, obj: SearchResult):
-        return obj.same_domain
+        if hasattr(obj, "same_domain"):
+            return obj.same_domain
+        return Backlink.objects.filter(
+                    Q(user=obj.ai_search.user) &  
+                    Q(Q(backlink_on_domain=obj.domain) | Q(search_result__domain=obj.domain))
+                )
     
     def get_available_author(self, obj: SearchResult):
         root_domain_url = get_root_domain(obj.url)
@@ -189,7 +203,9 @@ class ResultSerializer(serializers.ModelSerializer):
         ).exists()
     
     def get_has_comment(self, obj: SearchResult):
-        return obj.has_comments
+        if hasattr(obj, "has_comments"):
+            return obj.has_comments
+        return Comment.objects.filter(search_result=obj)
     
     def get_your_link(self, obj: SearchResult):
         if not obj.your_link:
