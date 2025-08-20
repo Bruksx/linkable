@@ -238,8 +238,8 @@ class Login(generics.GenericAPIView, ValidateSerializerMixin):
                     "user": account_serializers.AuthUserSerializer(user).data
                 })
         return Response({
-            "detail": "Invalid Login Credentials!"
-        })
+            "details": "Invalid Login Credentials!"
+        }, 403)
 
 
 class SubscriptionViews(generics.GenericAPIView, ValidateSerializerMixin):
