@@ -257,16 +257,10 @@ class SendPasswordResetEmail(APIView):
 
     def post(self, request, user_uid, **args):
         user = get_object_or_404(User, uid=user_uid)
-        token = user.get_password_reset_token()
-        url = f"{settings.FRONTEND_BASEURL}setpassword?token={token}"
-        send_mail(
-            "OTP",
-            f"{url}",
-            "info@link-able.com",
-            [user.email,]
-        )
+        send_passoword_reset_email(user)
         return Response({
         })
+    
 
 class BulkSendPasswordResetEmail(GenericAPIView):
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
