@@ -229,9 +229,22 @@ class SuspendUserToggle(APIView):
 
 
 class BulkSuspendUser(APIView):
-    serializer_class = serializers.ChangeRoleSerializer
+    serializer_class = serializers.BulkSuspendUserSerializer
     permission_classes = [IsAuthenticated, IsLinkableAdmin]
 
+    @swagger_auto_schema(
+        request_body=serializers.BulkSuspendUserSerializer,
+        responses={
+            200: openapi.Response(
+                description="Users suspension updated successfully",
+                examples={
+                    "application/json": {"details": "updated"}
+                },
+            ),
+            400: "Validation Error",
+        },
+        operation_description="Suspend or unsuspend multiple users by their UIDs."
+    )
     def post(self, request, **args):
         serializer = serializers.BulkSuspendUserSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
