@@ -80,6 +80,7 @@ class User(AbstractUser, BaseModel):
     backlink_price = models.DecimalField(null=True, blank=True, decimal_places=2, max_digits=11)
 
     last_viewed_link_request = models.DateTimeField(auto_now_add=True, null=True)
+    admin_notes = models.TextField(null=True)
 
     def __str__(self) -> str:
         return self.email
@@ -266,6 +267,9 @@ class User(AbstractUser, BaseModel):
             return 0
         used_checks = Backlink.objects.filter(user=self).count()
         return last_plan.plan.backlink_checks - used_checks
+    
+    def stripe_list_invoice(self):
+        return stripe.Invoice.list(customer=self.stripe_customer_id, limit=100)
 
 
 class VerificationCode(BaseModel):

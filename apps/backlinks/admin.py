@@ -1,8 +1,11 @@
 from django.contrib import admin
 from .models import (
-    Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, UserWebsite,
-    UserSite, RootDomain, StarredSearch, Collaborator, UserBacklinkCheck
+    Backlink, Domain, LinkList, Site, AISearch, Website, SearchResult, ResultSentence, UserSearch, UserBacklink, 
+    UserWebsite, RootDomain, StarredSearch, Collaborator, UserBacklinkCheck, Comment
 )
+from .enums import BacklinkStatus
+from django.contrib import messages
+
 
 class UserSiteAdmin(admin.ModelAdmin):
     list_display = ("user", "site", "is_used")
@@ -16,16 +19,17 @@ class AISearchAdmin(admin.ModelAdmin):
 
 
 class DomainAdmin(admin.ModelAdmin):
-    list_display = ("root", "address")
+    list_display = ("address", "root", "status", "root__scrape_status")
 
 
 class SiteAdmin(admin.ModelAdmin):
-    list_display = ("link_list__user", "domain", "created_at")
-    list_filter = ("link_list__user", "created_at")
+    search_fields = ("domain__address", "url", )
+    list_display = ("link_list__user", "domain", "created_at",)
+    list_filter = ("link_list__user", "created_at", )
 
 
 class RootDomainAdmin(admin.ModelAdmin):
-    list_display = ("address", "is_blocked_for_authors", "created_at")
+    list_display = ("address", "is_blocked_for_authors", "scrape_status", "created_at")
     ordering = ("-created_at", )
     search_fields = ("address", )
 
@@ -34,16 +38,30 @@ class UserBacklinkCheckAdmin(admin.ModelAdmin):
     list_display = ("user", )
 
 
+def update_to_not_run(modeladmin, request, queryset):
+    updated = queryset.update(status=BacklinkStatus.CHECK_NOT_RUN.value, check_count=0)
+    modeladmin.message_user(
+        request,
+        f"{updated} item(s) marked as not run.",
+        messages.SUCCESS
+    )
+    
 class BacklinkAdmin(admin.ModelAdmin):
     list_display = ("user", "linking_to", "backlink_on", "status", "check_count", )
     list_per_page = 200
+    actions = (update_to_not_run, )
+
+
+class SearchResultAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "ai_search", "url", "site", "price", "website", )
+    search_fields = ("ai_search__primary_keyword", "url", "site__domain__address", "uid", "ai_search__backlink_on")
 
 
 # Register your models here.
 admin.site.register(Domain, DomainAdmin)
 admin.site.register(AISearch, AISearchAdmin)
 admin.site.register(Website)
-admin.site.register(SearchResult)
+admin.site.register(SearchResult, SearchResultAdmin)
 admin.site.register(Backlink, BacklinkAdmin)
 admin.site.register(Site, SiteAdmin)
 admin.site.register(LinkList)
@@ -51,8 +69,8 @@ admin.site.register(ResultSentence)
 admin.site.register(UserWebsite)
 admin.site.register(UserSearch)
 admin.site.register(UserBacklink)
-admin.site.register(UserSite, UserSiteAdmin)
 admin.site.register(RootDomain, RootDomainAdmin)
 admin.site.register(StarredSearch)
 admin.site.register(Collaborator)
 admin.site.register(UserBacklinkCheck, UserBacklinkCheckAdmin)
+admin.site.register(Comment)

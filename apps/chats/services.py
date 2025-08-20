@@ -1,4 +1,4 @@
-from backlinks.models import Comment, Backlink, SearchResult
+from backlinks.models import Comment, Backlink
 from accounts.models import User
 from backlinks.models import Attachment
 
@@ -32,12 +32,22 @@ class CommentService:
         )
         return comment
 
+    @classmethod
     def create_declined_comment(author:User, backlink:Backlink):
         comment = Comment.objects.create(
             backlink=backlink,
             type=Comment.CommentTypeEnum.DECLINE.value,
             text=f"{author.first_name} {author.last_name} declined request to build link",
             user=author,
+        )
+        return comment
+    
+    def create_new_backlink_comment(backlink:Backlink):
+        comment = Comment.objects.create(
+            backlink=backlink,
+            type=Comment.CommentTypeEnum.ADDED.value,
+            text=f"{backlink.user.first_name} {backlink.user.last_name} added this to my backlinks",
+            user=backlink.user,
         )
         return comment
 

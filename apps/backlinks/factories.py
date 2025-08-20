@@ -4,7 +4,7 @@ from accounts.models import User
 from .models import (
     Industry, Website, LinkList, AISearch, RootDomain, Domain, Site,
     UserSearch, UserBacklink, UserWebsite, UserAIAnchor, UserSite,
-    SearchResult, ResultSentence, Backlink
+    SearchResult, ResultSentence, Backlink, Comment
 )
 from .enums import (
     SearchStatus, LinkFinderStatus, BacklinkStatus,
@@ -178,3 +178,14 @@ class UserSiteFactory(DjangoModelFactory):
     user = factory.SubFactory(UserFactory)
     is_used = False
     site = factory.SubFactory(SiteFactory)
+
+
+class CommentFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Comment
+
+    backlink = factory.SubFactory(BacklinkFactory)
+    search_result = factory.SubFactory(SearchResultFactory)
+    text = factory.Faker("sentence")
+    user = factory.SubFactory(UserFactory)
+    type = factory.Iterator(Comment.CommentTypeEnum.choice_values())

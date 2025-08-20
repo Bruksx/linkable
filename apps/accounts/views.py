@@ -230,6 +230,10 @@ class Login(generics.GenericAPIView, ValidateSerializerMixin):
         user = User.objects.filter(email=valid_data["email"]).first()
         if user:
             if user.check_password(valid_data["password"]):
+                if user.is_suspended:
+                    return Response({
+                        "details": "Not allowed! Your account is currently suspended"
+                    }, 403)
                 return Response({
                     "user": account_serializers.AuthUserSerializer(user).data
                 })

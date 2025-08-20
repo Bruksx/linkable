@@ -1,13 +1,14 @@
 from datetime import timedelta
 import math
 
-from .models import AISearch, Site, UserSearch, Domain
-from .enums import SearchStatus
+from .models import AISearch, Site, UserSearch, Domain, Backlink
+from .enums import SearchStatus, BacklinkStatus
 from core.services.ai import ai_crawler
 from accounts.models import User
-from .service import check_user_backlinks
+from .service import check_user_backlinks, independent_headless_task
 
 from django.utils import timezone
+from django_q.tasks import async_task
 
 
 def update_long_pending_searches():
@@ -53,3 +54,16 @@ def update_backlink_states():
     users = User.objects.exclude(plan=None)
     for user in users:
         check_user_backlinks(user)
+
+
+def check_non_live_backlinks():
+    backlinks = Backlink.objects.filter(status=BacklinkStatus.LINK_NOT_FOUND.value).order_by("check_count")[:200]
+    for backlink in backlinks:
+        async_task(
+            independent_headless_task,
+            backlink,
+            q_options={
+                "timeout": 60 * 1,
+                "retries": 0,
+            }
+        )

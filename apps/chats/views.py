@@ -12,6 +12,7 @@ from .services import save_attachments
 from notifications.services import NotificationService
 
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 
 
@@ -65,15 +66,16 @@ class CreateCommentView(GenericAPIView):
                 'backlink_uid',
                 openapi.IN_QUERY,
                 description="Filter items by backlink",
-                type=openapi.TYPE_STRING
+                type=openapi.FORMAT_UUID
             ),
             openapi.Parameter(
                 'search_result_uid',
                 openapi.IN_QUERY,
                 description="Filter items by search result",
-                type=openapi.TYPE_STRING
+                type=openapi.FORMAT_UUID
             )
-        ]
+        ],
+        responses={200: CommentSerializer()},
     )
     def get(self, request):
         user: User = request.user
@@ -102,7 +104,9 @@ class CreateCommentView(GenericAPIView):
                 return Response({
                     "details": "Not allowed!"
                 })
-            comments = comments.filter(search_result=search_result)
+            comments = comments.filter(
+                Q(search_result=search_result) | Q(backlink__search_result=search_result)
+            )
         page = self.paginate_queryset(comments)
         return self.get_paginated_response(CommentSerializer(page, many=True).data)
         

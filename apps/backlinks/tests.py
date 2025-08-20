@@ -5,12 +5,12 @@ from .models import Website, Backlink, UserBacklink, Site, Collaborator, SearchR
 from accounts.models import UserPlan, Subscription
 from rest_framework.test import APIRequestFactory, force_authenticate, APITestCase
 from . import views
-from .factories import WebsiteFactory, AISearchFactory, LinkListFactory, SearchResultFactory, SiteFactory
+from .factories import WebsiteFactory, AISearchFactory, LinkListFactory, SearchResultFactory, SiteFactory, CommentFactory
 from accounts.factories import UserFactory
 from rest_framework import status
 from django.contrib.auth import get_user_model
 from notifications.models import Notification
-from .enums import SearchType, SearchStatus
+from .enums import SearchType, SearchStatus, ExistingBacklinkTypes, SearchResultActivityEnum
 
 
 User = get_user_model()
@@ -364,14 +364,14 @@ class MoveAllToInterestedTests(APITestCase):
             ai_search=ai_search, url="https://othersite.com"
         )
 
-        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/intrested-all")
+        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/interested-all")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["details"], "updated")
 
         # Refresh and check
         for sr in [target_result] + related_results:
             sr.refresh_from_db()
-            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+            self.assertEqual(sr.is_interested, True)
 
         unrelated_result.refresh_from_db()
         self.assertNotEqual(
@@ -386,7 +386,7 @@ class MoveAllToInterestedTests(APITestCase):
         )
 
         response = self.client.post(
-            f"/backlinks/ai-search/result/{target_result.uid}/intrested-all"
+            f"/backlinks/ai-search/result/{target_result.uid}/interested-all"
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.data["details"], "Not allowed")
@@ -398,7 +398,7 @@ class MoveAllToNotInterestedTests(APITestCase):
         self.user.set_password("testpass123")
         self.user.save()
         self.client.force_authenticate(self.user)
-        self.url = "/backlinks/ai-search/result/{}/intrested-all"
+        self.url = "/backlinks/ai-search/result/{}/not-intrested-all"
 
     def test_updates_all_matching_root_domains(self):
         ai_search = AISearchFactory(user=self.user)
@@ -415,18 +415,18 @@ class MoveAllToNotInterestedTests(APITestCase):
             ai_search=ai_search, url="https://othersite.com"
         )
 
-        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/intrested-all")
+        response = self.client.post(f"/backlinks/ai-search/result/{target_result.uid}/not-interested-all")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["details"], "updated")
 
         # Refresh and check
         for sr in [target_result] + related_results:
             sr.refresh_from_db()
-            self.assertEqual(sr.status, SearchType.INTERESTED.value)
+            self.assertEqual(sr.is_interested, False)
 
         unrelated_result.refresh_from_db()
         self.assertNotEqual(
-            unrelated_result.status, SearchType.INTERESTED.value
+            unrelated_result.is_interested, False
         )
 
     def test_forbidden_if_not_owner(self):
@@ -437,7 +437,7 @@ class MoveAllToNotInterestedTests(APITestCase):
         )
 
         response = self.client.post(
-            f"/backlinks/ai-search/result/{target_result.uid}/intrested-all"
+            f"/backlinks/ai-search/result/{target_result.uid}/not-interested-all"
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.data["details"], "Not allowed")
@@ -483,8 +483,6 @@ class RerunSearchTests(APITestCase):
         self.assertIn("No new sites", response.data["details"])
 
     def test_rerun_success_with_unused_user_search(self):
-
-
         # Create new sites after the last search timestamp
         SiteFactory.create(link_list=self.ai_search.source)
 
@@ -495,3 +493,65 @@ class RerunSearchTests(APITestCase):
         self.ai_search.refresh_from_db()
         self.assertEqual(self.ai_search.status, SearchStatus.IN_PROGRESS.value)
         self.assertIn("ai_search", response.data)
+
+
+class SearchResultViewTests(APITestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.client.force_authenticate(user=self.user)
+        self.ai_search = AISearchFactory(user=self.user)
+        self.search_result = SearchResultFactory(ai_search=self.ai_search)
+        self.collaborator = Collaborator.objects.create(user=self.user, ai_search=self.search_result.ai_search)
+        self.url = f"/backlinks/ai-search/result/{self.search_result.uid}/"
+
+    def test_retrieve_search_result_success(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["uid"], str(self.search_result.uid))
+
+    def test_retrieve_search_result_forbidden_if_not_collaborator(self):
+        other_user = UserFactory()
+        self.client.force_authenticate(user=other_user)
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("Not allowed", response.data["details"])
+
+
+class GetSearchResultsTest(APITestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.client.force_authenticate(user=self.user)
+        self.ai_search = AISearchFactory(user=self.user)
+        self.search_result = SearchResultFactory(ai_search=self.ai_search)
+        self.url = f"/backlinks/ai-search/{self.ai_search.uid}/"
+
+    def test_filter_by_type_interested(self):
+        self.search_result.is_interested = True
+        self.search_result.save()
+        query_string = f"type={SearchType.INTERESTED.value}"
+        response = self.client.get(self.url, QUERY_STRING=query_string)
+        self.assertEqual(len(response.data["results"]), 1)
+
+    def test_filter_by_backlink_same_domain(self):
+        Backlink.objects.create(user=self.user, backlink_on_domain=self.search_result.domain)
+        query_string = f"backlink_filter={ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value}"
+        response = self.client.get(self.url, QUERY_STRING=query_string)
+        self.assertEqual(len(response.data["results"]), 1)
+
+    def test_search_matches_url(self):
+        self.search_result.url = "https://uniquedomain.com/page"
+        self.search_result.save()
+        query_string = "search=uniquedomain"
+        response = self.client.get(self.url, QUERY_STRING=query_string)
+        self.assertEqual(len(response.data["results"]), 1)
+
+    def test_filter_with_comment(self):
+        CommentFactory.create(
+            user=self.user, 
+            search_result=self.search_result, 
+            text="Good"
+        )
+        query_string = f"activity={SearchResultActivityEnum.WITH_COMMENTS.value}"
+        response = self.client.get(self.url, QUERY_STRING=query_string)
+        self.assertEqual(len(response.data["results"]), 1)

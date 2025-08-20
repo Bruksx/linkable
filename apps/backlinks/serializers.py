@@ -3,11 +3,13 @@ from .models import (
     Website, LinkList, Site, AISearch, SearchResult, ResultSentence, Backlink, Folder, Collaborator, StarredSearch,
     Attachment, Comment
 )
+from django.db.models import OuterRef
 from accounts.models import User
 from core.serializers import NameUIDSerializer
 from .enums import SearchType, CartTypes, ExistingBacklinkTypes
 from drf_extra_fields.fields import Base64ImageField
 from core.utils.domain import get_domain, get_root_domain
+from core.serializers import CustomDecimalField
 from django.db.models import Q
 from authors.models import LinkICanBuild, RequestedLink
 
@@ -124,23 +126,22 @@ class AttachmentSerializer(serializers.ModelSerializer):
 
 class ResultSerializer(serializers.ModelSerializer):
     sentences = serializers.SerializerMethodField()
-    #is_added_to_cart = serializers.SerializerMethodField()
     is_requirements_edited = serializers.SerializerMethodField()
     available_author = serializers.SerializerMethodField()
     sent_author_request = serializers.SerializerMethodField()
-    #backlink_exists_on_domain = serializers.SerializerMethodField()
     backlink_exists_on_page = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
     backlink_exists = serializers.SerializerMethodField()
     attachments = AttachmentSerializer(many=True, read_only=True, source='attachment_set')
     has_comment = serializers.SerializerMethodField()
+    your_link = serializers.SerializerMethodField()
 
     class Meta:
         model = SearchResult
         fields = [
-            "uid", "url", "your_link", "backlink_exists", "available_author", "anchor_text", "directions", 
-            "type", "price", "is_requirements_edited", "sent_author_request", "sentences", "attachments",
-            "has_comment", "backlink_exists_on_page",
+            "uid", "url", "your_link", "backlink_exists", "backlink_exists_on_page","available_author", "anchor_text", 
+            "directions", "type", "price", "is_requirements_edited", "sent_author_request", "sentences", "attachments",
+            "has_comment", 
         ]
     
     def get_sentences(self, obj):
@@ -154,16 +155,19 @@ class ResultSerializer(serializers.ModelSerializer):
         return bool(obj.anchor_text or obj.directions)
     
     def get_backlink_exists_on_domain(self, obj: SearchResult):
-        #return obj.backlink_set.filter(search_result__domain=obj.domain, user=obj.ai_search.source.user).exists()
+        if hasattr(obj, "same_domain"):
+            return obj.same_domain
         return Backlink.objects.filter(
-                    user=obj.ai_search.source.user,
-                    search_result__domain=obj.domain,
+                    Q(user=obj.ai_search.user) &  
+                    Q(Q(backlink_on_domain=obj.domain) | Q(search_result__domain=obj.domain))
                 ).exists()
     
     def get_backlink_exists_on_page(self, obj: SearchResult):
+        if hasattr(obj, "same_page"):
+            return obj.same_page
         return Backlink.objects.filter(
-                    user=obj.ai_search.source.user,
-                    search_result__url=obj.url,
+                    Q(user=obj.ai_search.user) &  
+                    Q(backlink_on=obj.url)
                 ).exists()
     
     def get_price(self, obj: SearchResult):
@@ -175,23 +179,25 @@ class ResultSerializer(serializers.ModelSerializer):
             if site:
                 if site.cost:
                     return str(site.cost)
-        """if obj.site:
-            return str(obj.site.cost)"""
     
     def get_backlink_exists(self, obj: SearchResult):
+        if hasattr(obj, "same_domain"):
+            return obj.same_domain
         return Backlink.objects.filter(
-                    user=obj.ai_search.source.user,
-                    search_result__url=obj.url,
+                    Q(user=obj.ai_search.user) &  
+                    Q(Q(backlink_on_domain=obj.domain) | Q(search_result__domain=obj.domain))
                 ).exists()
     
     def get_available_author(self, obj: SearchResult):
-        root_domain_url = get_root_domain(obj.url)
-        return LinkICanBuild.objects.exclude(
-                author=obj.ai_search.user,
-            ).filter(
-                domain__root__address=root_domain_url,
-                status=LinkICanBuild.StatusEnum.ACCEPTED.value,
-            ).exists()
+        if not obj.ai_search.source:
+            root_domain_url = get_root_domain(obj.url)
+            return LinkICanBuild.objects.exclude(
+                    author=obj.ai_search.user,
+                ).filter(
+                    domain__root__address=root_domain_url,
+                    status=LinkICanBuild.StatusEnum.ACCEPTED.value,
+                ).exists()
+        return False
     
     def get_sent_author_request(self, obj: SearchResult):
         return RequestedLink.objects.filter(
@@ -199,7 +205,14 @@ class ResultSerializer(serializers.ModelSerializer):
         ).exists()
     
     def get_has_comment(self, obj: SearchResult):
+        if hasattr(obj, "has_comments"):
+            return obj.has_comments
         return Comment.objects.filter(search_result=obj).exists()
+    
+    def get_your_link(self, obj: SearchResult):
+        if not obj.your_link:
+            return obj.ai_search.page_url
+        return obj.your_link
 
 
 class WebsiteMiniSerializer(serializers.ModelSerializer):
@@ -321,13 +334,12 @@ class AISearchDashboardSerializer(serializers.ModelSerializer):
 
 
 class AISearchFilterSerializer(serializers.Serializer):
-    existing_backlinks = serializers.ChoiceField(choices=ExistingBacklinkTypes.choices())
-    shopping_cart = serializers.ChoiceField(choices=CartTypes.choices())
-    type = serializers.ChoiceField(choices=SearchType.choices())
-    """status = serializers.ChoiceField(
+    shopping_cart = serializers.ChoiceField(choices=CartTypes.choices(), required=False)
+    type = serializers.ChoiceField(choices=SearchType.choices(), required=False)
+    status = serializers.ChoiceField(
         choices=["All", "Starred", "Not Starred"],
         required=False,
-    )"""
+    )
     sort_by = serializers.ChoiceField(
         choices=["newest to oldest", "oldest to newest", "last modified"],
         required=False,
@@ -358,13 +370,24 @@ class BacklinkSerializer(serializers.ModelSerializer):
     linking_to = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
+    search_result_uid = serializers.SerializerMethodField()
+    ai_search_uid = serializers.SerializerMethodField()
 
     class Meta:
         model = Backlink
         fields = [
             "uid", "order_id", "status", "anchor_text", "directions", "price", "backlink_on", "linking_to",
-            "attachments", "created_at", "created_by",
+            "attachments", "created_at", "search_result_uid", "ai_search_uid", "created_by",
         ]
+    
+    def get_search_result_uid(self, obj:Backlink):
+        if obj.search_result:
+            return str(obj.search_result.uid)
+        
+    def get_ai_search_uid(self, obj:Backlink):
+        if obj.search_result:
+            if obj.search_result.ai_search:
+                return str(obj.search_result.ai_search.uid)
 
     def get_anchor_text(self, obj: Backlink):
         if obj.search_result:
@@ -496,5 +519,13 @@ class PutUpdateSearchResultSerializer(serializers.Serializer):
     anchor_text = serializers.CharField()
     directions = serializers.CharField(allow_null=True, allow_blank=True)
     your_link = serializers.URLField()
-    price = serializers.DecimalField(max_digits=11, decimal_places=2)
+    price = CustomDecimalField(max_digits=11, decimal_places=2)
+    attachments = serializers.ListField(child=Base64ImageField(), required=False)
+
+
+class PatchUpdateSearchResultSerializer(serializers.Serializer):
+    anchor_text = serializers.CharField(required=False)
+    directions = serializers.CharField(allow_null=True, allow_blank=True, required=False)
+    your_link = serializers.URLField()
+    price = CustomDecimalField(max_digits=11, decimal_places=2)
     attachments = serializers.ListField(child=Base64ImageField(), required=False)

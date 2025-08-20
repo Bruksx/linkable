@@ -1,41 +1,50 @@
+import uuid
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import (
+    Q, F, Case, When, Value, Exists, OuterRef,
+    CharField, IntegerField
+)
+from django.db.models.expressions import RawSQL
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
+from django_q.tasks import async_task
 from rest_framework.views import APIView
+from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import (
-    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite, UserSearch, Backlink, UserSite,
-    RootDomain, Folder, StarredSearch, Collaborator, AIUsage, Comment, Attachment, UserBacklink,
-)
-from django.db.models import Case, When, Value, CharField, F, IntegerField
-from .service import (
-    create_search_result_csv_response, update_site_statuses, check_user_backlinks
-)
+
+from chats.services import CommentService
+from core.mixins import ValidateSerializerMixin
+from core.pagination import MediumPagination
+from core.emails import send_collaboration_email
 from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
-from . import serializers
-from rest_framework.generics import GenericAPIView
-from core.mixins import ValidateSerializerMixin
-from core.utils.helpers import get_ordering_from_request
-
-from django.shortcuts import get_object_or_404
-from django.db import transaction
-from django.db.models import Q, Exists, OuterRef
-from django.http import FileResponse
-from django.db.models.expressions import RawSQL
-from django.utils import timezone
-import uuid
-from django_q.tasks import async_task
-from core.utils.domain import get_domain, get_root_domain
-from . import enums as backlink_enums
-from accounts.models import CartItem, User, UserPlan
-from core.utils.screenshot import save_screenshot
-from core.pagination import MediumPagination
-from accounts.enums import PlanStatus
-from datetime import timedelta
 from core.services.ai import ai_results_fetcher
-from authors.models import RequestedLink, LinkICanBuild
+from core.services.tasks.ai import scrape_urls, fetch_search_results
+from core.tags import AI_SEARCH_TAG
+from backlinks.service import create_search_result_csv_response, update_site_statuses, check_user_backlinks, create_domain_and_root
+from core.utils.domain import get_domain, get_root_domain
 from core.utils.helpers import get_ordering_from_request
-from core.emails import send_collaboration_email
+from core.utils.screenshot import save_screenshot
+
+from . import serializers
+from . import enums as backlink_enums
+from .models import (
+    Industry, Website, LinkList, Site, AISearch, Domain, SearchResult, UserWebsite,
+    UserSearch, Backlink, UserSite, RootDomain, Folder, StarredSearch, Collaborator,
+    AIUsage, Comment, Attachment, UserBacklink
+)
+from accounts.enums import PlanStatus
+from accounts.models import CartItem, User, UserPlan
+from authors.models import RequestedLink, LinkICanBuild
 from notifications.services import NotificationService
+
 
 
 # Create your views here.
@@ -311,6 +320,11 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.CreateAISearchSerializer
 
+    @swagger_auto_schema(
+        request_body=serializers.CreateAISearchSerializer,
+        responses={200: serializers.AISearchSerializer},
+        tags=[AI_SEARCH_TAG]
+    )
     @transaction.atomic()
     def post(self, request, **args):
         user: User = request.user
@@ -360,6 +374,42 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
             "ai_search": serializers.AISearchSerializer(ai_search, context={"request": request}).data
         })
     
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                "search", openapi.IN_QUERY, description="Search phrase (matches page_url, website name, source name, keyword, or generated phrases)", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_website_uid", openapi.IN_QUERY, description="Filter by specific website UID", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_source_uid", openapi.IN_QUERY, description="Filter by specific source UID", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter_folder_uid", openapi.IN_QUERY, description="Filter by specific folder UID", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "website_uids", openapi.IN_QUERY, description="Comma-separated list of website UIDs", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "source_uids", openapi.IN_QUERY, description="Comma-separated list of source UIDs", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "collaborator_uids", openapi.IN_QUERY, description="Comma-separated list of collaborator UIDs", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "filter", openapi.IN_QUERY, description="One of: saved, hidden, or empty for default", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "status", openapi.IN_QUERY, description="One of: Starred, Not Starred", type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                "sort_by", openapi.IN_QUERY, description="One of: newest to oldest, oldest to newest, last modified", type=openapi.TYPE_STRING
+            )
+        ],
+        responses={200: serializers.AISearchSerializer(many=True)},
+        tags=[AI_SEARCH_TAG]
+    )
     def get(self, request, **args):
         search = request.GET.get("search")
         filter_website_uid = request.GET.get("filter_website_uid")
@@ -589,6 +639,50 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AISearchFilterSerializer
 
+    @swagger_auto_schema(
+        tags=["AI Search"],
+        operation_description="""
+            Retrieve paginated AI search results with filtering, backlink annotations, and cart status.
+            Ordering field. Options: `sort_anchor_text`, `sort_price`, `sort_type`. ASC for ascending, DESC for descending
+        """,
+        manual_parameters=[
+            openapi.Parameter(
+                name="type",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.SearchType.choice_values(),
+                description="Filter by interest type"
+            ),
+            openapi.Parameter(
+                name="backlink_filter",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.ExistingBacklinkTypes.choice_values(),
+                description="Filter by existing backlink type"
+            ),
+            openapi.Parameter(
+                name="shopping_cart",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.CartTypes.choice_values(),
+                description="Filter by shopping cart status"
+            ),
+            openapi.Parameter(
+                name="search",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                description="search; backlink_on, linking_to, anchor_text"
+            ),
+            openapi.Parameter(
+                name="activity",
+                in_=openapi.IN_QUERY,
+                type=openapi.TYPE_STRING,
+                enum=backlink_enums.SearchResultActivityEnum.choice_values(),
+                description="Filter by activity"
+            ),
+        ],
+        responses={200: serializers.ResultSerializer(many=True)}
+    )
     def get(self, request, ai_search_uid ,**args):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
@@ -609,6 +703,24 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             *orders
         ).prefetch_related("cartitem_set")
 
+        results = results.annotate(
+            same_domain=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(Q(backlink_on_domain=OuterRef("domain")) | Q(search_result__domain=OuterRef("domain")) )
+                )
+            ),
+            same_page=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(backlink_on=OuterRef("url"))
+                )
+            ),
+            has_comments=Exists(
+                Comment.objects.filter(search_result__id=OuterRef("id"))
+            )
+        )
+
         type_ = valid_data.get("type")
         if type_ == backlink_enums.SearchType.INTERESTED.value:
             results = results.filter(is_interested=True)
@@ -617,25 +729,11 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         elif type_ == backlink_enums.SearchType.OPPORTUNITIES.value:
             results = results.filter(is_interested=None)
 
-        existing_backlinks = request.GET.get("existing_backlinks")
-        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
-            results = results.annotate(
-                same_domain=Exists(Backlink.objects.filter(
-                    user=user, 
-                    search_result__domain=OuterRef("domain"))
-                )
-            ).filter(
-                same_domain=False
-            )
-        if existing_backlinks == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
-            results = results.annotate(
-                same_page=Exists(Backlink.objects.filter(
-                    user=user,
-                    search_result__url=OuterRef("url"))
-                )
-            ).filter(
-                same_page=False
-            )
+        backlink_filter = request.GET.get("backlink_filter")
+        if backlink_filter == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_DOMAIN.value:
+            results = results.filter(same_domain=True)
+        if backlink_filter == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
+            results = results.filter(same_page=True)
 
         shopping_cart = valid_data.get("shopping_cart")
         if shopping_cart == backlink_enums.CartTypes.IN_CART.value:
@@ -656,6 +754,23 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             ).filter(
                 in_cart=False
             )
+        
+        search = request.GET.get("search")
+        if search:
+            results = results.filter(
+                Q(url__icontains=search) |
+                Q(your_link__icontains=search) |
+                Q(anchor_text__icontains=search) 
+            )
+        
+        activity = request.GET.get("activity")
+        if activity == backlink_enums.SearchResultActivityEnum.EDITED_OPPORTUNITIES.value:
+            results = results.filter(
+                Q(anchor_text__isnull=False) | Q(directions__isnull=False)
+            )
+        
+        if activity == backlink_enums.SearchResultActivityEnum.WITH_COMMENTS.value:
+            results = results.filter(has_comments=True)
             
         results = results.prefetch_related("backlink_set")
         page = self.paginate_queryset(results)
@@ -774,8 +889,8 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
                 image=attch
             )
             attachment.save()
-
-        Backlink.objects.create(
+        _, domain = create_domain_and_root(search_result.url)
+        backlink = Backlink.objects.create(
             user=request.user,
             search_result=search_result,
             anchor_text=valid_data.get("anchor_text"),
@@ -783,7 +898,9 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
             backlink_on=search_result.url,
             linking_to=valid_data.get("linking_to"),
             order_id=Backlink.get_new_order_id(),
+            backlink_on_domain=domain
         )
+        CommentService.create_new_backlink_comment(backlink)
         return Response({
             "details": "added to backlinks"
         })
@@ -870,6 +987,20 @@ class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
         })
 
 
+class SearchResultOpportunity(GenericAPIView, ValidateSerializerMixin):
+    permission_classes = [IsAuthenticated]
+    serializer_class = serializers.UpdateSearchResultsSerializer
+
+    def post(self, request, **args):
+        valid_data = self.validate_serializer(request)
+        search_result_uids = valid_data.get("search_result_uids")
+        search_results = SearchResult.objects.filter(uid__in=search_result_uids, ai_search__source__user=request.user)
+        search_results.update(is_interested=None)
+        return Response({
+            "details": "Success"
+        })
+
+
 class MoveAllToInterested(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
@@ -882,7 +1013,7 @@ class MoveAllToInterested(GenericAPIView):
             }, 403)
         root_domain = get_root_domain(search_result.url)
         related_results = SearchResult.objects.filter(url__icontains=root_domain)
-        related_results.update(status=backlink_enums.SearchType.INTERESTED.value)
+        related_results.update(is_interested=True)
         return Response({
             "details": "updated"
         })
@@ -900,7 +1031,7 @@ class MoveAllToNotInterested(GenericAPIView):
             }, 403)
         root_domain = get_root_domain(search_result.url)
         related_results = SearchResult.objects.filter(url__icontains=root_domain)
-        related_results.update(status=backlink_enums.SearchType.NOT_INTERESTED.value)
+        related_results.update(is_interested=False)
         return Response({
             "details": "updated"
         })
@@ -908,12 +1039,63 @@ class MoveAllToNotInterested(GenericAPIView):
 
 class SearchResultViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
-    serializer_class = serializers.PutUpdateSearchResultSerializer()
+    serializer_class = serializers.PutUpdateSearchResultSerializer
 
+
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],
+        operation_summary="Update a Search Result (Full)",
+        request_body=serializers.PutUpdateSearchResultSerializer,
+        responses={200: serializers.ResultSerializer}
+    )
     @transaction.atomic
     def put(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
         serializer = serializers.PutUpdateSearchResultSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        your_link_domain = get_root_domain(data["your_link"])
+        search_result = get_object_or_404(SearchResult, uid=search_result_uid)
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": f"Not allowed!"
+            }, 403)
+        website = Website.objects.filter(user=user, url__iexact=your_link_domain).first()
+
+        if not website:
+            return Response({
+                "details": f"Not allowed! {your_link_domain} is not on your website list"
+            }, 403)
+        search_result.website = website
+
+        for key in data:
+            if hasattr(search_result, key):
+                setattr(search_result, key, data.get(key))
+
+        search_result.save()
+
+        for attch in data.get("attachments", []):
+            attachment = Attachment(
+                search_result=search_result,
+                image = attch
+            )
+            attachment.save()
+        if search_result.ai_search.user != user:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        return Response(serializers.ResultSerializer(search_result).data)
+    
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],
+        operation_summary="Update a Search Result (Partial)",
+        request_body=serializers.PatchUpdateSearchResultSerializer,
+        responses={200: serializers.ResultSerializer}
+    )
+    @transaction.atomic
+    def patch(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        serializer = serializers.PatchUpdateSearchResultSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         your_link_domain = get_root_domain(data["your_link"])
@@ -946,13 +1128,65 @@ class SearchResultViews(GenericAPIView):
                 "details": "Not allowed"
             }, 403)
         return Response(serializers.ResultSerializer(search_result).data)
-
+    
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],
+        operation_summary="Retrieve a Search Result",
+        responses={200: serializers.ResultSerializer}
+    )
+    def get(self, request, search_result_uid, *args, **kwargs):
+        user: User = request.user
+        search_result = SearchResult.objects.filter(uid=search_result_uid).annotate(
+            same_domain=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(Q(backlink_on_domain=OuterRef("domain")) | Q(search_result__domain=OuterRef("domain")) )
+                )
+            ),
+            same_page=Exists(
+                Backlink.objects.filter(
+                    Q(user=user) &  
+                    Q(backlink_on=OuterRef("url"))
+                )
+            ),
+            has_comments=Exists(
+                Comment.objects.filter(search_result__id=OuterRef("id"))
+            )
+        ).first()
+        if not search_result:
+            return Response({
+                "details": "Search result not found"
+            }, 404)
+        collaborator = Collaborator.objects.filter(user=user, ai_search=search_result.ai_search).exists()
+        if not collaborator:
+            return Response({
+                "details": "Not allowed"
+            }, 403)
+        data = serializers.ResultSerializer(search_result).data
+        return Response(data)
 
 
 class DeleteSearchResultAttachments(GenericAPIView):
     permission_classes = [IsAuthenticated]
-    serializer_class = serializers.PutUpdateSearchResultSerializer()
 
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "attachment_uids": openapi.Schema(
+                    type=openapi.TYPE_ARRAY,
+                    items=openapi.Items(type=openapi.TYPE_STRING),
+                    description="List of attachment UIDs to delete"
+                )
+            },
+            required=["attachment_uids"],
+            example={
+                "attachment_uids": ["uid1", "uid2", "uid3"]
+            }
+        ),
+        responses={200: serializers.ResultSerializer},
+        tags=[AI_SEARCH_TAG]
+    )
     def post(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
         search_result = get_object_or_404(SearchResult, uid=search_result_uid)
@@ -968,6 +1202,33 @@ class DeleteSearchResultAttachments(GenericAPIView):
 class AISearchResultsStats(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                "ai_search_uid",
+                openapi.IN_PATH,
+                description="UID of the AI Search",
+                type=openapi.TYPE_STRING,
+                required=True
+            )
+        ],
+        responses={
+            200: openapi.Schema(
+                type=openapi.TYPE_OBJECT,
+                properties={
+                    "opportunities": openapi.Schema(type=openapi.TYPE_INTEGER, description="Count of opportunities"),
+                    "interested": openapi.Schema(type=openapi.TYPE_INTEGER, description="Count of interested results"),
+                    "not_interested": openapi.Schema(type=openapi.TYPE_INTEGER, description="Count of not interested results"),
+                },
+                example={
+                    "opportunities": 5,
+                    "interested": 8,
+                    "not_interested": 12
+                }
+            )
+        },
+        tags=[AI_SEARCH_TAG]
+    )
     def get(self, request, ai_search_uid ,**args):
         ai_search = get_object_or_404(AISearch, source__user=request.user, uid=ai_search_uid)
         results = SearchResult.objects.filter(ai_search=ai_search).order_by("-created_at")
@@ -1062,7 +1323,11 @@ class BacklinkViews(GenericAPIView):
         filter_website_uid = request.GET.get("filter_website_uid")
         filter_status = request.GET.get("filter_status")
         if search:
-            backlinks = backlinks.filter(search_result__anchor_text__icontains=search)
+            backlinks = backlinks.filter(
+                Q(search_result__anchor_text__icontains=search) |
+                Q(backlink_on__icontains=search) |
+                Q(linking_to__icontains=search)
+            )
         if filter_website_uid:
             website = get_object_or_404(Website, uid=filter_website_uid)
             root_domain = get_root_domain(website.url)
@@ -1105,21 +1370,27 @@ class BacklinkViews(GenericAPIView):
                 return Response({
                     "details": f"{root_domain}: You can only add backlinks for websites listed in My Websites." 
                 }, 403)
+            _, domain = create_domain_and_root(obj["backlink_on"])
             backlink = Backlink(
                 user=request.user,
                 backlink_on = obj["backlink_on"],
+                backlink_on_domain=domain,
                 linking_to = obj["linking_to"],
                 anchor_text = obj["anchor_text"],
                 price = obj.get("price"),
                 order_id=Backlink.get_new_order_id(),
             )
             backlinks.append(backlink)
+            
         created_backlinks = Backlink.objects.bulk_create(backlinks)
+        for backlink in created_backlinks:
+            CommentService.create_new_backlink_comment(backlink)
         async_task(
             check_user_backlinks, 
             user, 
             backlinks=created_backlinks,
         )
+        #check_user_backlinks(user, created_backlinks)
         #check_user_backlinks(user, backlinks=created_backlinks)
         return Response({
             "backlink": serializers.BacklinkSerializer(created_backlinks, many=True).data
@@ -1340,12 +1611,17 @@ class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
             return Response({
                 "detail": "not allowed!"
             }, 403)
-        res = ai_results_fetcher.generate_seed_keys(
-            valid_data["primary_keyword"],
-            str(user.uid),
-            valid_data["landing_page"],
-        )
-        return Response(res.json())
+        try:
+            res = ai_results_fetcher.generate_seed_keys(
+                valid_data["primary_keyword"],
+                str(user.uid),
+                valid_data["landing_page"],
+            )
+            return Response(res.json())
+        except:
+            return Response({
+                "details": "Service not available"
+            }, 400)
 
 
 class CommentViews(GenericAPIView, ValidateSerializerMixin):

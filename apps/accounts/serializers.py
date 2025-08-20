@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from django.utils import timezone
 import pytz
 
+
 class EmailInputSerializer(serializers.Serializer):
     email = serializers.CharField()
     first_name = serializers.CharField(required=False)
@@ -273,3 +274,9 @@ class TransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Transaction
         fields  = ["uid", "order_id", "status", "type", "invoice_url", "payment_method", "amount", "created_at"]
+
+
+class BasicUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["uid", "email", "first_name", "last_name"]
