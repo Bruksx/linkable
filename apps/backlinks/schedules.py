@@ -91,7 +91,7 @@ def check_task():
 
     try:
         for backlink in backlinks:
-            if backlink.backlink_on:
+            if backlink.backlink_on and backlink.linking_to:
                 try:
                     driver.get(backlink.backlink_on)
                     time.sleep(8)
