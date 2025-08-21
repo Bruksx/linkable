@@ -69,16 +69,18 @@ def update_backlink_states():
 
 
 def check_non_live_backlinks():
-    async_task(check_task, q_options={'timeout': 60 * 10})
+    async_task(check_task, q_options={'timeout': 60 * 20})
 
 
 def check_task():
     backlinks = Backlink.objects.filter(status=BacklinkStatus.LINK_NOT_FOUND.value)
     logger.debug(f"Checking {backlinks.count()} backlinks")
 
-    options = Options()
+    options = webdriver.FirefoxOptions()
     options.add_argument("--headless")
-    options.binary_location = "/usr/bin/firefox"
+    options.add_argument('--no-sandbox')
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--disable-gpu")
     driver = webdriver.Firefox(options=options)
 
     try:
@@ -87,7 +89,7 @@ def check_task():
             variants = get_url_variants(backlink.linking_to)
             try:
                 driver.get(backlink.backlink_on)
-                time.sleep(7)
+                time.sleep(8)
                 page_source = driver.page_source
                 for v in variants:
                     if f'href="{v}"' in page_source:
