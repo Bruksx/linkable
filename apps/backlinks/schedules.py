@@ -91,23 +91,24 @@ def check_task():
 
     try:
         for backlink in backlinks:
-            try:
-                driver.get(backlink.backlink_on)
-                time.sleep(8)
-                page_source = driver.page_source
-                root_domain = get_root_domain(backlink.linking_to)
-                if root_domain in page_source:
-                    logger.info(f"Found link variant '{backlink.backlink_on}'")
-                    backlink.status = BacklinkStatus.LIVE.value
-                    backlink.save()
+            if backlink.backlink_on:
+                try:
+                    driver.get(backlink.backlink_on)
+                    time.sleep(8)
+                    page_source = driver.page_source
+                    root_domain = get_root_domain(backlink.linking_to)
+                    if root_domain in page_source:
+                        logger.info(f"Found link variant '{backlink.backlink_on}'")
+                        backlink.status = BacklinkStatus.LIVE.value
+                        backlink.save()
 
-                else:
-                    backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
-                    backlink.save()
-                    logger.warning("❌ No backlink found on %s", backlink.backlink_on)
+                    else:
+                        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                        backlink.save()
+                        logger.warning("❌ No backlink found on %s", backlink.backlink_on)
 
-            except WebDriverException as e:
-                logger.error(f"Error loading {backlink.backlink_on}: Message:{e}")
+                except WebDriverException as e:
+                    logger.error(f"Error loading {backlink.backlink_on}: Message:{e}")
 
     finally:
         driver.quit()
