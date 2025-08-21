@@ -76,7 +76,7 @@ def check_task():
     backlinks = Backlink.objects.filter(status=BacklinkStatus.LINK_NOT_FOUND.value)
     logger.debug(f"Checking {backlinks.count()} backlinks")
 
-    options = webdriver.Firefox()
+    options = webdriver.FirefoxOptions()
     options.add_argument("--headless")
     options.add_argument('--no-sandbox')
     options.add_argument("--disable-dev-shm-usage")
