@@ -6,6 +6,7 @@ import csv
 import io
 from django.http import HttpResponse
 from django.db.models import F
+from django.utils import timezone
 from accounts.models import User, Subscription, UserPlan
 from core.utils.domain import get_domain, get_root_domain, get_url_variants
 import httpx
@@ -248,27 +249,24 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         found = find_link(response.content, backlink.linking_to)
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
-                            backlink.status = BacklinkStatus.LINK_NOT_FOUND.value 
                         else:
                             logger.debug(f"{backlink.backlink_on} link found")
                             backlink.status = BacklinkStatus.LIVE.value
                     else:
-                        logger.debug(f"{backlink.backlink_on} no linking to")
-                        backlink.status = BacklinkStatus.LINK_NOT_FOUND.value                    
+                        logger.debug(f"{backlink.backlink_on} no linking to")                  
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
                     backlink.status = BacklinkStatus.LINK_NOT_FOUND.value 
             
             except (httpx.ReadTimeout, httpx.ConnectTimeout) as e:
                 logger.debug(f"{backlink.backlink_on} {e}, trying headless")
-                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value 
             
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")
-                backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
 
             try:
                 backlink.check_count += 1
+                backlink.last_check = timezone.now()
                 await backlink.arefresh_from_db(fields=["pk"])
                 await backlink.asave()
             except Exception as e:

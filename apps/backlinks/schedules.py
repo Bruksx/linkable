@@ -5,7 +5,7 @@ import time
 from .models import AISearch, Site, UserSearch, Domain, Backlink
 from .enums import SearchStatus, BacklinkStatus
 from core.services.ai import ai_crawler
-from core.utils.domain import get_url_variants
+from core.utils.domain import get_url_variants, get_root_domain
 from accounts.models import User
 from .service import check_user_backlinks, independent_headless_task
 
@@ -79,7 +79,7 @@ def check_non_live_backlinks():
 
 
 def check_task():
-    backlinks = Backlink.objects.filter(status=BacklinkStatus.LINK_NOT_FOUND.value)
+    backlinks = Backlink.objects.exclude(status=BacklinkStatus.LIVE.value).order_by("last_check")[:50]
     logger.debug(f"Checking {backlinks.count()} backlinks")
 
     options = webdriver.FirefoxOptions()
@@ -91,19 +91,19 @@ def check_task():
 
     try:
         for backlink in backlinks:
-            found = False
-            variants = get_url_variants(backlink.linking_to)
             try:
                 driver.get(backlink.backlink_on)
                 time.sleep(8)
                 page_source = driver.page_source
-                for v in variants:
-                    if f'href="{v}"' in page_source:
-                        logger.info(f"Found link variant '{backlink.backlink_on}'")
-                        found = True
-                        break
+                root_domain = get_root_domain(backlink.linking_to)
+                if root_domain in page_source:
+                    logger.info(f"Found link variant '{backlink.backlink_on}'")
+                    backlink.status = BacklinkStatus.LIVE.value
+                    backlink.save()
 
-                if not found:
+                else:
+                    backlink.status = BacklinkStatus.LINK_NOT_FOUND.value
+                    backlink.save()
                     logger.warning("❌ No backlink found on %s", backlink.backlink_on)
 
             except WebDriverException as e:

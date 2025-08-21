@@ -267,6 +267,7 @@ class Backlink(BaseModel):
     directions = models.TextField(null=True)
 
     check_count = models.IntegerField(default=0)
+    last_check = models.DateTimeField(null=True)
     
     def create_stripe_price(self, stripe_account=None):
         price = stripe.Price.create(
