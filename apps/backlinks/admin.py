@@ -47,7 +47,7 @@ def update_to_not_run(modeladmin, request, queryset):
     )
     
 class BacklinkAdmin(admin.ModelAdmin):
-    list_display = ("user", "linking_to", "backlink_on", "status", "check_count", "anchor_text")
+    list_display = ("user", "linking_to", "backlink_on", "status", "check_count", "anchor_text", "last_check")
     list_per_page = 200
     actions = (update_to_not_run, )
 
