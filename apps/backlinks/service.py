@@ -249,8 +249,6 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                         if not found:
                             logger.debug(f"{backlink.backlink_on} link not found")
                             backlink.status = BacklinkStatus.LINK_NOT_FOUND.value 
-                            #link = await run_headless_check(browser, backlink)
-                            #update_headless_check(link, backlink)
                         else:
                             logger.debug(f"{backlink.backlink_on} link found")
                             backlink.status = BacklinkStatus.LIVE.value
@@ -260,14 +258,10 @@ async def run_check(backlink: Backlink, browser: Browser) -> bool:
                 else:
                     logger.debug(f"{backlink.backlink_on} error fetching page")
                     backlink.status = BacklinkStatus.LINK_NOT_FOUND.value 
-                    #link = await run_headless_check(browser, backlink)
-                    #update_headless_check(link, backlink)
             
             except (httpx.ReadTimeout, httpx.ConnectTimeout) as e:
                 logger.debug(f"{backlink.backlink_on} {e}, trying headless")
                 backlink.status = BacklinkStatus.LINK_NOT_FOUND.value 
-                #link = await run_headless_check(browser, backlink)
-                #update_headless_check(link, backlink)
             
             except Exception as e:
                 logger.debug(f"{e=} {backlink.backlink_on=}")

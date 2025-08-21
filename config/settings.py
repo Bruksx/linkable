@@ -292,6 +292,11 @@ LOGGING = {
             'level': 'DEBUG',  # You can set to DEBUG/INFO/WARNING/ERROR
             'propagate': True,
         },
+        'core': {
+            'handlers': ['console'],
+            'level': 'DEBUG',  
+            'propagate': True,
+        },
     }
 }
 

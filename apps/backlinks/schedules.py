@@ -1,14 +1,26 @@
 from datetime import timedelta
 import math
+import time
 
 from .models import AISearch, Site, UserSearch, Domain, Backlink
 from .enums import SearchStatus, BacklinkStatus
 from core.services.ai import ai_crawler
+from core.utils.domain import get_url_variants
 from accounts.models import User
 from .service import check_user_backlinks, independent_headless_task
 
 from django.utils import timezone
 from django_q.tasks import async_task
+from selenium import webdriver
+from selenium.webdriver.firefox.options import Options
+from selenium.webdriver.common.by import By
+from selenium.common.exceptions import NoSuchElementException, WebDriverException, TimeoutException
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def update_long_pending_searches():
@@ -57,13 +69,36 @@ def update_backlink_states():
 
 
 def check_non_live_backlinks():
-    backlinks = Backlink.objects.filter(status=BacklinkStatus.LINK_NOT_FOUND.value).order_by("check_count")[:200]
-    for backlink in backlinks:
-        async_task(
-            independent_headless_task,
-            backlink,
-            q_options={
-                "timeout": 60 * 1,
-                "retries": 0,
-            }
-        )
+    async_task(check_task, q_options={'timeout': 60 * 10})
+
+
+def check_task():
+    backlinks = Backlink.objects.filter(status=BacklinkStatus.LINK_NOT_FOUND.value)
+    logger.debug(f"Checking {backlinks.count()} backlinks")
+
+    options = Options()
+    options.add_argument("--headless")
+    driver = webdriver.Firefox(options=options)
+
+    try:
+        for backlink in backlinks:
+            found = False
+            variants = get_url_variants(backlink.linking_to)
+            try:
+                driver.get(backlink.backlink_on)
+                time.sleep(7)
+                page_source = driver.page_source
+                for v in variants:
+                    if f'href="{v}"' in page_source:
+                        logger.info(f"Found link variant '{backlink.backlink_on}'")
+                        found = True
+                        break
+
+                if not found:
+                    logger.warning("❌ No backlink found on %s", backlink.backlink_on)
+
+            except WebDriverException as e:
+                logger.error("Error loading %s: %s", backlink.backlink_on, e)
+
+    finally:
+        driver.quit()
