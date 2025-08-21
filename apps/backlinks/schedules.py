@@ -69,7 +69,13 @@ def update_backlink_states():
 
 
 def check_non_live_backlinks():
-    async_task(check_task, q_options={'timeout': 60 * 20})
+    async_task(
+        check_task, 
+        q_options={
+            "timeout": 60 * 20, 
+            "max_attempts": 1
+        }
+    )
 
 
 def check_task():
@@ -101,7 +107,7 @@ def check_task():
                     logger.warning("❌ No backlink found on %s", backlink.backlink_on)
 
             except WebDriverException as e:
-                logger.error("Error loading %s: %s", backlink.backlink_on, e)
+                logger.error(f"Error loading {backlink.backlink_on}: Message:{e}")
 
     finally:
         driver.quit()
