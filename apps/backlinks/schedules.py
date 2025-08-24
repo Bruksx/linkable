@@ -92,6 +92,7 @@ def check_task():
     try:
         for backlink in backlinks:
             if backlink.backlink_on and backlink.linking_to:
+                backlink.last_check = timezone.now()
                 try:
                     driver.get(backlink.backlink_on)
                     time.sleep(8)
