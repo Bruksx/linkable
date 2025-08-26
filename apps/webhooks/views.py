@@ -64,11 +64,12 @@ class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
         sites = valid_data["sites"]
         for site in sites:
             root_domain = get_root_domain(site["domain"])
-            domain = get_object_or_404(Domain, root__address=root_domain)
-            domain.is_scraped=True,
-            domain.status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value,
-            if domain.root:
-                domain.root.scrape_status = RootDomain.ScrapeStatus.COMPLETED.value if site["scraped"] else RootDomain.ScrapeStatus.FAILED.value
+            domain = Domain.objects.filter(root__address=root_domain)
+            if domain:
+                domain.is_scraped=True,
+                domain.status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value,
+                if domain.root:
+                    domain.root.scrape_status = RootDomain.ScrapeStatus.COMPLETED.value if site["scraped"] else RootDomain.ScrapeStatus.FAILED.value
                 
             Site.objects.filter(domain__address__iexact=site["domain"]).update(
                 status=Site.StatusEnum.READY.value if site["scraped"] else Domain.StatusEnum.FAILED.value
