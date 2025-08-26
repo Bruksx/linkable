@@ -49,7 +49,7 @@ def update_to_not_run(modeladmin, request, queryset):
 
 def update_backlink_domain(modeladmin, request, queryset):
     for backlink in queryset:
-        _, domain = create_domain_and_root(backlink.url)
+        _, domain = create_domain_and_root(backlink.backlink_on)
         backlink.domain = domain
         backlink.save()
     modeladmin.message_user(
