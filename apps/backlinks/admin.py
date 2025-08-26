@@ -5,6 +5,7 @@ from .models import (
 )
 from .enums import BacklinkStatus
 from django.contrib import messages
+from .service import create_domain_and_root
 
 
 class UserSiteAdmin(admin.ModelAdmin):
@@ -45,11 +46,22 @@ def update_to_not_run(modeladmin, request, queryset):
         f"{updated} item(s) marked as not run.",
         messages.SUCCESS
     )
+
+def update_backlink_domain(modeladmin, request, queryset):
+    for backlink in queryset:
+        _, domain = create_domain_and_root(backlink.url)
+        backlink.domain = domain
+        backlink.save()
+    modeladmin.message_user(
+        request,
+        "updated domains.",
+        messages.SUCCESS
+    )
     
 class BacklinkAdmin(admin.ModelAdmin):
     list_display = ("user", "linking_to", "backlink_on", "status", "check_count", "anchor_text", "last_check")
     list_per_page = 200
-    actions = (update_to_not_run, )
+    actions = (update_to_not_run, update_backlink_domain)
 
 
 class SearchResultAdmin(admin.ModelAdmin):
