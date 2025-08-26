@@ -104,7 +104,7 @@ class LinkedListSerializer(serializers.ModelSerializer):
 
 class CreateAISearchSerializer(serializers.ModelSerializer):
     website_uid = serializers.UUIDField()
-    source_uid = serializers.UUIDField()
+    source_uid = serializers.UUIDField(required=False, allow_null=True)
     generated_phrases = serializers.ListField(required=False)
     class Meta:
         model = AISearch
