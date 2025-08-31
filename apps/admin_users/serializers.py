@@ -249,7 +249,10 @@ class AuthorPlusSerializer(serializers.ModelSerializer):
 class RootDomainAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = RootDomain
-        fields = ["uid", "address", "scrape_status", "permission", "urls_crawled", "started_at", "completed_at", "time_taken", "created_at"]
+        fields = [
+            "uid", "address", "scrape_status", "permission", "urls_crawled", "started_at", "completed_at", 
+            "time_taken", "created_at", "urls_found",
+        ]
 
 
 class MutateAurthorPlusSerializer(serializers.Serializer):

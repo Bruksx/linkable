@@ -1,5 +1,6 @@
 from django.utils.timezone import is_naive, make_aware
 import datetime
+from django.db.models import Field
 
 
 def get_ordering_from_request(*, sort_dict:dict, request, default_order=[]):
@@ -38,3 +39,13 @@ def format_datetime_to_iso_z(dt: datetime.datetime) -> str:
         from django.utils.timezone import utc
         dt = make_aware(dt, utc)
     return dt.astimezone(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+
+
+def patch_item(item, data, save=False):
+    model_fields = {f.name for f in item._meta.get_fields() if isinstance(f, Field)}
+    for key, value in data.items():
+        if key in model_fields:
+            setattr(item, key, value)
+    if save:
+        item.save()
+    return item

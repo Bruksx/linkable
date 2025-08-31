@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from core.services.stripe import stripe
 from core.mixins import ValidateSerializerMixin
 from core.utils.domain import get_domain, get_root_domain
+from core.utils.helpers import patch_item
 from rest_framework.response import Response
 from rest_framework.generics import GenericAPIView
 from . import handlers
@@ -120,3 +121,14 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         return Response({})
 
 
+class UpdateRootDomain(GenericAPIView):
+    serializer_class = serializers.UpdateRootDomainSerializer
+
+    def patch(self, request, domain_address, **kwargs):
+        root_domain = get_object_or_404(RootDomain, address=domain_address)
+        serializer = serializers.UpdateRootDomainSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
+        patch_item(root_domain, validated_data)
+        root_domain.save()
+        return Response(serializers.UpdateRootDomainSerializer(root_domain).data)
