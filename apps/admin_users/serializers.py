@@ -45,7 +45,7 @@ class SubScriptionDetailsSerializer(serializers.Serializer):
             last_plan.refresh_from_db()
             return format_datetime_to_iso_z(last_plan.created_at)
     
-    def get_next_billing_cycle(self, obj: User):
+    def get_next_billing_date(self, obj: User):
         last_plan = UserPlan.objects.filter(user=obj).last()
         if not last_plan:
             return None
@@ -98,7 +98,7 @@ class UserListSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login",
+            "uid", "created_at", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login",
             "ip_address", "plan", "admin_notes",
         ]
     
@@ -114,7 +114,7 @@ class UserDetailSerializer(UserListSerializer):
     class Meta:
         model = User
         fields = [
-            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
+            "uid", "created_at", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
             "profile_picture","last_login", "links_requested", "links_built", "ip_address", "admin_notes"
         ]
     
