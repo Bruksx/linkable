@@ -111,7 +111,7 @@ class RootDomain(BaseModel):
 
     address = models.CharField(max_length=256)
     is_blocked_for_authors = models.BooleanField(default=False)
-    scrape_status = models.CharField(null=True, choices=ScrapeStatus.choices())
+    scrape_status = models.CharField(null=True, choices=ScrapeStatus.choices(), default=ScrapeStatus.IN_QUEUE.value)
     urls_crawled = models.IntegerField(null=True)
     forwarded_for_scraping = models.BooleanField(default=False)
     started_at = models.DateTimeField(null=True)
