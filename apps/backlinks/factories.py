@@ -65,7 +65,7 @@ class AISearchFactory(DjangoModelFactory):
     source = factory.SubFactory(LinkListFactory)
     status = SearchStatus.IN_PROGRESS.value
     results = factory.LazyFunction(dict)
-    generated_phrases = factory.LazyFunction(dict)
+    generated_phrases = factory.LazyFunction(list)
 
 
 class RootDomainFactory(DjangoModelFactory):

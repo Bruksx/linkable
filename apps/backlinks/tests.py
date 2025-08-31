@@ -11,6 +11,14 @@ from rest_framework import status
 from django.contrib.auth import get_user_model
 from notifications.models import Notification
 from .enums import SearchType, SearchStatus, ExistingBacklinkTypes, SearchResultActivityEnum
+from unittest.mock import patch, MagicMock
+from authors.models import LinkICanBuild
+from django.test import TestCase
+from django.utils.timezone import now, timedelta
+from core.services.tasks.ai import fetch_search_results
+from requests.exceptions import ConnectTimeout
+import json
+import uuid
 
 
 User = get_user_model()
@@ -555,3 +563,64 @@ class GetSearchResultsTest(APITestCase):
         query_string = f"activity={SearchResultActivityEnum.WITH_COMMENTS.value}"
         response = self.client.get(self.url, QUERY_STRING=query_string)
         self.assertEqual(len(response.data["results"]), 1)
+
+
+"""class FetchSearchResultsTests(TestCase):
+    def setUp(self):
+        self.user = UserFactory.create()
+        self.link_list = LinkListFactory.create(user=self.user)
+        self.ai_search = AISearchFactory.create(user=self.user, source=self.link_list)
+        self.user_search = UserSearch.objects.create(
+            user=self.user,
+            ai_search=self.ai_search,
+            created_at=now(),
+            is_used=True
+        )
+        self.site = Site.objects.create(
+            url="https://s1.com",
+            link_list=self.link_list,
+            is_active=True,
+            created_at=now()
+        )
+        SearchResultFactory.create(ai_search=self.ai_search)
+
+    def _make_website(self, url):
+        return WebsiteFactory.create()
+
+    @patch("apps.core.services.ai.ai_results_fetcher.request_results")
+    def test_fetch_search_results_success(self, mock_request):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"result": "ok"}
+        mock_request.return_value = mock_resp
+        fetch_search_results(str(self.ai_search.uid), user_search=self.user_search)
+
+    @patch("apps.core.services.ai.ai_results_fetcher.request_results")
+    def test_fetch_search_results_non_200_marks_failed(self, mock_request):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 500
+        mock_resp.json.return_value = {"error": "server error"}
+        mock_request.return_value = mock_resp
+        fetch_search_results(str(self.ai_search.uid), user_search=self.user_search)
+        mock_request.assert_called_once()
+        self.ai_search.refresh_from_db()
+        self.user_search.refresh_from_db()
+
+        self.assertEqual(self.ai_search.status, "FAILED")
+        self.assertEqual(self.ai_search.state, "FAILED")
+        self.assertFalse(self.user_search.is_used)
+
+    @patch("apps.core.services.ai.ai_results_fetcher.request_results")
+    def test_fetch_search_results_json_decode_error(self, mock_request):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.side_effect = json.JSONDecodeError("err", "doc", 0)
+        mock_resp.text = "raw text"
+        mock_request.return_value = mock_resp
+
+        data = fetch_search_results(str(self.ai_search.uid), user_search=self.user_search)
+        self.assertEqual(data, "raw text")
+
+    def test_fetch_search_results_no_ai_search(self):
+        result = fetch_search_results(str(uuid.uuid4()), user_search=self.user_search)
+        self.assertIsNone(result)"""
