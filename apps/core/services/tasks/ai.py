@@ -74,14 +74,11 @@ def scrape_urls(link_list_uid=None, urls:list[str]=[]):
 
 
 def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=None):
-    print("1")
     ai_search = AISearch.objects.filter(uid=search_uid).first()
     if ai_search:
-        print("2")
         landing_page = ai_search.website.url
         topics = ai_search.generated_phrases + [ai_search.primary_keyword]
         sites = Site.objects.filter(link_list=ai_search.source, is_active=True)
-        print(sites)
         search_result = SearchResult.objects.filter(ai_search=ai_search)
         if is_rerun and search_result.exists():
             last_search = UserSearch.objects.filter(ai_search=ai_search).order_by("-created_at")[1]
@@ -92,13 +89,9 @@ def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=N
             sites = LinkICanBuild.objects.all().select_related("domain", "domain__root")
             urls = ",".join([site.domain.root.address for site in sites])
         if not urls:
-            print("3")
             return
         try:
-            print("4")
             r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
-            print(r.status_code)
-            print("5")
             if r.status_code != 200:
                 ai_search.status = SearchStatus.FAILED.value
                 ai_search.state = SearchStatus.FAILED.value
