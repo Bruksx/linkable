@@ -86,8 +86,10 @@ def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=N
             sites = sites.filter(created_at__gte=last_search_timestamp)
         urls = ",".join([site.url for site in sites])
         if not ai_search.source:
-            sites = LinkICanBuild.objects.all().select_related("site__domain__root")
+            sites = LinkICanBuild.objects.all().select_related("domain", "domain__root")
             urls = ",".join([site.domain.root.address for site in sites])
+        if not urls:
+            return
         try:
             r = ai_results_fetcher.request_results(landing_page, topics, urls, str(ai_search.uid))
             if r.status_code != 200:
@@ -105,5 +107,13 @@ def fetch_search_results(search_uid, *, is_rerun=False, user_search:UserSearch=N
             user_search.save()
             ai_search.status = SearchStatus.FAILED.value
             ai_search.state = SearchStatus.FAILED.value
+            ai_search.save()
             return "timed out"
+        except Exception as e:
+            print(e)
+            user_search.is_used = False
+            user_search.save()
+            ai_search.status = SearchStatus.FAILED.value
+            ai_search.state = SearchStatus.FAILED.value
+            ai_search.save()
     return r.text
