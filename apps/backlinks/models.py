@@ -104,6 +104,7 @@ class RootDomain(BaseModel):
         COMPLETED = "Completed"
         IN_QUEUE = "In Queue"
         FAILED = "Failed"
+        STOPPED = "Stopped"
     
     class PermissionEnum(BaseEnum):
         ALLOWED = "Allowed"
@@ -113,6 +114,7 @@ class RootDomain(BaseModel):
     is_blocked_for_authors = models.BooleanField(default=False)
     scrape_status = models.CharField(null=True, choices=ScrapeStatus.choices(), default=ScrapeStatus.IN_QUEUE.value)
     urls_crawled = models.IntegerField(null=True)
+    urls_found = models.IntegerField(null=True)
     forwarded_for_scraping = models.BooleanField(default=False)
     started_at = models.DateTimeField(null=True)
     completed_at = models.DateTimeField(null=True)
