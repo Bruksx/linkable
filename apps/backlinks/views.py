@@ -338,7 +338,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         source = None
         website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
         if source_uid:
-            source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
+            source = get_object_or_404(LinkList, uid=source_uid)
         if website.is_removed:
             return Response({
                 "details": "Not allowed! You cannot start a search on a paused website"
