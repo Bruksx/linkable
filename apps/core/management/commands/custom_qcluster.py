@@ -38,6 +38,13 @@ REQUIRED_SCHEDULES = [
         "cron": "0 5 * * *",
         "cluster": "main",
     },
+    {
+        "func": "backlinks.schedules.check_non_live_backlinks",
+        "name": "Update None Live backlink states",
+        "schedule_type": Schedule.CRON,
+        "cron": "0 7 * * *",
+        "cluster": "main",
+    },
 ]
 
 
@@ -84,7 +91,7 @@ class Command(BaseCommand):
                 )
             if not noop:
                 i.delete()
-                deleted.append(i)
+                deleted.append(i.name)
         return created, deleted
 
     # ------------------------------------------------------------------

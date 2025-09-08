@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from core.services.stripe import stripe
 from core.mixins import ValidateSerializerMixin
 from core.utils.domain import get_domain, get_root_domain
+from core.utils.helpers import patch_item
 from rest_framework.response import Response
 from rest_framework.generics import GenericAPIView
 from . import handlers
@@ -64,11 +65,12 @@ class AIScrapedWebsites(GenericAPIView, ValidateSerializerMixin):
         sites = valid_data["sites"]
         for site in sites:
             root_domain = get_root_domain(site["domain"])
-            domain = Domain.objects.filter(root__address=root_domain).first()
-            domain.is_scraped=True,
-            domain.status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value,
-            if domain.root:
-                domain.root.scrape_status = RootDomain.ScrapeStatus.COMPLETED.value if site["scraped"] else RootDomain.ScrapeStatus.FAILED.value
+            domain = Domain.objects.filter(root__address=root_domain)
+            if domain:
+                domain.is_scraped=True,
+                domain.status=Domain.StatusEnum.READY.value  if site["scraped"] else Domain.StatusEnum.FAILED.value,
+                if domain.root:
+                    domain.root.scrape_status = RootDomain.ScrapeStatus.COMPLETED.value if site["scraped"] else RootDomain.ScrapeStatus.FAILED.value
                 
             Site.objects.filter(domain__address__iexact=site["domain"]).update(
                 status=Site.StatusEnum.READY.value if site["scraped"] else Domain.StatusEnum.FAILED.value
@@ -119,3 +121,14 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
         return Response({})
 
 
+class UpdateRootDomain(GenericAPIView):
+    serializer_class = serializers.UpdateRootDomainSerializer
+
+    def patch(self, request, domain_address, **kwargs):
+        root_domain = get_object_or_404(RootDomain, address=domain_address)
+        serializer = serializers.UpdateRootDomainSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
+        patch_item(root_domain, validated_data)
+        root_domain.save()
+        return Response(serializers.UpdateRootDomainSerializer(root_domain).data)

@@ -16,8 +16,10 @@ import os
 import sys
 import dj_database_url
 from datetime import timedelta
+import sentry_sdk
 
 load_dotenv()
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -292,9 +294,23 @@ LOGGING = {
             'level': 'DEBUG',  # You can set to DEBUG/INFO/WARNING/ERROR
             'propagate': True,
         },
+        'core': {
+            'handlers': ['console'],
+            'level': 'DEBUG',  
+            'propagate': True,
+        },
     }
 }
 
 WEBKIT_EXECUTABLE_PATH = os.environ.get("WEBKIT_EXECUTABLE_PATH")
 FIREFOX_EXECUTABLE_PATH = os.environ.get("FIREFOX_EXECUTABLE_PATH")
 CHROME_EXECUTABLE_PATH = os.environ.get("CHROME_EXECUTABLE_PATH")
+
+SENTRY_DSN = os.environ.get("SENTRY_DSN")
+if SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        # Add data like request headers and IP for users,
+        # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
+        send_default_pii=True,
+    )

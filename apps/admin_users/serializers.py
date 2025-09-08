@@ -47,17 +47,38 @@ class SubScriptionDetailsSerializer(serializers.Serializer):
     
     def get_next_billing_date(self, obj: User):
         last_plan = UserPlan.objects.filter(user=obj).last()
-        if last_plan:
-            last_plan_date = last_plan.created_at
-            next_month = last_plan_date.month + 1
-            next_month = 1 if next_month > 12 else next_month
-            year = last_plan_date.year
-            year = year + 1 if next_month == 1 else year
-            try:
-                next_month_date = datetime(day=last_plan_date.day, month=next_month, year=year).replace(tzinfo=pytz.UTC)
-            except ValueError:
-                next_month_date = datetime(day=1, month=next_month.month + 1, year=next_month.year).replace(tzinfo=pytz.UTC)
-            return format_datetime_to_iso_z(next_month_date)
+        if not last_plan:
+            return None
+        last_plan_date = last_plan.created_at
+        next_month = last_plan_date.month + 1
+        year = last_plan_date.year
+        if next_month > 12:
+            next_month = 1
+            year += 1
+        try:
+            # Try same day next month
+            next_month_date = datetime(
+                year=year,
+                month=next_month,
+                day=last_plan_date.day,
+                tzinfo=pytz.UTC
+            )
+        except ValueError:
+            # If day doesn't exist (e.g., Feb 30), use the last valid day of the next month
+            if next_month == 12:
+                fallback_month, fallback_year = 1, year + 1
+            else:
+                fallback_month, fallback_year = next_month + 1, year
+            
+            next_month_date = datetime(
+                year=fallback_year,
+                month=fallback_month,
+                day=1,
+                tzinfo=pytz.UTC
+            ) - timezone.timedelta(days=1)
+
+        remaining_time = next_month_date - timezone.now()
+        return remaining_time.days
     
     def get_stripe_customer_id(self, obj:User):
         return obj.stripe_customer_id
@@ -77,7 +98,7 @@ class UserListSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login",
+            "uid", "created_at", "username", "email", "first_name", "last_name", "type", "is_suspended", "links_requested", "links_built", "last_login",
             "ip_address", "plan", "admin_notes",
         ]
     
@@ -93,7 +114,7 @@ class UserDetailSerializer(UserListSerializer):
     class Meta:
         model = User
         fields = [
-            "uid", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
+            "uid", "created_at", "username", "email", "first_name", "last_name", "type", "is_suspended", "plan",
             "profile_picture","last_login", "links_requested", "links_built", "ip_address", "admin_notes"
         ]
     
@@ -228,7 +249,10 @@ class AuthorPlusSerializer(serializers.ModelSerializer):
 class RootDomainAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = RootDomain
-        fields = ["uid", "address", "scrape_status", "permission", "urls_crawled", "started_at", "completed_at", "time_taken", "created_at"]
+        fields = [
+            "uid", "address", "scrape_status", "permission", "urls_crawled", "started_at", "completed_at", 
+            "time_taken", "created_at", "urls_found",
+        ]
 
 
 class MutateAurthorPlusSerializer(serializers.Serializer):

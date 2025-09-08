@@ -116,18 +116,38 @@ class AuthUserSerializer(serializers.ModelSerializer):
     
     def get_next_billing_cycle(self, obj: User):
         last_plan = UserPlan.objects.filter(user=obj).last()
-        if last_plan:
-            last_plan_date = last_plan.created_at
-            next_month = last_plan_date.month + 1
-            next_month = 1 if next_month > 12 else next_month
-            year = last_plan_date.year
-            year = year + 1 if next_month == 1 else year
-            try:
-                next_month_date = datetime(day=last_plan_date.day, month=next_month, year=year).replace(tzinfo=pytz.UTC)
-            except ValueError:
-                next_month_date = datetime(day=1, month=next_month.month + 1, year=next_month.year).replace(tzinfo=pytz.UTC)
-            remaining_time = next_month_date - timezone.now()
-            return remaining_time.days 
+        if not last_plan:
+            return None
+        last_plan_date = last_plan.created_at
+        next_month = last_plan_date.month + 1
+        year = last_plan_date.year
+        if next_month > 12:
+            next_month = 1
+            year += 1
+        try:
+            # Try same day next month
+            next_month_date = datetime(
+                year=year,
+                month=next_month,
+                day=last_plan_date.day,
+                tzinfo=pytz.UTC
+            )
+        except ValueError:
+            # If day doesn't exist (e.g., Feb 30), use the last valid day of the next month
+            if next_month == 12:
+                fallback_month, fallback_year = 1, year + 1
+            else:
+                fallback_month, fallback_year = next_month + 1, year
+            
+            next_month_date = datetime(
+                year=fallback_year,
+                month=fallback_month,
+                day=1,
+                tzinfo=pytz.UTC
+            ) - timezone.timedelta(days=1)
+
+        remaining_time = next_month_date - timezone.now()
+        return remaining_time.days
     
     def get_is_setup_stripe_payout(self, obj: User):
         return obj.stripe_has_capabilities
