@@ -123,7 +123,11 @@ class UpdateRootDomain(GenericAPIView):
     serializer_class = serializers.UpdateRootDomainSerializer
 
     def patch(self, request, domain_address, **kwargs):
-        root_domain = get_object_or_404(RootDomain, address=domain_address)
+        root_domain = RootDomain.objects.filter(address=domain_address).first()
+        if not root_domain:
+            return Response({
+                "message": "domain not found"
+            }, 404)
         serializer = serializers.UpdateRootDomainSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated_data = serializer.validated_data
