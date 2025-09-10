@@ -87,12 +87,10 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
     def post(self, request, ai_search_uid, format=None):
         valid_data = self.validate_serializer(request)
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
-        ai_search.status = SearchStatus.BUILT.value
         data = from_dict(Data, valid_data)
         ai_search.results = valid_data["result"]
         ai_search.status = SearchStatus.BUILT.value
         ai_search.state = SearchStatus.BUILT.value
-        ai_search.generated_phrases = data.generated_phrases
         ai_search.save()
         result_objs = []
         sentence_objs = []
@@ -125,7 +123,11 @@ class UpdateRootDomain(GenericAPIView):
     serializer_class = serializers.UpdateRootDomainSerializer
 
     def patch(self, request, domain_address, **kwargs):
-        root_domain = get_object_or_404(RootDomain, address=domain_address)
+        root_domain = RootDomain.objects.filter(address=domain_address).first()
+        if not root_domain:
+            return Response({
+                "message": "domain not found"
+            }, 404)
         serializer = serializers.UpdateRootDomainSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated_data = serializer.validated_data
