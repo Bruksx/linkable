@@ -21,5 +21,5 @@ class UpdateRootDomainSerializer(serializers.ModelSerializer):
         model = RootDomain
         fields = [
             "urls_found", "urls_crawled", "scrape_status", "time_taken", "started_at", "completed_at",
-            "scrape_status"
+            "scrape_status", "queue_type",
         ]
