@@ -109,6 +109,10 @@ class RootDomain(BaseModel):
     class PermissionEnum(BaseEnum):
         ALLOWED = "Allowed"
         BLOCKED = "Blocked"
+    
+    class QueueTypeEnum(BaseEnum):
+        LOW_VOLUME = "Low Volume"
+        HIGH_VOLUME = "High Volume"
 
     address = models.CharField(max_length=256)
     is_blocked_for_authors = models.BooleanField(default=False)
@@ -120,6 +124,7 @@ class RootDomain(BaseModel):
     completed_at = models.DateTimeField(null=True)
     time_taken = models.DurationField(null=True)
     permission = models.CharField(default=PermissionEnum.ALLOWED.value, choices=PermissionEnum.choices())
+    queue_type = models.CharField(default=QueueTypeEnum.LOW_VOLUME.value)
 
     def __str__(self):
         return self.address
