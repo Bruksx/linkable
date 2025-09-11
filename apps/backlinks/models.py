@@ -124,7 +124,7 @@ class RootDomain(BaseModel):
     completed_at = models.DateTimeField(null=True)
     time_taken = models.DurationField(null=True)
     permission = models.CharField(default=PermissionEnum.ALLOWED.value, choices=PermissionEnum.choices())
-    queue_type = models.CharField(default=QueueTypeEnum.LOW_VOLUME.value)
+    queue_type = models.CharField(default=QueueTypeEnum.LOW_VOLUME.value, choices=QueueTypeEnum.choices())
 
     def __str__(self):
         return self.address
