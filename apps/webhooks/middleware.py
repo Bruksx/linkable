@@ -8,7 +8,8 @@ WEBHOOK_PATHS = [
     "stripe",
     "stripe/connect",
     "ai/save-scrape-results",
-    r"ai/search-result/([a-zA-Z0-9_-]+)/submit"
+    r"ai/search-result/([a-zA-Z0-9_-]+)/submit",
+    r"ai/domain/([a-zA-Z0-9_-]+)/", 
 ]
 
 class WebhookLoggingMiddleware(MiddlewareMixin):
