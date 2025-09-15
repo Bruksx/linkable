@@ -11,7 +11,7 @@ WEBHOOK_PATHS = [
     r"^/stripe/connect/?$",
     r"^/ai/save-scrape-results/?$",
     r"^/ai/search-result/[a-zA-Z0-9_-]+/submit/?$",
-    r"^/ai/domain/[a-zA-Z0-9_-]+/?$",
+    r"^/webhooks/ai/domain/([a-zA-Z0-9.-]+)/?$",
 ]
 
 

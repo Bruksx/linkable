@@ -814,11 +814,12 @@ class RecrawlDomain(GenericAPIView):
 
     def post(self, request, domain_uid, *args, **kwargs):
         root_domain = get_object_or_404(RootDomain, uid=domain_uid)
-        async_task(scrape_urls,
-            urls=[root_domain.address]
-        )
-        root_domain.scrape_status = RootDomain.ScrapeStatus.IN_PROGRESS.value
-        root_domain.save()
+        r = ai_crawler.recrawl_domain([root_domain.address])
+        if str(r.status_code).startswith("2"):
+            root_domain.scrape_status=RootDomain.ScrapeStatus.IN_QUEUE.value
+            return Response({
+                "message": "success"
+            })
         return Response({
             "message": "success"
         })
@@ -835,7 +836,7 @@ class BulkRecrawlDomain(GenericAPIView):
         urls = [i.address for i in root_domains]
         r = ai_crawler.recrawl_domain(urls)
         if str(r.status_code).startswith("2"):
-            root_domains.update(scrape_status=RootDomain.ScrapeStatus.IN_PROGRESS.value)
+            root_domains.update(scrape_status=RootDomain.ScrapeStatus.IN_QUEUE.value)
             return Response({
                 "message": "success"
             })
@@ -849,11 +850,18 @@ class StopCrawlDomain(GenericAPIView):
 
     def post(self, request, domain_uid, *args, **kwargs):
         root_domain = get_object_or_404(RootDomain, uid=domain_uid)
-        root_domain.scrape_status = None
-        root_domain.save()
-        return Response({
-            "message": "success"
-        })
+        try:
+            r = ai_crawler.recrawl_domain([root_domain.address])
+            if r.status_code == 200:
+                root_domain.scrape_status = RootDomain.ScrapeStatus.STOPPED.value
+                root_domain.save()
+            return Response({
+                "message": "success"
+            })
+        except:
+            return Response({
+            "message": "some error occured"
+        }, 400)
 
 
 class BulkStopCrawlDomain(GenericAPIView):
@@ -864,10 +872,17 @@ class BulkStopCrawlDomain(GenericAPIView):
         serializer = serializers.MutateDomianSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
-        root_domains.update(scrape_status=None)
-        return Response({
-            "message": "success"
-        })
+        try:
+            r = ai_crawler.recrawl_domain([i.address for i in root_domains])
+            if r.status_code == 200:
+                root_domains.update(scrape_status=RootDomain.ScrapeStatus.STOPPED.value)
+                return Response({
+                    "message": "success"
+                })
+        except:
+            return Response({
+            "message": "some error occured"
+        }, 400)
     
 
 class UserSubscriptionDetails(GenericAPIView):
