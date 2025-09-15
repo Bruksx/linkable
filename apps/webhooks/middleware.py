@@ -1,33 +1,40 @@
 import json
+import logging
+import re
 from django.utils.deprecation import MiddlewareMixin
 from .models import WebhookRequest
-import re
 
+logger = logging.getLogger(__name__)
 
 WEBHOOK_PATHS = [
-    "stripe",
-    "stripe/connect",
-    "ai/save-scrape-results",
-    r"ai/search-result/([a-zA-Z0-9_-]+)/submit",
-    r"ai/domain/([a-zA-Z0-9_-]+)/", 
+    r"^/stripe/?$",
+    r"^/stripe/connect/?$",
+    r"^/ai/save-scrape-results/?$",
+    r"^/ai/search-result/[a-zA-Z0-9_-]+/submit/?$",
+    r"^/webhooks/ai/domain/([a-zA-Z0-9.-]+)/?$",
 ]
+
 
 class WebhookLoggingMiddleware(MiddlewareMixin):
     def process_request(self, request):
-        # Check if the request path matches a webhook endpoint
         for pattern in WEBHOOK_PATHS:
-            if re.search(pattern, request.path):  
+            if re.match(pattern, request.path):
                 try:
-                    body = request.body.decode('utf-8')
-                    headers = dict(request.headers) 
+                    try:
+                        body = json.loads(request.body.decode("utf-8"))
+                    except Exception:
+                        body = request.body.decode("utf-8", errors="ignore")
+
+                    headers = {k: v for k, v in request.headers.items()}
+
                     WebhookRequest.objects.create(
                         endpoint=request.path,
                         method=request.method,
                         headers=headers,
-                        data=body
+                        data=body,
                     )
-                    break
                 except Exception as e:
-                    print(f"Error saving webhook: {e}")
+                    logger.exception(f"Error saving webhook for {request.path}: {e}")
+                break
 
-        return None 
+        return None
