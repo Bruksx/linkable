@@ -25,6 +25,7 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from django_q.tasks import async_task
 from core.services.tasks.ai import scrape_urls
+from core.services.ai import ai_crawler
 
 
 class UserCounts(APIView):
@@ -722,7 +723,7 @@ class DomainViews(GenericAPIView):
         responses={200: serializers.RootDomainAdminSerializer(many=True)}
 )
     def get(self, request, *args, **kwargs):
-        root_domains = RootDomain.objects.all()
+        root_domains = RootDomain.objects.all().order_by("-updated_at")
         search = request.GET.get("search")
         filter_status = request.GET.get("filter_status")
         filter_permission = request.GET.get("filter_permission")
@@ -831,10 +832,16 @@ class BulkRecrawlDomain(GenericAPIView):
         serializer = serializers.MutateDomianSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
-        root_domains.update(scrape_status=RootDomain.ScrapeStatus.IN_PROGRESS.value)
+        urls = [i.address for i in root_domains]
+        r = ai_crawler.recrawl_domain(urls)
+        if str(r.status_code).startswith("2"):
+            root_domains.update(scrape_status=RootDomain.ScrapeStatus.IN_PROGRESS.value)
+            return Response({
+                "message": "success"
+            })
         return Response({
-            "message": "success"
-        })
+            "message": "some error occured"
+        }, 400)
 
 
 class StopCrawlDomain(GenericAPIView):
