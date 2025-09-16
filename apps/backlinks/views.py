@@ -1262,6 +1262,7 @@ class MySites(GenericAPIView):
                 When(domain__root__scrape_status__in=pending_statuses, then=Value("Pending")),
                 When(domain__root__scrape_status__in=failed_statuses, then=Value("Failed")),
                 When(is_active=False, then=Value("Plan Limit Reached")),
+                default=Value("Pending"),
                 output_field=CharField()
             )
         )
