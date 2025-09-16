@@ -13,9 +13,25 @@ class AICRAWLER():
         data = {"url": url_string}
         endpoint = "scrape"
         return crawl_client.post(endpoint, data=data)
+    
+    @classmethod
+    def recrawl_domain(cls, domains: list[str]):
+        endpoint = f"domain/recrawl"
+        data = {
+            "urls": domains
+        }
+        return crawl_client.post(endpoint, data=data)
+    
+    @classmethod
+    def stop_crawl(cls, domains: list[str]):
+        data = {
+            "urls": domains
+        }
+        endpoint = f"domain/stop"
+        return crawl_client.post(endpoint, data=data)
+
 
 class AIResultsFetcher():
-
     @classmethod
     def request_results(cls, landing_page, topic: list, domain_list_input, search_result_uid):
         endpoint = "search"

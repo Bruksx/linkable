@@ -338,7 +338,7 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
         source = None
         website = get_object_or_404(Website, uid=valid_data.pop("website_uid"))
         if source_uid:
-            source = get_object_or_404(LinkList, uid=valid_data.pop("source_uid"))
+            source = get_object_or_404(LinkList, uid=source_uid)
         if website.is_removed:
             return Response({
                 "details": "Not allowed! You cannot start a search on a paused website"
@@ -1254,10 +1254,14 @@ class MySites(GenericAPIView):
         search = request.GET.get("search")
         link_list_uid = request.GET.get("filter_link_list_uid")
         filter_status = request.GET.get("filter_status")
+        pending_statuses = [RootDomain.ScrapeStatus.IN_PROGRESS.value, RootDomain.ScrapeStatus.IN_QUEUE.value]
+        failed_statuses = [RootDomain.ScrapeStatus.FAILED.value, RootDomain.ScrapeStatus.STOPPED.value]
         sites = sites.annotate(
             computed_status=Case(
-                When(is_active=True, then=F('domain__status')),
-                default=Value("Plan Limit Reached"),
+                When(domain__root__scrape_status=RootDomain.ScrapeStatus.COMPLETED.value, then=Value("Ready")),
+                When(domain__root__scrape_status__in=pending_statuses, then=Value("Pending")),
+                When(domain__root__scrape_status__in=failed_statuses, then=Value("Failed")),
+                When(is_active=False, then=Value("Plan Limit Reached")),
                 output_field=CharField()
             )
         )

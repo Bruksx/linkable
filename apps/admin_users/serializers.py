@@ -251,7 +251,7 @@ class RootDomainAdminSerializer(serializers.ModelSerializer):
         model = RootDomain
         fields = [
             "uid", "address", "scrape_status", "permission", "urls_crawled", "started_at", "completed_at", 
-            "time_taken", "created_at", "urls_found",
+            "time_taken", "created_at", "urls_found", "queue_type",
         ]
 
 
