@@ -814,15 +814,17 @@ class RecrawlDomain(GenericAPIView):
 
     def post(self, request, domain_uid, *args, **kwargs):
         root_domain = get_object_or_404(RootDomain, uid=domain_uid)
-        r = ai_crawler.recrawl_domain([root_domain.address])
-        if str(r.status_code).startswith("2"):
+        try:
+            r = ai_crawler.recrawl_domain([root_domain.address])
+            r.raise_for_status()
             root_domain.scrape_status=RootDomain.ScrapeStatus.IN_QUEUE.value
             return Response({
                 "message": "success"
             })
-        return Response({
-            "message": "success"
-        })
+        except:
+            return Response({
+                "message": "some error occured"
+            }, 400)
 
 
 class BulkRecrawlDomain(GenericAPIView):
@@ -852,6 +854,7 @@ class StopCrawlDomain(GenericAPIView):
         root_domain = get_object_or_404(RootDomain, uid=domain_uid)
         try:
             r = ai_crawler.recrawl_domain([root_domain.address])
+            r.raise_for_status()
             if r.status_code == 200:
                 root_domain.scrape_status = RootDomain.ScrapeStatus.STOPPED.value
                 root_domain.save()

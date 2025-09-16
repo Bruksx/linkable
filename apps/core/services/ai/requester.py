@@ -15,7 +15,7 @@ class BaseClient():
     def post(self, endpoint, data) -> requests.models.Response:
         url = self.__base_url + endpoint
         data["apiKey"] = self.__api_key
-        return requests.post(url, data=data, timeout=60 * 3)
+        return requests.post(url, json=data, timeout=60 * 3)
 
 
 class CrawlClient(BaseClient):
