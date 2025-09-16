@@ -18,14 +18,14 @@ class AICRAWLER():
     def recrawl_domain(cls, domains: list[str]):
         endpoint = f"domain/recrawl"
         data = {
-            "url": domains
+            "urls": domains
         }
         return crawl_client.post(endpoint, data=data)
     
     @classmethod
     def stop_crawl(cls, domains: list[str]):
         data = {
-            "url": domains
+            "urls": domains
         }
         endpoint = f"domain/stop"
         return crawl_client.post(endpoint, data=data)
