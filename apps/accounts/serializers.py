@@ -147,7 +147,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
                 tzinfo=pytz.UTC
             ) - timezone.timedelta(days=1)
 
-        return DateTimeField.to_representation(next_month_date)
+        return DateTimeField().to_representation(next_month_date)
     
     def get_is_setup_stripe_payout(self, obj: User):
         return obj.stripe_has_capabilities
