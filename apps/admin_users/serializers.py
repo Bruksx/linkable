@@ -76,9 +76,7 @@ class SubScriptionDetailsSerializer(serializers.Serializer):
                 day=1,
                 tzinfo=pytz.UTC
             ) - timezone.timedelta(days=1)
-
-        remaining_time = next_month_date - timezone.now()
-        return remaining_time.days
+        return str(next_month_date)
     
     def get_stripe_customer_id(self, obj:User):
         return obj.stripe_customer_id
