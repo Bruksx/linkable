@@ -144,6 +144,9 @@ class User(AbstractUser, BaseModel):
             }
         )
     
+    def get_stripe_subscription(self):
+        return stripe.Subscription.retrieve(self.stripe_subscription_id)
+    
     def create_stripe_subscription(self):
         subscription = stripe.Subscription.create(
             customer=self.stripe_customer_id,

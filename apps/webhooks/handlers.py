@@ -5,14 +5,18 @@ from backlinks.enums import BacklinkStatus
 from django.db import transaction
 from core.services.stripe import stripe
 from django_q.tasks import async_task
+from datetime import datetime, timezone
 
 
 def handle_charge_succeeded(event_data):
     user = User.objects.filter(stripe_customer_id=event_data["customer"]).first()
     if user:
+        sub = user.get_stripe_subscription()
         user_plan = UserPlan(
                 user=user,
                 plan=user.plan,
+                type=UserPlan.PlanType.RENEW.value,
+                next_billing_date=datetime.fromtimestamp(sub.billing_cycle_anchor, tz=timezone.utc),
         )
         user_plan.save()
         async_task(user.add_subscription_items)
