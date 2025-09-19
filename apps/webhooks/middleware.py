@@ -7,10 +7,10 @@ from .models import WebhookRequest
 logger = logging.getLogger(__name__)
 
 WEBHOOK_PATHS = [
-    r"^/stripe/?$",
-    r"^/stripe/connect/?$",
-    r"^/ai/save-scrape-results/?$",
-    r"^/ai/search-result/[a-zA-Z0-9_-]+/submit/?$",
+    r"^/webhooks/stripe/?$",
+    r"^/webhooks/stripe/connect/?$",
+    r"^/webhooks/ai/save-scrape-results/?$",
+    r"^/webhooks/ai/search-result/[a-zA-Z0-9_-]+/submit/?$",
     r"^/webhooks/ai/domain/([a-zA-Z0-9.-]+)/?$",
 ]
 
