@@ -117,10 +117,10 @@ class AuthUserSerializer(serializers.ModelSerializer):
     
     def get_next_billing_cycle(self, obj: User):
         last_plan = UserPlan.objects.filter(user=obj).last()
-        if last_plan.next_billing_date:
-            return last_plan.next_billing_date
         if not last_plan:
             return None
+        if last_plan.next_billing_date:
+            return last_plan.next_billing_date
         last_plan_date = last_plan.created_at
         next_month = last_plan_date.month + 1
         year = last_plan_date.year
