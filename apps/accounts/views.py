@@ -320,6 +320,7 @@ class SetPlan(generics.GenericAPIView):
                     user=user
                 )
                 user_site.save()
+        
             if plan.websites_per_month:
                 for _ in range(plan.websites_per_month):
                     user_website = UserWebsite(user=user)
@@ -330,6 +331,7 @@ class SetPlan(generics.GenericAPIView):
                 client_secret = sub.latest_invoice.payment_intent.client_secret
             else:
                 client_secret = ""
+
             user_plan = UserPlan(
                 user=user,
                 plan=plan,
@@ -361,6 +363,7 @@ class SetPlan(generics.GenericAPIView):
                 invoice_immediately=invoice_immediately,
                 billing_cycle_anchor=billing_cycle_anchor
             )
+            
             user_plan = UserPlan(
                 user=user,
                 plan=plan,

@@ -18,6 +18,7 @@ def handle_charge_succeeded(event_data):
                 type=UserPlan.PlanType.RENEW.value,
                 next_billing_date=datetime.fromtimestamp(sub.current_period_end, tz=timezone.utc),
         )
+        
         user_plan.save()
         async_task(user.add_subscription_items)
 
