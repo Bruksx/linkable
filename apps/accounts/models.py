@@ -17,6 +17,7 @@ from config import settings
 import stripe
 from core.enums import BaseEnum
 from admin_users.models import Subscription
+from typing import Literal
 
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -143,6 +144,9 @@ class User(AbstractUser, BaseModel):
             }
         )
     
+    def get_stripe_subscription(self):
+        return stripe.Subscription.retrieve(self.stripe_subscription_id)
+    
     def create_stripe_subscription(self):
         subscription = stripe.Subscription.create(
             customer=self.stripe_customer_id,
@@ -155,17 +159,18 @@ class User(AbstractUser, BaseModel):
         return subscription
 
     
-    def update_stripe_subscription(self, plan, invoice_immediately=False):
+    def update_stripe_subscription(self, plan, invoice_immediately=False, billing_cycle_anchor:Literal["now", "unchanged"]="unchanged"):
         try:
             stripe_subscription = stripe.Subscription.retrieve(id=self.stripe_subscription_id)
             old_item_ids = [item["id"] for item in dict(stripe_subscription)["items"]["data"]]
-            stripe.Subscription.modify(
+            return stripe.Subscription.modify(
                 id=stripe_subscription.id, 
                 proration_behavior="always_invoice" if invoice_immediately else "none",
-                items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}]
+                items=[{"id": item_id, "deleted": True} for item_id in old_item_ids] + [{"price": plan.stripe_price_id}],
+                billing_cycle_anchor=billing_cycle_anchor
             )
         except:
-            self.create_stripe_subscription()
+            return self.create_stripe_subscription()
     
     def resume_subscription(self):
         subscription = stripe.Subscription.resume(
@@ -303,8 +308,13 @@ class VerificationCode(BaseModel):
 
 
 class UserPlan(BaseModel):
+    class PlanType(BaseEnum):
+        UPDATE = "update"
+        RENEW = "renew"
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     plan = models.ForeignKey("admin_users.Subscription", on_delete=models.DO_NOTHING)
+    type = models.CharField(null=True, choices=PlanType.choices())
+    next_billing_date = models.DateTimeField(null=True)
 
     def __str__(self) -> str:
         return f"{self.user.email}: {self.plan.plan}"
