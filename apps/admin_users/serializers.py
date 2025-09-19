@@ -12,6 +12,7 @@ from datetime import datetime
 from django.utils import timezone
 import pytz
 from core.utils.helpers import format_datetime_to_iso_z
+from rest_framework.fields import DateTimeField
 
 
 class SubscriptionMiniSerializer(serializers.ModelSerializer):
@@ -76,7 +77,7 @@ class SubScriptionDetailsSerializer(serializers.Serializer):
                 day=1,
                 tzinfo=pytz.UTC
             ) - timezone.timedelta(days=1)
-        return str(next_month_date)
+        return DateTimeField.to_representation(next_month_date)
     
     def get_stripe_customer_id(self, obj:User):
         return obj.stripe_customer_id
