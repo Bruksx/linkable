@@ -333,7 +333,7 @@ class SetPlan(generics.GenericAPIView):
             user_plan = UserPlan(
                 user=user,
                 plan=plan,
-                next_billing_date=datetime.fromtimestamp(sub.billing_cycle_anchor, tz=timezone.utc),
+                next_billing_date=datetime.fromtimestamp(sub.current_period_end, tz=timezone.utc),
                 type=UserPlan.PlanType.UPDATE.value
             )
             user_plan.save()
@@ -364,7 +364,7 @@ class SetPlan(generics.GenericAPIView):
             user_plan = UserPlan(
                 user=user,
                 plan=plan,
-                next_billing_date=datetime.fromtimestamp(sub.billing_cycle_anchor, tz=timezone.utc),
+                next_billing_date=datetime.fromtimestamp(sub.current_period_end, tz=timezone.utc),
                 type=UserPlan.PlanType.UPDATE.value,
             )
             user_plan.save()
