@@ -244,7 +244,9 @@ class AuthorPlusSerializer(serializers.ModelSerializer):
     user = BasicUserSerializer()
     class Meta:
         model = Website
-        fields = ["uid", "url", "author_access_state", "author_access_request_timestamp", "created_at", "user"]
+        fields = [
+            "uid", "url", "author_access_state", "author_access_request_timestamp", "created_at", "user", "updated_at"
+        ]
 
 
 class RootDomainAdminSerializer(serializers.ModelSerializer):
