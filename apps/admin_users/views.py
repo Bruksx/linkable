@@ -723,7 +723,7 @@ class DomainViews(GenericAPIView):
         responses={200: serializers.RootDomainAdminSerializer(many=True)}
 )
     def get(self, request, *args, **kwargs):
-        root_domains = RootDomain.objects.all().order_by("-updated_at")
+        root_domains = RootDomain.objects.all()
         search = request.GET.get("search")
         filter_status = request.GET.get("filter_status")
         filter_permission = request.GET.get("filter_permission")
@@ -749,7 +749,7 @@ class DomainViews(GenericAPIView):
         orders = get_ordering_from_request(
             sort_dict=sort_dict,
             request=request,
-            default_order=["-created_at"]
+            default_order=["-updated_at"]
         )
         root_domains = root_domains.order_by(*orders)
         page = self.paginate_queryset(root_domains)
