@@ -17,57 +17,12 @@ def scrape_urls(link_list_uid=None, urls:list[str]=[]):
     domains = []
     if link_list:
         sites = Site.objects.filter(link_list=link_list)
-        domains = [site.domain.address for site in sites]
+        domains = [site.domain.root.address for site in sites]
 
     domains = domains + urls
     r = ai_crawler.crawl_sites(domains)
     if r.status_code == 200:
-        json = r.json()
-        if json.get("message") == "All domains were successfully scraped." or json.get("message") == 'All requested domains have been previously scraped.':
-            for site in sites:
-                if site.domain:
-                    site.domain.status = Domain.StatusEnum.READY.value
-                    site.domain.forwarded_for_scraping = True
-                    site.domain.is_scraped = True
-                    site.domain.save()
-                    site.status = Site.StatusEnum.READY.value
-                    site.domain.root.scrape_status = RootDomain.ScrapeStatus.COMPLETED.value
-                    site.domain.root.save()
-                    site.save()
-        if json.get("message") == "All requested domains were inaccessible and could not be scraped.":
-            for site in sites:
-                if site.domain:
-                    site.domain.status = Domain.StatusEnum.FAILED.value
-                    site.domain.is_scraped = False
-                    site.domain.save()
-                    site.status = Site.StatusEnum.READY.value
-                    site.domain.root.scrape_status = RootDomain.ScrapeStatus.FAILED.value
-                    site.domain.root.save()
-                    site.save()
-        for address in json.get("domains_already_scraped", []):
-            domain_instance = Domain.objects.filter(address=address).first()
-            if domain_instance:
-                domain_instance.forwarded_for_scraping = True
-                domain_instance.is_scraped = True
-                domain_instance.status = Site.StatusEnum.READY.value
-                domain_instance.save()
-        for address in json.get("domains_scraped", []):
-            domain_instance = Domain.objects.filter(address=address).first()
-            if domain_instance:
-                domain_instance.forwarded_for_scraping = True
-                domain_instance.status = Site.StatusEnum.READY.value
-                domain_instance.is_scraped = True
-                site.domain.root.scrape_status = RootDomain.ScrapeStatus.COMPLETED.value
-                site.domain.root.save()
-                domain_instance.save()
-        for address in json.get("domains_not_accessed", []):
-            domain_instance = Domain.objects.filter(address=address).first()
-            if domain_instance:
-                domain_instance.is_scraped = False
-                domain_instance.status = Site.StatusEnum.FAILED.value
-                domain_instance.scrape_status = RootDomain.ScrapeStatus.FAILED.value
-                domain_instance.root.save()
-                domain_instance.save()
+        RootDomain.objects.filter(address__in=domains).update(forwarded_for_scraping=True)
     else:
         link_list.status = LinkFinderStatus.FAILED.value
     return r.text
