@@ -744,6 +744,7 @@ class DomainViews(GenericAPIView):
             "created_at": "created_at",
             "started_at": "started_at",
             "time_taken": "time_taken",
+            "urls_found": "urls_found",
         }
 
         orders = get_ordering_from_request(
