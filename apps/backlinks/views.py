@@ -283,19 +283,8 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         link_list.save()
 
         for s in valid_data.get("sites", []):
-            domain_address = get_domain(s["url"].lower())
             root_domain_address = get_root_domain(s["url"].lower())
-            domain = Domain.objects.filter(address=domain_address).first()
-            if not domain:
-                root_domain = RootDomain(
-                    address=root_domain_address
-                )
-                domain = Domain.objects.create(
-                    address=domain_address
-                )
-                root_domain.save()
-                domain.root = root_domain
-                domain.save()
+            _, domain = create_domain_and_root(root_domain_address)
             site, _ = Site.objects.get_or_create(link_list=link_list, domain=domain)
             site.url = s["url"].lower()
             site.cost= s.get("cost")

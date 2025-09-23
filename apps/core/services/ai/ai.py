@@ -9,8 +9,7 @@ class AICRAWLER():
 
     @classmethod
     def crawl_sites(cls, urls: list):
-        url_string = ",".join(urls)
-        data = {"url": url_string}
+        data = {"url": urls}
         endpoint = "scrape"
         return crawl_client.post(endpoint, data=data)
     
