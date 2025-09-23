@@ -222,9 +222,9 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         )
         link_list.save()
         for site in valid_data.get("sites", []):
-            url, _ = Domain.objects.get_or_create(address=site["url"])
+            _, domain = create_domain_and_root(site)
             site = Site(
-                domain=url,
+                domain=domain,
                 cost=site["cost"],
                 link_list=link_list
             )
