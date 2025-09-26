@@ -1615,7 +1615,8 @@ class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
                 valid_data["landing_page"],
             )
             return Response(res.json())
-        except:
+        except Exception as e:
+            print(e)
             return Response({
                 "details": "Service not available"
             }, 400)

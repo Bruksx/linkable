@@ -50,4 +50,5 @@ class AIResultsFetcher():
             "landing_page": landing_page, 
             "search_result_uid": user_uid
         }
-        return results_client.post(endpoint, data=data)
+        r = results_client.post(endpoint, data=data)
+        return r
