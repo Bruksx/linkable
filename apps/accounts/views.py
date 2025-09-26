@@ -25,6 +25,7 @@ from backlinks.serializers import AISearchDashboardSerializer
 from backlinks.service import update_site_statuses, update_website_statuses
 from admin_users.models import Support, SupportAttatchment
 from core.emails import send_support_email
+from datetime import datetime, timezone
 
 
 def login_view(request):
@@ -319,6 +320,7 @@ class SetPlan(generics.GenericAPIView):
                     user=user
                 )
                 user_site.save()
+        
             if plan.websites_per_month:
                 for _ in range(plan.websites_per_month):
                     user_website = UserWebsite(user=user)
@@ -329,9 +331,12 @@ class SetPlan(generics.GenericAPIView):
                 client_secret = sub.latest_invoice.payment_intent.client_secret
             else:
                 client_secret = ""
+
             user_plan = UserPlan(
                 user=user,
-                plan=plan
+                plan=plan,
+                next_billing_date=datetime.fromtimestamp(sub.current_period_end, tz=timezone.utc),
+                type=UserPlan.PlanType.UPDATE.value
             )
             user_plan.save()
             update_site_statuses(user)
@@ -343,6 +348,7 @@ class SetPlan(generics.GenericAPIView):
                     })
         else:
             invoice_immediately = False
+            billing_cycle_anchor = "unchanged"
             old_plan: Subscription = user.plan
             user.plan = plan
             user.plan_status = PlanStatus.ACTIVE.value
@@ -351,18 +357,26 @@ class SetPlan(generics.GenericAPIView):
             async_task(user.add_subscription_items)
             if plan.price_per_month > old_plan.price_per_month:
                 invoice_immediately = True
-            user.update_stripe_subscription(plan, invoice_immediately=invoice_immediately)
+                billing_cycle_anchor = "now"
+            sub = user.update_stripe_subscription(
+                plan, 
+                invoice_immediately=invoice_immediately,
+                billing_cycle_anchor=billing_cycle_anchor
+            )
+            
             user_plan = UserPlan(
                 user=user,
-                plan=plan
+                plan=plan,
+                next_billing_date=datetime.fromtimestamp(sub.current_period_end, tz=timezone.utc),
+                type=UserPlan.PlanType.UPDATE.value,
             )
             user_plan.save()
             update_site_statuses(user)
             update_website_statuses(user)
             return Response({
-                        "url": "",
-                        "user": account_serializers.UserProfileSerializer(user).data
-                    })
+                "url": "",
+                "user": account_serializers.UserProfileSerializer(user).data
+            })
 
         
 

@@ -2,7 +2,7 @@ from django.contrib import admin
 from .models import User, UserPlan, Role, Interest, Discovery, Transaction, UserPlan
 
 class UserPlanAdmin(admin.ModelAdmin):
-    list_display = ["user", "plan", "created_at"]
+    list_display = ["created_at", "user", "plan", "type", "next_billing_date"]
     ordering = ["-created_at"]
 
 # Register your models here.

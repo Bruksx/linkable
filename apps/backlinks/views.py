@@ -222,9 +222,9 @@ class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
         )
         link_list.save()
         for site in valid_data.get("sites", []):
-            url, _ = Domain.objects.get_or_create(address=site["url"])
+            _, domain = create_domain_and_root(site)
             site = Site(
-                domain=url,
+                domain=domain,
                 cost=site["cost"],
                 link_list=link_list
             )
@@ -283,19 +283,8 @@ class MyLinkedListActions(GenericAPIView, ValidateSerializerMixin):
         link_list.save()
 
         for s in valid_data.get("sites", []):
-            domain_address = get_domain(s["url"].lower())
             root_domain_address = get_root_domain(s["url"].lower())
-            domain = Domain.objects.filter(address=domain_address).first()
-            if not domain:
-                root_domain = RootDomain(
-                    address=root_domain_address
-                )
-                domain = Domain.objects.create(
-                    address=domain_address
-                )
-                root_domain.save()
-                domain.root = root_domain
-                domain.save()
+            _, domain = create_domain_and_root(root_domain_address)
             site, _ = Site.objects.get_or_create(link_list=link_list, domain=domain)
             site.url = s["url"].lower()
             site.cost= s.get("cost")
@@ -1262,6 +1251,7 @@ class MySites(GenericAPIView):
                 When(domain__root__scrape_status__in=pending_statuses, then=Value("Pending")),
                 When(domain__root__scrape_status__in=failed_statuses, then=Value("Failed")),
                 When(is_active=False, then=Value("Plan Limit Reached")),
+                default=Value("Pending"),
                 output_field=CharField()
             )
         )
@@ -1625,7 +1615,8 @@ class GenerateSeedKeys(GenericAPIView, ValidateSerializerMixin):
                 valid_data["landing_page"],
             )
             return Response(res.json())
-        except:
+        except Exception as e:
+            print(e)
             return Response({
                 "details": "Service not available"
             }, 400)

@@ -2,7 +2,7 @@ from datetime import timedelta
 import math
 import time
 
-from .models import AISearch, Site, UserSearch, Domain, Backlink
+from .models import AISearch, Site, UserSearch, Domain, Backlink, RootDomain
 from .enums import SearchStatus, BacklinkStatus
 from core.services.ai import ai_crawler
 from core.utils.domain import get_url_variants, get_root_domain
@@ -35,7 +35,7 @@ def update_long_pending_searches():
 
 def forward_domains_for_scraping():
     batch_size=300
-    unscraped_sites = Domain.objects.filter(forwarded_for_scraping=False)
+    unscraped_sites = RootDomain.objects.filter(forwarded_for_scraping=False)
     total = unscraped_sites.count()
     if total == 0:
         return
@@ -56,10 +56,10 @@ def forward_domains_for_scraping():
             continue
 
         if response.status_code == 200:
-            for site in sites:
-                site.forwarded_for_scraping = True
-                site.status = Domain.StatusEnum.PENDING.value
+            for root_domain in sites:
+                root_domain.forwarded_for_scraping = True
             Domain.objects.bulk_update(sites, ["forwarded_for_scraping", "status"])
+    return f"forwarded {total} domains"
 
 
 def update_backlink_states():

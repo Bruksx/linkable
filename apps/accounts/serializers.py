@@ -7,6 +7,7 @@ from core.serializers import NameUIDSerializer
 from datetime import datetime, timedelta
 from django.utils import timezone
 import pytz
+from rest_framework.fields import DateTimeField
 
 
 class EmailInputSerializer(serializers.Serializer):
@@ -118,6 +119,8 @@ class AuthUserSerializer(serializers.ModelSerializer):
         last_plan = UserPlan.objects.filter(user=obj).last()
         if not last_plan:
             return None
+        if last_plan.next_billing_date:
+            return last_plan.next_billing_date.isoformat().replace('+00:00', 'Z')
         last_plan_date = last_plan.created_at
         next_month = last_plan_date.month + 1
         year = last_plan_date.year
@@ -146,8 +149,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
                 tzinfo=pytz.UTC
             ) - timezone.timedelta(days=1)
 
-        remaining_time = next_month_date - timezone.now()
-        return remaining_time.days
+        return DateTimeField().to_representation(next_month_date)
     
     def get_is_setup_stripe_payout(self, obj: User):
         return obj.stripe_has_capabilities
