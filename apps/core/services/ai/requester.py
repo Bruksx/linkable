@@ -26,3 +26,8 @@ class CrawlClient(BaseClient):
 class ResultClient(BaseClient):
     def __init__(self) -> None:
         super().__init__(SEARCH_BASE_URL, SEARCH_API_KEY)
+    
+    def post(self, endpoint, data) -> requests.models.Response:
+        url = self.__base_url + endpoint
+        data["apiKey"] = self.__api_key
+        return requests.post(url, data=data, timeout=60 * 3)
