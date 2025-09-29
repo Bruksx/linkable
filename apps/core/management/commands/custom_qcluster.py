@@ -23,7 +23,7 @@ REQUIRED_SCHEDULES = [
         "func": "backlinks.schedules.update_long_pending_searches",
         "name": "Update long pending tasks",
         "schedule_type": Schedule.CRON,
-        "cron": "0 */6 * * *", #every 6 hours (i.e., 0:00, 6:00, 12:00, 18:00)
+        "cron": "0 */6 * * *",
     },
     {
         "func": "backlinks.schedules.forward_domains_for_scraping",
@@ -36,14 +36,18 @@ REQUIRED_SCHEDULES = [
         "name": "Update all users backlink states",
         "schedule_type": Schedule.CRON,
         "cron": "0 5 * * *",
-        "cluster": "main",
     },
     {
         "func": "backlinks.schedules.check_non_live_backlinks",
         "name": "Update None Live backlink states",
         "schedule_type": Schedule.CRON,
         "cron": "0 7 * * *",
-        "cluster": "main",
+    },
+    {
+        "func": "webhooks.schedules.clear_webhook_requests",
+        "name": "Clear Webhooks Table",
+        "schedule_type": Schedule.CRON,
+        "cron": "0 0 28-31 * *",
     },
 ]
 
