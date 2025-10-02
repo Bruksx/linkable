@@ -111,9 +111,6 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
     Given a URL, extract the domain and root domain, ensure both exist in the database,
     and return them.
 
-    If the domain does not exist, it is created along with the associated root domain 
-    (if necessary).
-
     Args:
         url (str): The full URL from which to extract domain and root domain.
 
@@ -123,25 +120,18 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
     domain_url = get_domain(url)
     root_domain_url = get_root_domain(url)
 
-    domain = Domain.objects.filter(address=domain_url).first()
+    root_domain, _ = RootDomain.objects.get_or_create(address=root_domain_url)
 
-    if not domain:
-        root_domain, _ = RootDomain.objects.get_or_create(
-            address=root_domain_url
-        )
-        domain = Domain.objects.create(
-            address=domain_url,
-            root=root_domain
-        )
+    domain, _ = Domain.objects.get_or_create(
+        address=domain_url
+    )
 
     if not domain.root:
-        root_domain, _ = RootDomain.objects.get_or_create(
-            address=root_domain_url
-        )
         domain.root = root_domain
         domain.save()
 
     return root_domain, domain
+
 
 
 def find_link(html_str: str, target_link):
