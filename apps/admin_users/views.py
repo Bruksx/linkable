@@ -854,7 +854,7 @@ class StopCrawlDomain(GenericAPIView):
     def post(self, request, domain_uid, *args, **kwargs):
         root_domain = get_object_or_404(RootDomain, uid=domain_uid)
         try:
-            r = ai_crawler.recrawl_domain([root_domain.address])
+            r = ai_crawler.stop_crawl([root_domain.address])
             r.raise_for_status()
             if r.status_code == 200:
                 root_domain.scrape_status = RootDomain.ScrapeStatus.STOPPED.value
@@ -877,7 +877,7 @@ class BulkStopCrawlDomain(GenericAPIView):
         serializer.is_valid(raise_exception=True)
         root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
         try:
-            r = ai_crawler.recrawl_domain([i.address for i in root_domains])
+            r = ai_crawler.stop_crawl([i.address for i in root_domains])
             if r.status_code == 200:
                 root_domains.update(scrape_status=RootDomain.ScrapeStatus.STOPPED.value)
                 return Response({
