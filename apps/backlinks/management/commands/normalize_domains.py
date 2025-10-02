@@ -62,7 +62,7 @@ class Command(BaseCommand):
         updated_domains = 0
         self.stdout.write(f"Processing {domains.count()} domain records...")
         for d in domains:
-            _, root = create_domain_and_root(d.address)
+            root, _ = create_domain_and_root(d.address)
             d.root = root
             d.save()
             updated_domains += 1
