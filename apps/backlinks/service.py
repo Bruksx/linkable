@@ -125,13 +125,6 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
 
     domain = Domain.objects.filter(address=domain_url).first()
 
-    if not domain.root:
-        root_domain, _ = RootDomain.objects.get_or_create(
-            address=root_domain_url
-        )
-        domain.root = root_domain
-        domain.save()
-
     if not domain:
         root_domain, _ = RootDomain.objects.get_or_create(
             address=root_domain_url
@@ -140,8 +133,13 @@ def create_domain_and_root(url: str) -> tuple[RootDomain, Domain]:
             address=domain_url,
             root=root_domain
         )
-    else:
-        root_domain = domain.root
+
+    if not domain.root:
+        root_domain, _ = RootDomain.objects.get_or_create(
+            address=root_domain_url
+        )
+        domain.root = root_domain
+        domain.save()
 
     return root_domain, domain
 
