@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from authors.models import LinkICanBuild
-from backlinks.models import Site, SearchResult, Backlink
+from backlinks.models import Site, SearchResult, Backlink, Domain
 from backlinks.service import create_domain_and_root
 
 
@@ -57,5 +57,15 @@ class Command(BaseCommand):
                 b.save(update_fields=["backlink_on_domain"])
                 updated_backlinks += 1
         self.stdout.write(self.style.SUCCESS(f"Updated {updated_backlinks} Backlink records."))
+
+        domains = Domain.objects.filter(root=None)
+        updated_domains = 0
+        self.stdout.write(f"Processing {domains.count()} domain records...")
+        for d in domains:
+            _, root = create_domain_and_root(d.address)
+            d.root = root
+            d.save()
+            updated_domains += 1
+        self.stdout.write(self.style.SUCCESS(f"Updated {updated_domains} domain records."))
 
         self.stdout.write(self.style.SUCCESS("Domain normalization completed successfully."))
