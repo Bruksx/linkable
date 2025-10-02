@@ -21,7 +21,7 @@ class AISearchAdmin(admin.ModelAdmin):
 
 class DomainAdmin(admin.ModelAdmin):
     list_display = ("address", "root", "status", "root__scrape_status")
-    search_fields = ("address", )
+    search_fields = ("address", "root__address")
 
 
 class SiteAdmin(admin.ModelAdmin):
