@@ -878,11 +878,12 @@ class BulkStopCrawlDomain(GenericAPIView):
         root_domains = RootDomain.objects.filter(uid__in=serializer.validated_data["domain_uids"])
         try:
             r = ai_crawler.stop_crawl([i.address for i in root_domains])
+            r.raise_for_status()
             if r.status_code == 200:
                 root_domains.update(scrape_status=RootDomain.ScrapeStatus.STOPPED.value)
-                return Response({
-                    "message": "success"
-                })
+            return Response({
+                "message": "success"
+            })
         except:
             return Response({
             "message": "some error occured"
