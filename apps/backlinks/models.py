@@ -120,9 +120,9 @@ class RootDomain(BaseModel):
     urls_crawled = models.IntegerField(null=True)
     urls_found = models.IntegerField(null=True)
     forwarded_for_scraping = models.BooleanField(default=False)
-    started_at = models.DateTimeField(null=True)
-    completed_at = models.DateTimeField(null=True)
-    time_taken = models.DurationField(null=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    time_taken = models.DurationField(null=True, blank=True)
     permission = models.CharField(default=PermissionEnum.ALLOWED.value, choices=PermissionEnum.choices())
     queue_type = models.CharField(default=QueueTypeEnum.LOW_VOLUME.value, choices=QueueTypeEnum.choices())
 
