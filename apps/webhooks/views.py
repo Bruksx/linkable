@@ -88,12 +88,17 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
 
     @transaction.atomic
     def post(self, request, ai_search_uid, format=None):
+        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        ai_search.results = request.data
+        ai_search.save()
         serializer = serializers.SubmitSearchResultsSerializer(data=request.data)
         if not serializer.is_valid():
+            ai_search.state = SearchStatus.FAILED.value
+            ai_search.status = SearchStatus.FAILED.value
+            ai_search.save()
             logger.debug(serializer.errors)
         serializer.is_valid(raise_exception=True)
         valid_data = serializer.validated_data
-        ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
         data = from_dict(Data, valid_data)
         ai_search.results = valid_data["result"]
         ai_search.status = SearchStatus.BUILT.value
