@@ -83,10 +83,10 @@ class AISearch(BaseModel):
     source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
     results = models.JSONField(null=True)
-    state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True)
+    state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True, blank=True)
     screenshot = models.ImageField(null=True, upload_to='media/screenshots')
-    generated_phrases = models.JSONField(null=True)
-    folder = models.ForeignKey("Folder", on_delete=models.SET_NULL, null=True)
+    generated_phrases = models.JSONField(null=True, blank=True)
+    folder = models.ForeignKey("Folder", on_delete=models.SET_NULL, null=True, blank=True)
     collaborators = models.ManyToManyField(User, through=Collaborator, related_name="collab_search")
 
     def __str__(self) -> str:
