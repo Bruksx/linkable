@@ -14,6 +14,9 @@ from django.db import transaction
 from dacite import from_dict
 from backlinks.dataclasses import Data
 from backlinks.service import create_domain_and_root
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class StripeWebhook(APIView):
@@ -85,7 +88,11 @@ class SubmitAISearchResults(GenericAPIView, ValidateSerializerMixin):
 
     @transaction.atomic
     def post(self, request, ai_search_uid, format=None):
-        valid_data = self.validate_serializer(request)
+        serializer = serializers.SubmitSearchResultsSerializer(data=request.data)
+        if not serializer.is_valid():
+            logger.debug(serializer.errors)
+        serializer.is_valid(raise_exception=True)
+        valid_data = serializer.validated_data
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
         data = from_dict(Data, valid_data)
         ai_search.results = valid_data["result"]

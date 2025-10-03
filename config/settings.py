@@ -291,10 +291,15 @@ LOGGING = {
     'loggers': {
         'backlinks': {
             'handlers': ['console'],
-            'level': 'DEBUG',  # You can set to DEBUG/INFO/WARNING/ERROR
+            'level': 'DEBUG',  
             'propagate': True,
         },
         'core': {
+            'handlers': ['console'],
+            'level': 'DEBUG',  
+            'propagate': True,
+        },
+        'webhooks': {
             'handlers': ['console'],
             'level': 'DEBUG',  
             'propagate': True,
