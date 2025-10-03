@@ -17,8 +17,7 @@ from django.test import TestCase
 from django.utils.timezone import now, timedelta
 from core.services.tasks.ai import fetch_search_results
 from requests.exceptions import ConnectTimeout
-import json
-import uuid
+from backlinks.service import get_domain, get_root_domain
 
 
 User = get_user_model()
@@ -624,3 +623,36 @@ class GetSearchResultsTest(APITestCase):
     def test_fetch_search_results_no_ai_search(self):
         result = fetch_search_results(str(uuid.uuid4()), user_search=self.user_search)
         self.assertIsNone(result)"""
+
+
+
+class GetDomainTests(TestCase):
+    def test_with_subdomain(self):
+        url = "https://blog.example.com/path"
+        result = get_domain(url)
+        self.assertEqual(result, "blog.example.com")
+
+    def test_without_subdomain(self):
+        url = "https://example.com"
+        result = get_domain(url)
+        self.assertEqual(result, "example.com")
+
+    def test_with_multiple_subdomains(self):
+        url = "https://a.b.example.co.uk"
+        result = get_domain(url)
+        self.assertEqual(result, "a.b.example.co.uk")
+
+    def test_with_http(self):
+        url = "http://example.org/page"
+        result = get_domain(url)
+        self.assertEqual(result, "example.org")
+
+    def test_with_www(self):
+        url = "https://www.example.net"
+        result = get_domain(url)
+        self.assertEqual(result, "www.example.net")
+
+    def test_ip_address(self):
+        url = "http://192.168.1.1/dashboard"
+        result = get_domain(url)
+        self.assertEqual(result, "192.168.1.1")
