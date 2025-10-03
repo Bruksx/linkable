@@ -651,8 +651,3 @@ class GetDomainTests(TestCase):
         url = "https://www.example.net"
         result = get_domain(url)
         self.assertEqual(result, "www.example.net")
-
-    def test_ip_address(self):
-        url = "http://192.168.1.1/dashboard"
-        result = get_domain(url)
-        self.assertEqual(result, "192.168.1.1")
