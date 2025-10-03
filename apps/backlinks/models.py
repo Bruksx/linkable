@@ -82,7 +82,7 @@ class AISearch(BaseModel):
     primary_keyword = models.CharField(max_length=32, null=True)
     source = models.ForeignKey(LinkList, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=32, choices=SearchStatus.choices(), default=SearchStatus.IN_PROGRESS.value)
-    results = models.JSONField(null=True)
+    results = models.JSONField(null=True, blank=True)
     state = models.CharField(max_length=16, choices=AISearchState.choices(), null=True, blank=True)
     screenshot = models.ImageField(null=True, upload_to='media/screenshots')
     generated_phrases = models.JSONField(null=True, blank=True)
