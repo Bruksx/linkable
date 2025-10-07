@@ -531,6 +531,10 @@ class GetSearchResultsTest(APITestCase):
         self.client.force_authenticate(user=self.user)
         self.ai_search = AISearchFactory(user=self.user)
         self.search_result = SearchResultFactory(ai_search=self.ai_search)
+        self.collaborator = Collaborator.objects.create(
+            user=self.user,
+            ai_search=self.ai_search
+        )
         self.url = f"/backlinks/ai-search/{self.ai_search.uid}/"
 
     def test_filter_by_type_interested(self):
