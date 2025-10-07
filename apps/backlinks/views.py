@@ -844,6 +844,11 @@ class RetrieveAIsearch(GenericAPIView):
     )
     def get(self, request, ai_search_uid, **args):
         ai_search = AISearch.objects.filter(uid=ai_search_uid).first()
+        collaborator = Collaborator.objects.filter(user=request.user, ai_search=ai_search)
+        if not collaborator.exists():
+            return Response({
+                "detail": "not allowed"
+            }, 403)
         context = {"request": request}
         return Response({
             "ai_search": serializers.AISearchSerializer(ai_search, context=context).data
