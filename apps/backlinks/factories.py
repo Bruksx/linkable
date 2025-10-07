@@ -61,7 +61,7 @@ class AISearchFactory(DjangoModelFactory):
     user = factory.SubFactory(UserFactory)
     website = factory.SubFactory(WebsiteFactory)
     page_url = factory.Faker("url")
-    primary_keyword = factory.Faker("word")
+    primary_keyword = factory.Faker("word")[:32]
     source = factory.SubFactory(LinkListFactory)
     status = SearchStatus.IN_PROGRESS.value
     results = factory.LazyFunction(dict)
