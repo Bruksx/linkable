@@ -27,7 +27,7 @@ from core.serializers import NameUIDSerializer
 from core.services.tasks.ai import scrape_urls, fetch_search_results
 from core.services.ai import ai_results_fetcher
 from core.services.tasks.ai import scrape_urls, fetch_search_results
-from core.tags import AI_SEARCH_TAG
+from core.tags import AI_SEARCH_TAG, WEBSITE_TAG
 from backlinks.service import create_search_result_csv_response, update_site_statuses, check_user_backlinks, create_domain_and_root
 from core.utils.domain import get_domain, get_root_domain
 from core.utils.helpers import get_ordering_from_request
@@ -47,8 +47,10 @@ from notifications.services import NotificationService
 
 
 
-# Create your views here.
 class IndustryList(APIView):
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def get(self, request, format=None):
         industries = Industry.objects.order_by("name")
         industry_jsons = NameUIDSerializer(industries, many=True).data
@@ -60,6 +62,9 @@ class IndustryList(APIView):
 class WebsiteStats(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def get(self, request, format=None):
         active = Website.objects.filter(user=request.user, is_removed=False).count()
         removed = Website.objects.filter(user=request.user, is_removed=True).count()
@@ -72,6 +77,9 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
     serializer_class = serializers.CreateWebsiteSerializer
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def get(self, request, **args):
         search = request.GET.get("search")
         type = request.GET.get("type", "active")
@@ -87,6 +95,9 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
         page = self.paginate_queryset(websites)
         return self.get_paginated_response(serializers.WebsiteSerializer(page, many=True).data)
 
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def post(self, request, **args):
         user: User = request.user
         valid_data = self.validate_serializer(request)
@@ -120,6 +131,9 @@ class CreateWebsite(GenericAPIView, ValidateSerializerMixin):
             "website": serializers.WebsiteSerializer(website).data
         })
     
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def delete(self, request, **args):
         website_uids = request.data.get("website_uids", [])
         Website.objects.filter(user=request.user, uid__in=website_uids).update(is_removed=True)
@@ -132,12 +146,18 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
     serializer_class = serializers.UpdateWebsiteSerializer
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def get(self, request, website_uid, **args):
         website = Website.objects.filter(uid=website_uid).first()
         return Response({
             "website":serializers.WebsiteSerializer(website).data
         })
 
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def put(self, request, website_uid ,**args):
         valid_data = self.validate_serializer(request)
         #industry = get_object_or_404(Industry, uid= valid_data.pop("industry_uid"))
@@ -150,6 +170,9 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
             "website": serializers.WebsiteSerializer(website).data
         })
     
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     @transaction.atomic
     def delete(self, request, website_uid, *args):
         website = get_object_or_404(Website, uid=website_uid, user=request.user)
@@ -164,6 +187,9 @@ class WebsiteDetails(GenericAPIView, ValidateSerializerMixin):
             "website": serializers.WebsiteSerializer(website).data
         })
     
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def get_serializer(self, *args, **kwargs):
         if self.request.method == "get":
             return serializers.WebsiteSerializer
@@ -174,6 +200,9 @@ class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.PauseWebsiteSerializer
 
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     @transaction.atomic
     def post(self, request, website_uid, **args):
         valid_data = self.validate_serializer(request)
@@ -196,6 +225,9 @@ class PauseWebsite(GenericAPIView, ValidateSerializerMixin):
 class ContactSales(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[WEBSITE_TAG],  
+    )
     def post(self, request, website_uid ,**args):
         website = get_object_or_404(Website, user=request.user, uid=website_uid)
         website.state = backlink_enums.WebsiteState.PENDING.value
@@ -203,6 +235,8 @@ class ContactSales(GenericAPIView, ValidateSerializerMixin):
         return Response({
             "website": serializers.WebsiteSerializer(website).data
         })
+
+
 
 class MyLinkedList(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
@@ -515,6 +549,9 @@ class AISearchViews(GenericAPIView, ValidateSerializerMixin):
 class AISearchStats(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def get(self, request, format=None):
         state = backlink_enums.AISearchState
         all = AISearch.objects.filter(website__user=request.user)
@@ -530,6 +567,9 @@ class AISearchStats(APIView):
 class HideSearch(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, ai_search_uid, format=None):
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, website__user=request.user)
         ai_search.state = backlink_enums.AISearchState.HIDDEN.value
@@ -543,6 +583,9 @@ class HideSearch(APIView):
 class BulkHideSearch(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, format=None):
         ai_search_uids = request.data.get("ai_search_uids", [])
         ai_searchs = AISearch.objects.filter(uid__in=ai_search_uids, website__user=request.user)
@@ -555,6 +598,9 @@ class BulkHideSearch(APIView):
 class SaveSearch(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, ai_search_uid, format=None):
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid, user=request.user)
         ai_search.state = backlink_enums.AISearchState.SAVED.value
@@ -567,6 +613,9 @@ class SaveSearch(APIView):
 class BulkSaveSearch(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, format=None):
         ai_search_uids = request.data.get("ai_search_uids", [])
         ai_searchs = AISearch.objects.filter(uid__in=ai_search_uids, website__user=request.user)
@@ -579,6 +628,9 @@ class BulkSaveSearch(APIView):
 class UndoSearch(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, format=None):
         ai_search_uids = request.data.get("ai_search_uids", [])
         ai_searches = AISearch.objects.filter(uid__in=ai_search_uids, user=request.user)
@@ -592,6 +644,9 @@ class StarSearch(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.MutateAISearchesSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, *args):
         valid_data = self.validate_serializer(request)
         user: User = request.user
@@ -611,6 +666,9 @@ class UnStarSearch(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.MutateAISearchesSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, *args):
         valid_data = self.validate_serializer(request)
         user: User = request.user
@@ -632,7 +690,7 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
     serializer_class = serializers.AISearchFilterSerializer
 
     @swagger_auto_schema(
-        tags=["AI Search"],
+        tags=[AI_SEARCH_TAG],
         operation_description="""
             Retrieve paginated AI search results with filtering, backlink annotations, and cart status.
             Ordering field. Options: `sort_anchor_text`, `sort_price`, `sort_type`. ASC for ascending, DESC for descending
@@ -777,6 +835,9 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
 class RetrieveAIsearch(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def get(self, request, ai_search_uid, **args):
         ai_search = AISearch.objects.filter(uid=ai_search_uid).first()
         context = {"request": request}
@@ -789,6 +850,9 @@ class RerunSearch(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     @transaction.atomic
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, ai_search_uid, *args):
         user: User = request.user
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
@@ -840,6 +904,9 @@ class RerunSearch(GenericAPIView):
 class DeleteAISearch(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, *args):
         ai_search_uids = request.data["ai_search_uids"]
         ai_search = AISearch.objects.filter(user=request.user, uid__in=ai_search_uids)
@@ -853,6 +920,9 @@ class AddSearchResultToCart(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AddToCartSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, search_result_uid ,**args):
         valid_data = self.validate_serializer(request)
         search_result = get_object_or_404(SearchResult, uid=search_result_uid, ai_search__source__user=request.user)
@@ -869,6 +939,9 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AddToCartSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     @transaction.atomic
     def post(self, request, search_result_uid ,**args):
         valid_data = self.validate_serializer(request)
@@ -906,6 +979,9 @@ class AddSearchResultToBacklinks(GenericAPIView, ValidateSerializerMixin):
 class SendRequestToAuthor(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
         search_result = get_object_or_404(SearchResult, uid=search_result_uid)
@@ -940,6 +1016,9 @@ class AddSearchResultsToCart(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.AddManyToCartSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     @transaction.atomic
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
@@ -960,6 +1039,9 @@ class SearchResultInterested(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.UpdateSearchResultsSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request,**args):
         valid_data = self.validate_serializer(request)
         search_result_uids = valid_data.get("search_result_uids")
@@ -974,6 +1056,9 @@ class SearchResultNotInterested(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.UpdateSearchResultsSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         search_result_uids = valid_data.get("search_result_uids")
@@ -988,6 +1073,9 @@ class SearchResultOpportunity(GenericAPIView, ValidateSerializerMixin):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.UpdateSearchResultsSerializer
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, **args):
         valid_data = self.validate_serializer(request)
         search_result_uids = valid_data.get("search_result_uids")
@@ -1001,6 +1089,9 @@ class SearchResultOpportunity(GenericAPIView, ValidateSerializerMixin):
 class MoveAllToInterested(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
         search_result = get_object_or_404(SearchResult, uid=search_result_uid)
@@ -1019,6 +1110,9 @@ class MoveAllToInterested(GenericAPIView):
 class MoveAllToNotInterested(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        tags=[AI_SEARCH_TAG],  
+    )
     def post(self, request, search_result_uid, *args, **kwargs):
         user: User = request.user
         search_result = get_object_or_404(SearchResult, uid=search_result_uid)
@@ -1037,7 +1131,6 @@ class MoveAllToNotInterested(GenericAPIView):
 class SearchResultViews(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = serializers.PutUpdateSearchResultSerializer
-
 
     @swagger_auto_schema(
         tags=[AI_SEARCH_TAG],
