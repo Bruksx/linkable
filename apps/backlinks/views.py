@@ -679,6 +679,11 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
         user: User = request.user
         valid_data = self.validate_serializer(request, attribute="GET")
         ai_search = get_object_or_404(AISearch, uid=ai_search_uid)
+        collaborator = Collaborator.objects.filter(user=request.user, ai_search=ai_search)
+        if not collaborator.exists():
+            return Response({
+                "detail": "not allowed"
+            }, 403)
         sort_dict = {
             "sort_anchor_text": "anchor_text",
             "sort_price": "site__cost",
