@@ -12,6 +12,10 @@ from .enums import (
 )
 import uuid
 from decimal import Decimal
+from faker import Faker
+
+fake = Faker()
+
 
 
 class UserFactory(DjangoModelFactory):
@@ -61,7 +65,7 @@ class AISearchFactory(DjangoModelFactory):
     user = factory.SubFactory(UserFactory)
     website = factory.SubFactory(WebsiteFactory)
     page_url = factory.Faker("url")
-    primary_keyword = factory.Faker("word")[:32]
+    primary_keyword = factory.LazyFunction(lambda: fake.word()[:32])
     source = factory.SubFactory(LinkListFactory)
     status = SearchStatus.IN_PROGRESS.value
     results = factory.LazyFunction(dict)

@@ -48,6 +48,8 @@ class ExistingBacklinkTypes(BaseEnum):
     ALL_RESULTS = "all results"
     BACKLINK_SAME_DOMAIN = "backlink same domain"
     BACKLINK_SAME_PAGE = "backlink same page"
+    HIDE_SAME_DOMAIN = "hide same domain"
+    HIDE_SAME_PAGE = "hide same page"
 
 
 class WebsiteState(BaseEnum):

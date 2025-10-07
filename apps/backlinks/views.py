@@ -789,6 +789,10 @@ class AISearchDetails(GenericAPIView, ValidateSerializerMixin):
             results = results.filter(same_domain=True)
         if backlink_filter == backlink_enums.ExistingBacklinkTypes.BACKLINK_SAME_PAGE.value:
             results = results.filter(same_page=True)
+        if backlink_filter == backlink_enums.ExistingBacklinkTypes.HIDE_SAME_DOMAIN.value:
+            results = results.filter(same_domain=False)
+        if backlink_filter == backlink_enums.ExistingBacklinkTypes.HIDE_SAME_PAGE.value:
+            results = results.filter(same_page=False)
 
         shopping_cart = valid_data.get("shopping_cart")
         if shopping_cart == backlink_enums.CartTypes.IN_CART.value:
