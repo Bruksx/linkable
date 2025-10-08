@@ -115,6 +115,18 @@ class BacklinkPostTests(APITestCase):
                     "linking_to": "https://mysite.com",
                     "anchor_text": "My Site",
                     "price": 10.0
+                },
+                {
+                    "backlink_on": "https://example.com/page1",
+                    "linking_to": "https://mysite2.com",
+                    "anchor_text": None,
+                    "price": 10.0
+                },
+                {
+                    "backlink_on": "https://example.com/page1",
+                    "linking_to": "https://mysite2.com",
+                    "anchor_text": "",
+                    "price": 10.0
                 }
             ]
         }

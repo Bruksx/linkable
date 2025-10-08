@@ -492,7 +492,7 @@ class CommentSerializer(serializers.ModelSerializer):
 class CreateBacklinkSerializer(serializers.Serializer):
     backlink_on = serializers.URLField()
     linking_to = serializers.URLField()
-    anchor_text = serializers.CharField()
+    anchor_text = serializers.CharField(allow_null=True, required=False, allow_blank=True)
     price = serializers.DecimalField(required=False, max_digits=11, decimal_places=2, allow_null=True)
 
 
