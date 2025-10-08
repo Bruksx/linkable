@@ -25,6 +25,7 @@ def get_url_variants(url) -> list[str]:
     parsed = urlparse(url)
     url_without_protocol = parsed.netloc + parsed.path
     variants = [
+        url_without_protocol,
         f"https://{url_without_protocol}",
         f"http://{url_without_protocol}",
         f"https://{url_without_protocol}".rstrip("/"),
