@@ -173,6 +173,7 @@ class User(AbstractUser, BaseModel):
             return self.create_stripe_subscription()
     
     def resume_subscription(self):
+        #TODO: fix subcription
         subscription = stripe.Subscription.resume(
             self.stripe_subscription_id,
             billing_cycle_anchor="now",

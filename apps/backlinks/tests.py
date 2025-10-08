@@ -5,7 +5,10 @@ from .models import Website, Backlink, UserBacklink, Site, Collaborator, SearchR
 from accounts.models import UserPlan, Subscription
 from rest_framework.test import APIRequestFactory, force_authenticate, APITestCase
 from . import views
-from .factories import WebsiteFactory, AISearchFactory, LinkListFactory, SearchResultFactory, SiteFactory, CommentFactory
+from .factories import (
+    WebsiteFactory, AISearchFactory, LinkListFactory, SearchResultFactory, SiteFactory, CommentFactory,
+    BacklinkFactory
+)
 from accounts.factories import UserFactory
 from rest_framework import status
 from django.contrib.auth import get_user_model
@@ -566,6 +569,24 @@ class GetSearchResultsTest(APITestCase):
         query_string = f"activity={SearchResultActivityEnum.WITH_COMMENTS.value}"
         response = self.client.get(self.url, QUERY_STRING=query_string)
         self.assertEqual(len(response.data["results"]), 1)
+    
+    def test_backlink_filter_hide_same_domain(self):
+        BacklinkFactory(
+            user=self.user,
+            backlink_on_domain=self.search_result.domain
+        )
+        query_string = f"backlink_filter={ExistingBacklinkTypes.HIDE_SAME_DOMAIN.value}"
+        response = self.client.get(self.url, QUERY_STRING=query_string)
+        self.assertEqual(len(response.data["results"]), 0)
+    
+    def test_backlink_filter_hide_same_page(self):
+        BacklinkFactory(
+            user=self.user,
+            backlink_on=self.search_result.url
+        )
+        query_string = f"backlink_filter={ExistingBacklinkTypes.HIDE_SAME_PAGE.value}"
+        response = self.client.get(self.url, QUERY_STRING=query_string)
+        self.assertEqual(len(response.data["results"]), 0)
 
 
 """class FetchSearchResultsTests(TestCase):
