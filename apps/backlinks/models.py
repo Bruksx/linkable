@@ -28,7 +28,7 @@ class Website(BaseModel):
         PENDING = "Pending"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    name = models.CharField(max_length=32)
+    name = models.CharField(max_length=64)
     industry = models.ForeignKey(Industry, null=True, on_delete=models.SET_NULL)
     company_name = models.CharField(max_length=64)
     is_removed = models.BooleanField(default=False)

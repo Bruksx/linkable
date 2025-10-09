@@ -38,7 +38,7 @@ class WebsiteFactory(DjangoModelFactory):
         model = Website
 
     user = factory.SubFactory(UserFactory)
-    name = factory.Faker("domain_word")
+    name = factory.LazyFunction(lambda: fake.word()[:64])
     industry = factory.SubFactory(IndustryFactory)
     company_name = factory.Faker("company")
     url = factory.Faker("domain_name")

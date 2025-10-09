@@ -1,7 +1,10 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework import status
-from .models import Website, Backlink, UserBacklink, Site, Collaborator, SearchResult, UserSearch, AISearch
+from .models import (
+    Website, Backlink, UserBacklink, Site, Collaborator, SearchResult, UserSearch, AISearch,
+    Attachment
+)
 from accounts.models import UserPlan, Subscription
 from rest_framework.test import APIRequestFactory, force_authenticate, APITestCase
 from . import views
@@ -660,6 +663,62 @@ class GetSearchResultsTest(APITestCase):
     def test_fetch_search_results_no_ai_search(self):
         result = fetch_search_results(str(uuid.uuid4()), user_search=self.user_search)
         self.assertIsNone(result)"""
+
+
+class SearchResultViewsTests(APITestCase):
+
+    def setUp(self):
+        self.owner = UserFactory()
+        self.other_user = UserFactory()
+        self.ai_search = AISearchFactory(user=self.owner)
+        self.website = WebsiteFactory(user=self.owner, url="example.com")
+        self.search_result = SearchResultFactory(ai_search=self.ai_search)
+
+        self.url = f"/backlinks/ai-search/result/{self.search_result.uid}/"
+
+    def test_put_success(self):
+        self.client.force_authenticate(user=self.owner)
+        data = {
+            "anchor_text": "here",
+            "description": "New description",
+            "your_link": "https://example.com/new-page",
+            "attachments": [],
+            "directions": "Link inserts",
+            "price": 22
+        }
+
+        response = self.client.put(self.url, data, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.search_result.refresh_from_db()
+        self.assertEqual(self.search_result.website.url, "example.com")
+
+    def test_patch_success(self):
+        self.client.force_authenticate(user=self.owner)
+        data = {
+            "your_link": "https://example.com/new-page",
+        }
+        response = self.client.patch(self.url, data, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.search_result.refresh_from_db()
+
+    def test_put_forbidden_if_not_owner(self):
+        self.client.force_authenticate(user=self.other_user)
+        data = {
+            "your_link": "https://example.com",
+        }
+        response = self.client.patch(self.url, data, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("Not allowed", response.data["details"])
+
+    def test_put_forbidden_if_website_not_owned(self):
+        self.client.force_authenticate(user=self.owner)
+        data = {
+            "title": "Invalid Domain",
+            "your_link": "https://notyourdomain.com",
+        }
+        response = self.client.patch(self.url, data, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("is not on your website list", response.data["details"])
 
 
 
