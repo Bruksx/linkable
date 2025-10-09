@@ -524,8 +524,8 @@ class PutUpdateSearchResultSerializer(serializers.Serializer):
 
 
 class PatchUpdateSearchResultSerializer(serializers.Serializer):
-    anchor_text = serializers.CharField(required=False)
+    anchor_text = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     directions = serializers.CharField(allow_null=True, allow_blank=True, required=False)
     your_link = serializers.URLField()
-    price = CustomDecimalField(max_digits=11, decimal_places=2)
+    price = CustomDecimalField(max_digits=11, decimal_places=2, required=False, allow_null=True)
     attachments = serializers.ListField(child=Base64ImageField(), required=False)
