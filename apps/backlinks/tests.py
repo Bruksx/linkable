@@ -690,6 +690,7 @@ class SearchResultViewsTests(APITestCase):
         response = self.client.put(self.url, data, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.search_result.refresh_from_db()
+        self.assertEqual(self.search_result.anchor_text, "here")
         self.assertEqual(self.search_result.website.url, "example.com")
 
     def test_patch_success(self):

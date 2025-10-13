@@ -352,7 +352,7 @@ class AddToCartSerializer(serializers.Serializer):
 
 
 class UpdateSearchResultSerializer(serializers.Serializer):
-    anchor_text = serializers.CharField(required=True)
+    anchor_text = serializers.CharField(required=False)
     directions = serializers.CharField(required=False)
     attachments = serializers.ListField(child=Base64ImageField(), required=False)
 
