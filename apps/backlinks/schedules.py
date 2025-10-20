@@ -58,7 +58,7 @@ def forward_domains_for_scraping():
         if response.status_code == 200:
             for root_domain in sites:
                 root_domain.forwarded_for_scraping = True
-            Domain.objects.bulk_update(sites, ["forwarded_for_scraping", "status"])
+            Domain.objects.bulk_update(sites, ["forwarded_for_scraping", "scrape_status"])
     return f"forwarded {total} domains"
 
 
